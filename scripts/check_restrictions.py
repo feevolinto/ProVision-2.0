@@ -6,6 +6,18 @@
 #              ui/) and data-prep tools (tools/).
 # Group members: Feevol Into
 # ==============================================================
+"""Restriction checker (Lead tool, run in every verification gate).
+
+It parses each project .py file with Python's own `ast` module (it never
+imports or runs them) and checks three course rules:
+  1. every file starts with the header comment from docs/SPEC.md §9;
+  2. each layer imports only what it is allowed to (core = standard
+     library only; UI = core + the pinned UI libraries; tools = may use
+     urllib), so no ready-made graph/MST/shortest-path code sneaks in;
+  3. the hand-built data-structure and algorithm files use no Python
+     dict or set, because the course asks us to build those ourselves.
+Exit code 0 means every rule passed; 1 means at least one problem.
+"""
 
 import ast
 import os
@@ -53,6 +65,8 @@ HEADER_MARKERS = [
 # SECTION: File discovery
 # --------------------------------------------------------------
 def python_files_in(folder):
+    """Return the full paths of the .py files directly inside `folder`
+    (relative to the project root), sorted by name; [] if it is missing."""
     folder_path = os.path.join(PROJECT_ROOT, folder)
     if not os.path.isdir(folder_path):
         return []
@@ -61,6 +75,8 @@ def python_files_in(folder):
 
 
 def existing_files(names):
+    """Turn project-relative file names into full paths, keeping only the
+    files that exist (so the checker also works on a half-built project)."""
     paths = [os.path.join(PROJECT_ROOT, name) for name in names]
     return [path for path in paths if os.path.isfile(path)]
 
@@ -79,6 +95,8 @@ def list_layers():
 # SECTION: Individual checks
 # --------------------------------------------------------------
 def check_header(source_text):
+    """Return one problem per header line (File/Description/Group members)
+    missing from the first 800 characters of the file; [] when complete."""
     head = source_text[:800]
     return [f"missing header text: '{m}'" for m in HEADER_MARKERS if m not in head]
 
@@ -94,6 +112,9 @@ def imported_names(tree):
 
 
 def check_imports(tree, forbidden):
+    """Return one problem per import whose top-level package is in the
+    layer's `forbidden` list. "a.b.c" is judged by "a", so a submodule
+    of a forbidden package (e.g. scipy.sparse) is caught too."""
     problems = []
     for line, name in imported_names(tree):
         if name.split(".")[0] in forbidden:
@@ -102,6 +123,10 @@ def check_imports(tree, forbidden):
 
 
 def check_no_dict_set(tree):
+    """Return one problem per dict/set use in the syntax tree: literals
+    ({...}), comprehensions, and calls to dict(), set(), frozenset() or
+    hash(). Applied only to the hand-built data-structure files, which must
+    store everything in lists and our own HashTable instead."""
     problems = []
     for node in ast.walk(tree):
         line = getattr(node, "lineno", "?")
@@ -119,6 +144,12 @@ def check_no_dict_set(tree):
 # SECTION: Main
 # --------------------------------------------------------------
 def main():
+    """Check every file of every layer and print "ok"/"FAIL" per file.
+
+    Steps: (1) list the files per layer; (2) parse each into a syntax tree
+    (a syntax error counts as a problem); (3) run the header and import
+    checks, plus the no-dict/set check for the listed core files;
+    (4) print a total. Returns the process exit code (0 = all passed)."""
     layers = list_layers()
     if not any(files for _, files, _ in layers):
         print("No code files found yet. Nothing to check.")

@@ -5,6 +5,12 @@
 #              hash-table lookups, crew cost per day, what-if overrides.
 # Group members: Feevol Into
 # ==============================================================
+"""Tests for the rate tables in src/rates.py (D-050, D-054).
+
+They check the direction-free corridor key, hash-table lookups of trucks,
+crew and fees on the real data, the daily crew cost, that with_overrides
+returns a new validated object, and that rates.py uses no dict or set.
+"""
 
 import ast
 import dataclasses
@@ -22,7 +28,10 @@ DATA_DIR = os.path.join(PROJECT_ROOT, "data")
 # --------------------------------------------------------------
 # SECTION: Corridor key
 # --------------------------------------------------------------
+# The same road must give the same key from either end.
 class TestCorridorKey(unittest.TestCase):
+    """corridor_key ignores name order, case and extra spaces."""
+
     def test_order_does_not_matter(self):
         self.assertEqual(corridor_key("B", "a"), corridor_key("a", "B"))
         self.assertEqual(corridor_key("Tagum Branch", "Davao Main Supply"),
@@ -36,7 +45,10 @@ class TestCorridorKey(unittest.TestCase):
 # --------------------------------------------------------------
 # SECTION: Real rate tables
 # --------------------------------------------------------------
+# Lookups on the tables built from data/.
 class TestRateTablesRealData(unittest.TestCase):
+    """truck / crew_rate / fee lookups and daily crew cost on real data."""
+
     @classmethod
     def setUpClass(cls):
         cls.rates = build_rate_tables(DATA_DIR)
@@ -88,7 +100,10 @@ class TestRateTablesRealData(unittest.TestCase):
 # --------------------------------------------------------------
 # SECTION: with_overrides (what-if edits from the UI)
 # --------------------------------------------------------------
+# Edited tables come back as a NEW object and are re-validated.
 class TestWithOverrides(unittest.TestCase):
+    """with_overrides never changes the original and rejects bad rows."""
+
     def setUp(self):
         self.rates = build_rate_tables(DATA_DIR)
 
@@ -157,7 +172,10 @@ class TestWithOverrides(unittest.TestCase):
 # --------------------------------------------------------------
 # SECTION: Course rule - no dict / set in rates.py (D-054)
 # --------------------------------------------------------------
+# Read rates.py's syntax tree to prove it uses our HashTable only.
 class TestNoDictOrSet(unittest.TestCase):
+    """rates.py contains no dict/set syntax or calls, and builds from plain lists."""
+
     def test_rates_py_uses_no_dict_or_set(self):
         with open(os.path.join(PROJECT_ROOT, "src", "rates.py"), encoding="utf-8") as handle:
             tree = ast.parse(handle.read())

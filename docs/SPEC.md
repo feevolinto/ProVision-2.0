@@ -1,6 +1,6 @@
 # SPEC — ProVision 2.0 · Mindanao Construction Supply Network Mapping System
 
-Owner: `project-manager`. Last updated 2026-12-13 from decisions D-001 to D-055 (ProVision 2.0 pivot: D-028 to D-039; Tkinter-only text removed by D-038; single-page planner: D-040 to D-044; OpenStreetMap tiles: D-045; Clear route: D-046; search dropdown: D-047; 2D/3D map toggle: D-048; 3D hub models: D-049; rate matrices: D-050 to D-054; intro animation: D-055; D-050 implementation notes and demo script after the RI-gate).
+Owner: `project-manager`. Last updated 2026-12-13 from decisions D-001 to D-056 (comment standard §9.1 and docs/CODE_GUIDE.md: D-056; ProVision 2.0 pivot: D-028 to D-039; Tkinter-only text removed by D-038; single-page planner: D-040 to D-044; OpenStreetMap tiles: D-045; Clear route: D-046; search dropdown: D-047; 2D/3D map toggle: D-048; 3D hub models: D-049; rate matrices: D-050 to D-054; intro animation: D-055; D-050 implementation notes and demo script after the RI-gate).
 
 ## 1. Problem statement
 A construction company is setting up a materials distribution network across mainland Mindanao. Hardware **suppliers** send materials to company **branches** (restock) and to **project sites**, sometimes through **depots**. The company must:
@@ -204,6 +204,7 @@ data/nodes.csv, data/edges.csv, data/config.json, data/corridor_shapes.geojson,
 data/trucks.csv, data/crew_rates.csv, data/corridor_fees.csv, data/mindanao_outline.json
 tests/                      unittest suites + fake_graph.py + Streamlit AppTest page tests (tests/test_app_pages.py)
 scripts/check_restrictions.py
+scripts/check_comments.py   read-only comment audit (D-056, SPEC §9.1)
 requirements.txt, .streamlit/config.toml
 ```
 Tkinter front end (dev-gui, G1–G11) retired by D-028/D-037; recoverable from git tag tkinter-final. Multipage Streamlit layout (`app_pages/*`) retired by D-040; recoverable from git tag provision-2.0-beta.
@@ -262,7 +263,17 @@ Inside files, separate sections like:
 # SECTION: Hash function
 # --------------------------------------------------------------
 ```
-Applies to every layer: `src/`, `main.py`, `streamlit_app.py`, `ui/`, `tools/`.
+Applies to every layer: `src/`, `main.py`, `streamlit_app.py`, `ui/`, `tools/`, `tests/`, `scripts/`.
+
+### 9.1 Comment standard (D-056)
+Every `.py` file, every layer. No behaviour change is allowed in a comment pass.
+1. **Header comment** (above) **+ a module docstring** right after it (before the imports): what the file is for, where it sits in the system (layer, who calls it), the key idea.
+2. **`# SECTION:` blocks**, each opening with 1–3 comment lines saying what the section accomplishes.
+3. **A docstring on every class and function** (private helpers too): what it does, parameters, return value, errors raised. For data structures and algorithms also **how** (the steps) and the **time complexity**.
+4. **Inline comments** on non-obvious steps that explain why/how, not restating the code.
+5. **Cleanliness:** no commented-out code; no stale comments (removed APIs, Tkinter/"GUI", the old flat ₱/km rates of D-042); no unused imports (but keep names that other files or tests import from this module); consistent names.
+6. **Test files:** header, module docstring, a docstring per test class; test method names say what they check (e.g. `test_fee_is_same_in_both_directions`).
+7. **Enforcement:** `scripts/check_comments.py` (Lead, read-only audit: header lines, `# SECTION:`, module docstring, docstrings on classes/functions; test methods and `setUp`/`tearDown` exempt) must print "All comment checks passed." (0 gaps; 391 at the start). Items 4–6 are checked by review. Reader's guide to the code: `docs/CODE_GUIDE.md`.
 
 ## 10. Out of scope
 Inventory simulation, truck scheduling, time windows, sea/RoRo legs, multi-stop routing beyond one optional depot (D-041), mixed truck types in one order (Recommend truck picks one type, D-053), writing edited rate tables back to `data/` (download only, D-050), JavaScript in the intro (D-055), user accounts, secrets/credentials, runtime calls to routing services, offline map tiles.

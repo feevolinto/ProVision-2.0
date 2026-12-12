@@ -6,6 +6,12 @@
 #              breakdown and the per-leg breakdowns that add up to it.
 # Group members: Feevol Into
 # ==============================================================
+"""Tests for the delivery cost formulas in src/cost_model.py.
+
+Every expected number is worked out by hand in the test (e.g. crew ₱/km
+for a 10-wheeler = 3300 / 400 = 8.25), on a small A-B-C network, and one
+test checks the per-leg costs add up to the route cost on the real data.
+"""
 
 import os
 import unittest
@@ -17,6 +23,11 @@ from src.graph import Graph
 from src.network import build_network
 from src.rates import RateTables
 
+# --------------------------------------------------------------
+# SECTION: Shared settings
+# --------------------------------------------------------------
+# Real data folder, the placeholder cost config, and the CostBreakdown
+# fields that must add up across legs.
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 CONFIG = CostConfig(diesel_price_php_per_liter=60.0, average_speed_kph=40.0,
                     driving_hours_per_day=10.0, planning_truck="10-wheeler")
@@ -31,6 +42,8 @@ SUMMED_FIELDS = ["route_km", "fuel_liters", "fuel_cost", "driver_cost", "helper_
 # A -- 100 km -- B -- 350 km -- C, the rate tables from the data files
 # (placeholders) except the B-C fee for the 10-wheeler is 200.
 def make_rates():
+    """Return RateTables with two trucks, Driver/Helper pay and fees for the
+    A-B and B-C corridors of SmallNetwork."""
     trucks = [TruckType("6-wheeler", 8.0, 5.0, 6.0, 1, 1, False),
               TruckType("10-wheeler", 15.0, 3.5, 9.0, 1, 2, False)]
     crew = [CrewRate("Driver", 1000.0, 300.0, False), CrewRate("Helper", 700.0, 300.0, False)]
@@ -43,6 +56,7 @@ class SmallNetwork:
     """Only .graph is used by trip_breakdown / leg_breakdowns."""
 
     def __init__(self):
+        """Build A-B (100 km) and B-C (350 km); keep both edges as .ab / .bc."""
         self.graph = Graph()
         for name in ("A", "B", "C"):
             self.graph.add_node(name)
@@ -53,7 +67,10 @@ class SmallNetwork:
 # --------------------------------------------------------------
 # SECTION: Crew ₱/km and the corridor weight
 # --------------------------------------------------------------
+# The ₱/ton graph weight that Kruskal and Dijkstra use.
 class TestCorridorWeight(unittest.TestCase):
+    """crew_cost_per_km and edge_cost_per_ton against hand calculations."""
+
     def setUp(self):
         self.rates = make_rates()
 
@@ -101,7 +118,10 @@ class TestCorridorWeight(unittest.TestCase):
 # --------------------------------------------------------------
 # SECTION: Trips and days
 # --------------------------------------------------------------
+# Whole trucks and whole days, including exact-fit float edge cases.
 class TestTripsAndDays(unittest.TestCase):
+    """trips_needed and trip_days_for round up correctly."""
+
     def test_trips(self):
         self.assertEqual(trips_needed(16, 8), 2)
         self.assertEqual(trips_needed(15, 15), 1)
@@ -119,7 +139,10 @@ class TestTripsAndDays(unittest.TestCase):
 # --------------------------------------------------------------
 # SECTION: Trip breakdown and legs
 # --------------------------------------------------------------
+# The peso breakdown of an order, and the per-leg split that sums to it.
 class TestTripBreakdown(unittest.TestCase):
+    """trip_breakdown and leg_breakdowns on SmallNetwork and real data."""
+
     def setUp(self):
         self.rates = make_rates()
         self.network = SmallNetwork()

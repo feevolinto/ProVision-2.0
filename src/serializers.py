@@ -6,11 +6,19 @@
 #              tables into plain JSON-ready dicts/lists (D-018).
 # Group members: Feevol Into
 # ==============================================================
+"""Turns core objects into plain JSON-ready data for the web side.
 
-# This file is NOT a data-structure file, so dicts and lists are allowed.
-# It reads algorithm results only through attributes, so it never imports
-# src.kruskal / src.dijkstra / src.routing at runtime (INTERFACES §5a).
-# Every number is converted with float()/int() so json.dumps always works.
+Layer: core (`src/`), standard library only.
+Called by: the Streamlit UI (tables, map popups, the plan CSV/JSON and the
+rate-table download) and `main.py --selftest`.
+
+Key idea: the UI should only see plain dicts, lists, str, float, int and
+bool (D-018), so every function here copies the fields it needs and wraps
+each number in float()/int(); the output always passes json.dumps.
+This file is NOT a data-structure file, so dicts and lists are allowed.
+It reads algorithm results only through attributes, so it never imports
+src.kruskal / src.dijkstra / src.routing at runtime (INTERFACES §5a).
+"""
 
 from src.cost_model import leg_breakdowns, trip_breakdown
 from src.data_loader import fee_column_name
@@ -19,6 +27,8 @@ from src.data_loader import fee_column_name
 # --------------------------------------------------------------
 # SECTION: Nodes and edges
 # --------------------------------------------------------------
+# The two building blocks every other result is made of: one facility and
+# one corridor, both shown by name rather than by graph index.
 def node_to_json(info):
     """NodeInfo -> dict with the facility record and its graph index."""
     record = info.record
@@ -53,6 +63,7 @@ def edge_to_json(graph, edge, network=None):
 
 
 def _edges_to_json(graph, edges, network=None):
+    """Apply edge_to_json to every edge in `edges`; returns a list of dicts."""
     return [edge_to_json(graph, edge, network) for edge in edges]
 
 
@@ -70,6 +81,7 @@ def _config_to_json(config):
 # --------------------------------------------------------------
 # SECTION: Whole network
 # --------------------------------------------------------------
+# Everything the map needs to draw the full network in one dict.
 def network_to_json(network):
     """Nodes in graph-index order, every corridor once, and the cost config
     that produced the weights."""
@@ -88,6 +100,8 @@ def network_to_json(network):
 # --------------------------------------------------------------
 # SECTION: Algorithm results
 # --------------------------------------------------------------
+# Kruskal's MST (with its step trace), one Dijkstra path, and the
+# cheapest-vs-contracted route comparison.
 def mst_to_json(graph, mst):
     """MSTResult -> dict including the step-by-step Kruskal trace."""
     steps = []
@@ -130,6 +144,8 @@ def comparison_to_json(graph, comparison):
 # --------------------------------------------------------------
 # SECTION: Hash table lookup (demo of where a name is stored)
 # --------------------------------------------------------------
+# Shows the facility found for a typed name plus the bucket and chain
+# position it was found at, so the hash table can be explained live.
 def lookup_to_json(network, name):
     """Find `name` (facility or city) through the hash table; None if unknown.
     bucket_index / chain_position show where the TYPED key sits, for the demo.
@@ -156,6 +172,8 @@ def lookup_to_json(network, name):
 # --------------------------------------------------------------
 # SECTION: Delivery plan and cost breakdown (D-050)
 # --------------------------------------------------------------
+# The exportable plan for one order: route, per-leg pesos and totals.
+# The field lists say which CostBreakdown attributes become str/int/float.
 BREAKDOWN_TEXT_FIELDS = ["truck_type"]
 BREAKDOWN_INT_FIELDS = ["trips", "trip_days"]
 BREAKDOWN_FLOAT_FIELDS = ["tons", "route_km", "fuel_liters", "fuel_cost",
@@ -196,6 +214,8 @@ def _legs_to_json(network, path, tons):
 
 
 def _route_breakdown(network, path, tons):
+    """Return the CostBreakdown for moving `tons` along `path` with the
+    network's own truck, rates and config."""
     return trip_breakdown(path.edges, network, tons, network.truck_name,
                           network.rates, network.config)
 
@@ -228,6 +248,8 @@ def plan_to_json(network, comparison, tons, via=None):
 # --------------------------------------------------------------
 # SECTION: Rate tables (D-050) - rows with the exact CSV headers
 # --------------------------------------------------------------
+# Rows shaped exactly like the data files, so a download can be read back
+# by our own loaders without changes.
 def _verified_text(flag):
     """'true' / 'false' exactly as written in the data files, so a row
     can go straight back into a CSV that our loaders read."""

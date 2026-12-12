@@ -9,6 +9,23 @@
 #              map (All / Contracted / My route). Draws results only.
 # Group members: Feevol Into
 # ==============================================================
+"""The 3D map, built with pydeck (deck.gl) (UI layer).
+
+Called by streamlit_app.py when the "3D view" toggle is on: build_deck
+returns a pdk.Deck that st.pydeck_chart draws, and selected_hub_name reads
+back which hub was clicked. It shows the same three layers as the 2D map
+(ui/map_view.py): hubs as small 3D models sized by stock capacity,
+corridors as paths along network.shape_of, and the planned route lifted
+above the roads so it stands out.
+
+Key ideas:
+- Data comes only from the core: hub records via network.find() (hash
+  table), contracted corridors from kruskal_mst, routes from
+  compare_routes (Dijkstra). This file only turns them into rows.
+- pydeck sends each layer setting to deck.gl as JSON. A plain string such
+  as "pixels" is read as the NAME of a data column (an accessor), so a
+  value that must stay a string is wrapped in quotes by literal().
+"""
 
 import math
 
@@ -19,10 +36,15 @@ from ui.logic import bounds_of, edges_not_in, same_route
 from ui.map_view import corridor_points, network_points, node_point, path_points
 from ui.theme import ACCENT, BORDER, CORRIDOR_COLOR, INK, PRIMARY, TEXT, WHITE, node_style
 
+# --------------------------------------------------------------
+# SECTION: Settings (base map, camera, models, heights)
+# --------------------------------------------------------------
+# Fixed numbers for the 3D view, kept in one place so they can be tuned.
 # Carto Positron vector style: no API key; tiles are fetched by the browser.
 MAP_STYLE = "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
 MAP_PROVIDER = "carto"
 
+# Camera: tilt (degrees), rotation, zoom limits and the card size used to fit.
 PITCH = 45
 BEARING = -10
 FOCUS_ZOOM = 8.6
@@ -50,6 +72,7 @@ MAX_SCALE = 1.4               # largest stock capacity
 MODEL_ORIENTATION = [0, 0, 90]  # pitch, yaw, roll: glTF Y-up -> deck.gl Z-up
 MODEL_COLOR = [255, 255, 255, 255]  # colours are baked into the models
 DOT_RADIUS_M = 2500           # flat fallback dot under each model
+# Ring sizes (metres) around a searched hub and around the via depot.
 FOCUS_RING_M = 16000
 VIA_RING_M = 14000
 
@@ -57,30 +80,37 @@ ROUTE_Z_M = 4000              # cheapest route floats this high above the roads
 CONTRACTED_Z_M = 2000         # contracted-only route sits between roads and route
 ROAD_Z_M = 0
 
+# Line width in pixels for each line style.
 PATH_WIDTHS_PX = {"all": 3, "dimmed": 2, "mst": 6, "route": 8, "contracted": 5}
 
+# Hover box: deck.gl fills {title}, {line1}, {line2} from the hovered row.
 TOOLTIP_HTML = "<b>{title}</b><br/>{line1}<br/>{line2}"
 LAYER_HUBS = "hubs"           # prefix of every hub layer id (click selection)
 LAYER_DOTS = "hubs_dots"      # flat fallback markers, also pickable
 
 # pydeck reads a plain string as a data accessor; a quoted string is a literal.
 def literal(text):
-    """'pixels' -> '"pixels"' so deck.gl receives the plain string."""
+    """'pixels' -> '"pixels"' so deck.gl receives the plain string.
+    Without the quotes, width_units="pixels" would be read as the name of
+    a row column instead of the unit, and the setting would be lost."""
     return f'"{text}"'
 
 
-PIXELS = literal("pixels")
+PIXELS = literal("pixels")       # line widths are given in screen pixels
 
 
 # --------------------------------------------------------------
 # SECTION: Colours and sizes (pure helpers, unit-tested)
 # --------------------------------------------------------------
+# deck.gl wants colours as [r, g, b, alpha] lists and positions as
+# [lon, lat, height]; these helpers convert our theme values and points.
 def hex_to_rgba(hex_color, alpha=255):
     """'#2F5D46' -> [47, 93, 70, 255] (deck.gl colour list)."""
     text = hex_color.lstrip("#")
     return [int(text[0:2], 16), int(text[2:4], 16), int(text[4:6], 16), int(alpha)]
 
 
+# Line colour for each style, from the shared theme palette.
 PATH_COLORS = {
     "all": hex_to_rgba(CORRIDOR_COLOR, 240),
     "dimmed": hex_to_rgba(CORRIDOR_COLOR, 160),
@@ -122,6 +152,8 @@ def view_for(network, focus_record=None):
                              zoom=FOCUS_ZOOM, pitch=PITCH, bearing=BEARING)
     bounds = bounds_of(network_points(network))
     (south, west), (north, east) = bounds
+    # With the camera tilted, the middle of the screen shows a point further
+    # north, so the centre is moved south to keep the island in view.
     centre_lat = (south + north) / 2 - TILT_SHIFT * (north - south)
     return pdk.ViewState(latitude=centre_lat, longitude=(west + east) / 2,
                          zoom=fit_zoom(bounds), pitch=PITCH, bearing=BEARING)
@@ -135,6 +167,8 @@ def lifted(points, height_m):
 # --------------------------------------------------------------
 # SECTION: Layer data (plain lists of dicts)
 # --------------------------------------------------------------
+# Each deck.gl layer takes a list of rows; the layer settings name the row
+# keys to read (e.g. get_path="path"). Every row also carries tooltip text.
 def hub_rows(network, focus_name=None):
     """One row per hub; every record comes from the hash lookup."""
     records = []
@@ -167,10 +201,14 @@ def hub_tooltip(record):
 
 
 def tooltip_fields(title, line1="", line2=""):
+    """The three tooltip keys TOOLTIP_HTML reads, as a dict to merge into
+    a row."""
     return {"title": title, "line1": line1, "line2": line2}
 
 
 def corridor_rows(network, edges, style):
+    """One row per corridor: its road shape at ground level, its colour for
+    `style`, and a tooltip with km and ₱/ton (edge weight from the core)."""
     graph = network.graph
     rows = []
     for edge in edges:
@@ -184,6 +222,8 @@ def corridor_rows(network, edges, style):
 
 
 def route_rows(network, path, style, height_m, label):
+    """One row for a whole Dijkstra path, lifted height_m metres above the
+    roads, with its ₱/ton in the tooltip. Empty list if there is no path."""
     if path is None or not path.edges:
         return []
     row = {"path": lifted(path_points(network, path), height_m), "color": PATH_COLORS[style]}
@@ -192,6 +232,7 @@ def route_rows(network, path, style, height_m, label):
 
 
 def ring_rows(network, index, color_hex, label):
+    """One row for a ring drawn around hub `index` (focus or via depot)."""
     lat, lon = node_point(network, index)
     row = {"position": [lon, lat], "color": hex_to_rgba(color_hex)}
     row.update(tooltip_fields(label))
@@ -201,7 +242,10 @@ def ring_rows(network, index, color_hex, label):
 # --------------------------------------------------------------
 # SECTION: Layers
 # --------------------------------------------------------------
+# pdk.Layer objects. The id of each layer matters: click selection reports
+# the picked object under its layer id (see selected_hub_name).
 def path_layer(layer_id, rows, style):
+    """A PathLayer of corridor or route rows, width in pixels for `style`."""
     return pdk.Layer("PathLayer", rows, id=layer_id, get_path="path", get_color="color",
                      get_width=PATH_WIDTHS_PX[style], width_units=PIXELS,
                      width_min_pixels=1, cap_rounded=True, joint_rounded=True,
@@ -233,6 +277,7 @@ def dot_layer(rows):
 
 
 def ring_layer(layer_id, rows, radius_m):
+    """An outline-only circle of radius_m metres (not clickable)."""
     return pdk.Layer("ScatterplotLayer", rows, id=layer_id, get_position="position",
                      get_radius=radius_m, stroked=True, filled=False,
                      get_line_color="color", line_width_min_pixels=3, pickable=False)
@@ -241,6 +286,8 @@ def ring_layer(layer_id, rows, radius_m):
 # --------------------------------------------------------------
 # SECTION: Deck builder (same layer modes as ui/map_view.build_map)
 # --------------------------------------------------------------
+# Puts the layers together in drawing order: lines first, then rings, dots
+# and the 3D models on top.
 def build_deck(network, layer, plan, mst, focus=None):
     """layer: 'all' | 'contracted' | 'route'. plan: dict with 'comparison'
     and 'via' (index or None), or None. focus: hub name (resolved with
@@ -292,6 +339,8 @@ def build_deck(network, layer, plan, mst, focus=None):
 # --------------------------------------------------------------
 # SECTION: Chart key (RM10: remount after a click)
 # --------------------------------------------------------------
+# A new widget key makes Streamlit create a new chart, which clears the
+# selection highlight that would otherwise dim the rest of the map.
 CHART_KEY = "main_map_3d"
 
 
@@ -307,6 +356,8 @@ def chart_key(remount_count):
 # --------------------------------------------------------------
 # SECTION: Click selection -> hub name
 # --------------------------------------------------------------
+# st.pydeck_chart(on_select="rerun") returns what was clicked; we only
+# need the hub name, which is then looked up in the hash table.
 def selected_hub_name(selection_state):
     """Hub name from st.pydeck_chart's selection state (or None). Objects are
     keyed by layer id; any hub layer ('hubs', 'hubs_<type>', 'hubs_dots')

@@ -5,6 +5,13 @@
 #              per-truck weights D-052, reweighted).
 # Group members: Feevol Into
 # ==============================================================
+"""Tests for build_network and the Network class in src/network.py.
+
+On the real data they check 15 nodes / 22 corridors, that names (and
+cities) are found through the hash table, the hand-computed ₱/ton weight
+of the first corridor, and that reweighted() never edits the original.
+On copied, deliberately broken data folders they check each DataError.
+"""
 
 import dataclasses
 import os
@@ -21,7 +28,14 @@ from src.rates import RateTables
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 
 
+# --------------------------------------------------------------
+# SECTION: Building from the real data
+# --------------------------------------------------------------
+# One network built once for the class, then inspected read-only.
 class TestBuildNetworkRealData(unittest.TestCase):
+    """build_network(data/): sizes, index alignment, hash-table lookup,
+    city keys and road shapes."""
+
     @classmethod
     def setUpClass(cls):
         cls.network = build_network(DATA_DIR)
@@ -97,7 +111,10 @@ class TestBuildNetworkRealData(unittest.TestCase):
 # --------------------------------------------------------------
 # SECTION: Rate tables and per-truck weights (D-050, D-052)
 # --------------------------------------------------------------
+# Weights must match the cost model for the chosen truck and rates.
 def assert_weights_for(test, network, truck_name, rates, config):
+    """Fail `test` unless every edge weight of `network` equals
+    edge_cost_per_ton for `truck_name` with `rates` and `config`."""
     graph = network.graph
     for edge in graph.edge_list():
         test.assertEqual(edge.weight, edge_cost_per_ton(
@@ -106,6 +123,9 @@ def assert_weights_for(test, network, truck_name, rates, config):
 
 
 class TestRatesAndTrucks(unittest.TestCase):
+    """Rate tables are attached, and reweighted() builds a new network for
+    another truck or new rates while the original stays unchanged."""
+
     @classmethod
     def setUpClass(cls):
         cls.network = build_network(DATA_DIR)
@@ -156,7 +176,15 @@ class TestRatesAndTrucks(unittest.TestCase):
             self.network.reweighted(self.network.config, truck_name="Jeepney")
 
 
+# --------------------------------------------------------------
+# SECTION: Building from broken data
+# --------------------------------------------------------------
+# Each test copies data/ to a temp folder, breaks one thing, and expects
+# build_network to fail (or, for city keys, to resolve names correctly).
 class TestBuildNetworkBadData(unittest.TestCase):
+    """DataError for unknown endpoints, duplicates, a disconnected graph or
+    a bad planning truck; city-key priority rules."""
+
     def setUp(self):
         self.temp_dir = tempfile.mkdtemp()
         for file_name in ("nodes.csv", "edges.csv", "config.json", "trucks.csv",
@@ -176,6 +204,7 @@ class TestBuildNetworkBadData(unittest.TestCase):
             handle.write(f"{from_name},{to_name},100,150,250,estimate,false\n")
 
     def replace_in(self, file_name, old, new):
+        """Replace text `old` with `new` inside the temp copy of `file_name`."""
         path = os.path.join(self.temp_dir, file_name)
         with open(path, encoding="utf-8") as handle:
             text = handle.read()
@@ -200,6 +229,7 @@ class TestBuildNetworkBadData(unittest.TestCase):
         with open(nodes_path, encoding="utf-8") as handle:
             header = handle.readline().rstrip("\n").split(",")
         def row(name, city):
+            """Return one nodes.csv line for a Depot called `name` in `city`."""
             values = {"name": name, "node_type": "Depot", "city": city,
                       "province": "Davao del Norte", "lat": "7.4", "lon": "125.8",
                       "materials": "cement", "stock_capacity_tons": "100"}

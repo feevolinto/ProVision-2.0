@@ -5,9 +5,15 @@
 #              recommend_truck, TruckOption. Part 1 uses small local
 #              fakes (rates, network, trip pricing) so it runs on its
 #              own; part 2 runs the same checks on the real modules
-#              from dev-core (skipped until they exist).
+#              from dev-core (skipped if they cannot load).
 # Group members: Feevol Into
 # ==============================================================
+"""Unit tests for the delivery planner (src/planner.py).
+
+Part 1 uses local fakes for rates, network and trip pricing, so it only
+tests planner logic. Part 2 repeats the key checks on the real modules
+and data (skipped if those are not available).
+"""
 
 import copy
 import math
@@ -25,8 +31,11 @@ from src.planner import (TruckOption, map_onto_graph, option_order, plan_deliver
 # SECTION: Local fakes (follow INTERFACES §2, §5, §14)
 # --------------------------------------------------------------
 class FakeTruck:
+    """Truck spec with the fields the weight formula reads."""
+
     def __init__(self, truck_type, payload_tons, km_per_liter, maintenance_php_per_km,
                  drivers, helpers):
+        """Store the truck's spec as plain attributes."""
         self.truck_type = truck_type
         self.payload_tons = payload_tons
         self.km_per_liter = km_per_liter
@@ -37,7 +46,10 @@ class FakeTruck:
 
 
 class FakeConfig:
+    """Cost settings: diesel price, speed, hours per day, planning truck."""
+
     def __init__(self, planning_truck="10-wheeler"):
+        """Fixed test values; only the planning truck can be chosen."""
         self.diesel_price_php_per_liter = 60.0
         self.average_speed_kph = 40.0
         self.driving_hours_per_day = 10.0
@@ -48,23 +60,28 @@ class FakeRates:
     """Trucks in a list; fees as (a, b, truck, fee) rows. Lists only, like rates.py."""
 
     def __init__(self, trucks, fee_rows, default_fee):
+        """Store the truck list, fee rows and the fee used when no row matches."""
         self.trucks = trucks
         self.fee_rows = fee_rows
         self.default_fee = default_fee
 
     def truck(self, name):
+        """Return the FakeTruck called `name`; ValueError if unknown."""
         for truck in self.trucks:
             if truck.truck_type == name:
                 return truck
         raise ValueError(f"unknown truck {name}")
 
     def truck_names(self):
+        """Return truck names in list (file) order."""
         return [truck.truck_type for truck in self.trucks]
 
     def daily_crew_cost(self, truck):
+        """Wage + allowance per day for the truck's drivers and helpers."""
         return truck.drivers * (1000 + 300) + truck.helpers * (700 + 300)
 
     def fee(self, a, b, truck_name):
+        """Fee for corridor a-b (either direction) and truck, else default_fee."""
         for row_a, row_b, row_truck, value in self.fee_rows:
             same_pair = (row_a == a and row_b == b) or (row_a == b and row_b == a)
             if same_pair and row_truck == truck_name:
@@ -84,12 +101,19 @@ def fake_weight(distance_km, from_name, to_name, truck_name, rates, config):
 
 
 class FakeNetwork:
+    """Minimal Network: a graph plus the rates and truck it is weighted for."""
+
     def __init__(self, graph, rates, truck_name):
+        """Store the graph, rate tables and truck name."""
         self.graph = graph
         self.rates = rates
         self.truck_name = truck_name
 
     def reweighted(self, config, rates=None, truck_name=None):
+        """Return a NEW FakeNetwork whose graph copy has fake_weight() weights.
+
+        None keeps self's rates/truck; self is never modified.
+        """
         rates = self.rates if rates is None else rates
         truck_name = self.truck_name if truck_name is None else truck_name
         new_graph = self.graph.copy()
@@ -101,7 +125,10 @@ class FakeNetwork:
 
 
 class FakeBreakdown:
+    """Stand-in for cost_model.CostBreakdown (fields the planner and tests read)."""
+
     def __init__(self, truck_type, tons, trips, route_km, total_cost):
+        """Store the values; cost_per_ton is derived from total and tons."""
         self.truck_type = truck_type
         self.tons = tons
         self.trips = trips
@@ -138,6 +165,10 @@ TRUCKS = [
 
 
 def fake_network(fee_rows=None, default_fee=0.0):
+    """Build the 4-node worked example, weighted for the planning truck.
+
+    Returns: (network, rates, config).
+    """
     graph = Graph()
     for name in NAMES:
         graph.add_node(name)
@@ -149,6 +180,7 @@ def fake_network(fee_rows=None, default_fee=0.0):
 
 
 def edge_ids(path):
+    """Return the edge_id of every edge on a PathResult, in travel order."""
     return [edge.edge_id for edge in path.edges]
 
 
@@ -157,6 +189,7 @@ def edge_ids(path):
 # --------------------------------------------------------------
 @mock.patch.object(cost_model, "trip_breakdown", fake_trip_breakdown, create=True)
 class TestPlannerOnFakes(unittest.TestCase):
+    """Planner logic with fake rates/network; trip_breakdown is patched."""
 
     def test_fees_zero_route_is_shortest_km(self):
         network, rates, config = fake_network()
@@ -239,6 +272,7 @@ class TestPlannerOnFakes(unittest.TestCase):
 
 
 def rates_names():
+    """Names of the fake trucks, in list order."""
     return [truck.truck_type for truck in TRUCKS]
 
 
@@ -246,6 +280,7 @@ def rates_names():
 # SECTION: Part 2 — same checks on the real modules (dev-core RM1–RM4)
 # --------------------------------------------------------------
 def _real_modules_ready():
+    """True if the real rates, cost_model and network modules load the data."""
     try:
         from src import rates as _rates  # noqa: F401
         from src.network import build_network
@@ -259,6 +294,7 @@ REAL_READY = _real_modules_ready()
 
 
 def _all_fees(rates):
+    """Return every fee row stored in the real rate tables."""
     return [rates.fees.get(key) for key in rates.fees.keys()]
 
 
@@ -282,6 +318,7 @@ def _km_graph(graph):
 
 @unittest.skipUnless(REAL_READY, "dev-core rates/cost_model/network (RM1–RM4) not landed yet")
 class TestPlannerOnRealModules(unittest.TestCase):
+    """The part 1 checks repeated on the real network, rates and data."""
 
     def setUp(self):
         from src.network import build_network
@@ -314,6 +351,7 @@ class TestPlannerOnRealModules(unittest.TestCase):
         a, b = graph.name_of(blocked.u), graph.name_of(blocked.v)
 
         def raise_fee(row, truck, fee):
+            """Huge fee on the blocked corridor; other fees unchanged."""
             on_corridor = ((row.from_name == a and row.to_name == b)
                            or (row.from_name == b and row.to_name == a))
             return 10_000_000.0 if on_corridor else fee

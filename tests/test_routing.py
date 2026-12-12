@@ -4,6 +4,12 @@
 # Description: Unit tests for src/routing.py (A6, SP3), run on FakeGraph and the real Graph (A7).
 # Group members: Feevol Into
 # ==============================================================
+"""Unit tests for the route services (src/routing.py).
+
+Part 1 runs on the demo graph (FakeGraph, then real Graph): cheapest
+vs contracted-only, cheapest supplier, order total, via-depot routing.
+Part 2 runs on the real data/ files.
+"""
 
 import os
 import unittest
@@ -17,13 +23,24 @@ from src.graph import Graph
 from tests.fake_graph import FakeGraph, build_graph, demo_graph, full_edge_id
 
 
+# --------------------------------------------------------------
+# SECTION: Helper
+# --------------------------------------------------------------
 class _Corridors:
     """Stand-in for MSTResult when the test graph is disconnected."""
+
     def __init__(self, edges):
+        """Hold the corridor list, the only MSTResult field routing reads."""
         self.edges = edges
 
 
+# --------------------------------------------------------------
+# SECTION: Route services on the demo graph
+# --------------------------------------------------------------
+# graph_class is swapped in the subclass to rerun every test.
 class TestRouting(unittest.TestCase):
+    """compare_routes, cheapest_supplier, order_total and via-depot routes."""
+
     graph_class = FakeGraph
 
     def setUp(self):
@@ -177,6 +194,9 @@ class TestRoutingRealGraph(TestRouting):
     graph_class = Graph
 
 
+# --------------------------------------------------------------
+# SECTION: Real data set
+# --------------------------------------------------------------
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 
 

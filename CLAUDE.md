@@ -82,6 +82,7 @@ Return: files changed, tests added, test result, open questions, anything you ne
 ```
 .venv/bin/python -m unittest discover -s tests -t . -v   # includes Streamlit AppTest page tests
 .venv/bin/python scripts/check_restrictions.py
+.venv/bin/python scripts/check_comments.py      # comment standard (SPEC §9): every file/section/function documented
 .venv/bin/python main.py --selftest   # headless: builds network, runs MST + one route, prints, exits 0
 .venv/bin/streamlit run streamlit_app.py   # must start without errors; watch the log ~10 s, then stop it
 ```

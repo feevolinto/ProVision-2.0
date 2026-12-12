@@ -10,6 +10,19 @@
 #              Nothing is recomputed until Generate plan is pressed.
 # Group members: Feevol Into
 # ==============================================================
+"""The "Plan a delivery" panel under the map (UI layer).
+
+Called once per rerun by streamlit_app.py (render_plan_panel). It draws
+the four input cards (supplier, optional depot, destination, tons), the
+Cost rates row, the four rate-table tabs and the Generate plan button.
+
+Key idea: every widget writes straight into st.session_state (keys from
+ui/state.py), and nothing is priced here. Pressing Generate plan calls
+state.generate_plan, which stores the inputs; the core (src/planner.py)
+then prices the plan through the cache in ui/state.py. Rate-table checks
+come from ui/logic.validate_rate_tables; an invalid value disables the
+Generate button.
+"""
 
 import pandas as pd
 import streamlit as st
@@ -22,12 +35,16 @@ from ui.logic import (CREW_FIELDS, as_bool, DELIVERY_TYPES, ESTIMATE_TAG, FEE_LA
                       rate_tables_zip_bytes, via_choices)
 from ui.theme import hbar_chart_html, render_html, section_label
 
+# Status text shown for a fee row whose value has been checked by hand.
 CHECKED_TAG = "checked"
 
 
 # --------------------------------------------------------------
 # SECTION: Keep selections valid for their option lists
 # --------------------------------------------------------------
+# Streamlit raises an error if a selectbox's stored value is not one of
+# its options, so values are fixed up before each widget is drawn. Also
+# two tiny HTML helpers for the card titles and arrows.
 def _keep_in(key, choices, preferred=None):
     """Widget values must be in their options before the widget is drawn."""
     if st.session_state.get(key) not in choices:
@@ -35,23 +52,33 @@ def _keep_in(key, choices, preferred=None):
 
 
 def _on_delivery_change():
+    """on_change of the Branch / Project site radio: the destination list
+    changes, so pick a destination that is in the new list."""
     network = state.get_base_network()
     _keep_in(state.KEY_TARGET, names_of_type(network, st.session_state[state.KEY_DELIVERY]))
 
 
 def _card_title(number, text):
+    """Draw a small card heading such as "① From"."""
     render_html(f'<div class="pv-heading" style="font-size:1rem;margin-bottom:2px;">'
                 f'{number} {text}</div>')
 
 
 def _arrow():
+    """Draw the "›" arrow between two input cards."""
     render_html('<div class="pv-arrow">›</div>')
 
 
 # --------------------------------------------------------------
 # SECTION: Panel
 # --------------------------------------------------------------
+# The four numbered input cards side by side, followed by the cost rates,
+# the rate tables and the Generate row.
 def render_plan_panel():
+    """Draw the whole Plan a delivery panel. Option lists come from the
+    base network (names_of_type / via_choices read the node records); the
+    chosen names are resolved with network.find() only when Generate plan
+    is pressed (state.generate_plan)."""
     network = state.get_base_network()
     suppliers = names_of_type(network, "Supplier")
     vias = via_choices(network)
@@ -64,6 +91,7 @@ def render_plan_panel():
 
     section_label("Plan a delivery")
     with st.container(key="plan_cards"):
+        # Relative widths: card, arrow, card, arrow, wide "To" card, Load card.
         columns = st.columns([3, 0.35, 3, 0.35, 4, 2])
         with columns[0], st.container(border=True):
             _card_title("①", "From")
@@ -93,7 +121,11 @@ def render_plan_panel():
 # --------------------------------------------------------------
 # SECTION: Cost rates row (diesel, truck, Recommend truck; D-050, D-053)
 # --------------------------------------------------------------
+# One row of inputs that apply to the whole plan, plus a short line with
+# the chosen truck's payload and fuel economy.
 def render_cost_rates():
+    """Draw the diesel price, truck type and Recommend truck toggle. The
+    payload / km-per-liter line is read from the edited truck table row."""
     names = state.truck_names()
     _keep_in(state.KEY_TRUCK, names, state.get_base_network().config.planning_truck)
 
@@ -118,7 +150,12 @@ def render_cost_rates():
 # --------------------------------------------------------------
 # SECTION: Rate tables (four pill tabs, edits in session state, D-050)
 # --------------------------------------------------------------
+# Each tab shows one rate table in an st.data_editor. Edits are copied into
+# session state by state.apply_editor_edits; data/ is never written. Any
+# invalid values found by validate_rate_tables are listed under the tab.
 def render_rate_tables(problems):
+    """Draw the Trucks / Crew pay / Tolls & fees / Maintenance tabs.
+    `problems` is the (tab, message) list from state.validation_problems."""
     section_label("Rate tables")
     with st.container(border=True, key="rate_tables"):
         tabs = st.tabs(RATE_TABS)
@@ -133,21 +170,29 @@ def render_rate_tables(problems):
 
 
 def _show_problems(problems, tab):
+    """Show an error box for each problem that belongs to `tab`."""
     for message in problems_for(problems, tab):
         st.error(message, icon="⚠️")
 
 
 def _editor_key(name):
+    """Widget key for one table editor. It includes the table version, which
+    Reset tables raises, so the editor is created fresh and forgets any
+    edits it was still holding."""
     return f"editor_{name}_{st.session_state.get(state.KEY_TABLE_VERSION, 0)}"
 
 
 def _number_column(label, whole=False):
+    """Column settings for a number column: whole numbers (step 1) for
+    drivers and helpers, two decimals for everything else."""
     if whole:
         return st.column_config.NumberColumn(label, step=1, format="%d")
     return st.column_config.NumberColumn(label, format="%.2f")
 
 
 def _trucks_tab(problems):
+    """Trucks tab: one editable row per truck type (payload, fuel economy,
+    crew size, maintenance). The truck name column is read-only."""
     rows = st.session_state[state.KEY_TRUCK_ROWS]
     fields = [field for field, _label in TRUCK_FIELDS]
     frame = pd.DataFrame(rows, columns=["truck_type"] + fields)
@@ -164,6 +209,9 @@ def _trucks_tab(problems):
 
 
 def _crew_tab(problems):
+    """Crew pay tab: daily pay per role, average speed and driving hours
+    per day, and a line with the chosen truck's crew cost. That line's
+    numbers come from the core (state.crew_line_values)."""
     rows = st.session_state[state.KEY_CREW_ROWS]
     fields = [field for field, _label in CREW_FIELDS]
     frame = pd.DataFrame(rows, columns=["role"] + fields)
@@ -191,6 +239,9 @@ def _crew_tab(problems):
 
 
 def _fees_tab(problems):
+    """Tolls & fees tab: one row per corridor with a fee column per truck
+    type. A text filter narrows the rows; fee_row_indices gives the table
+    row behind each shown row, so edits land on the right corridor."""
     rows = st.session_state[state.KEY_FEE_ROWS]
     names = state.truck_names()
     query = st.text_input("Filter corridors", key=state.KEY_FEE_FILTER,
@@ -217,6 +268,8 @@ def _fees_tab(problems):
     for name in names:
         config[fee_column(name)] = _number_column(f"{name} (₱ per trip)")
     filter_text = " ".join(str(query or "").lower().split())
+    # The filter is part of the key: a different filter shows different rows,
+    # so it must be a different editor (edits are tracked by row number).
     key = f"{_editor_key('fees')}_{filter_text}"
     st.markdown(f"**{FEE_LABEL}** per truck type and corridor")
     st.data_editor(frame, key=key, num_rows="fixed", hide_index=True, width="stretch",
@@ -228,6 +281,8 @@ def _fees_tab(problems):
 
 
 def _maintenance_tab():
+    """Maintenance tab: a read-only bar chart of ₱ per km for each truck
+    type, taken from the Trucks table."""
     rows = st.session_state[state.KEY_TRUCK_ROWS]
     st.markdown("**Maintenance (₱ per km)** per truck type")
     render_html(hbar_chart_html(maintenance_items(rows), " / km"))
@@ -238,7 +293,12 @@ def _maintenance_tab():
 # --------------------------------------------------------------
 # SECTION: Reset, download and Generate (validation disables Generate)
 # --------------------------------------------------------------
+# The last row of the panel. Generate plan is disabled while any rate
+# value is invalid; the first three problems are summarised above it.
 def render_generate_row(problems):
+    """Draw the problem summary, Reset tables, the rate-table zip download
+    (serialised by the core with rate_tables_to_json), Clear route and
+    Generate plan. Buttons use on_click callbacks from ui/state.py."""
     if problems:
         st.error(f"Fix {len(problems)} value(s) in the rate tables to enable Generate plan: "
                  + " · ".join(f"{tab}: {message}" for tab, message in problems[:3])

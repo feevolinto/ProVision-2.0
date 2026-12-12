@@ -8,21 +8,31 @@
 #              imports this file, it only loads the .glb files it writes.
 # Group members: Feevol Into
 # ==============================================================
-#
-# Usage (from the project root):
-#     python3 tools/build_hub_models.py            -> static/models/*.glb
-#     python3 tools/build_hub_models.py --out DIR  -> DIR/*.glb
-#
-# Model contract (the UI relies on this):
-#   - glTF Y-up. Built in metres, then scaled uniformly so the footprint
-#     (largest of the X and Z extents) is exactly 1.0.
-#   - Origin at the centre of the base: x and z centred on 0, lowest y = 0.
-#   - The front of every model faces +Z.
-#   - Material 0 is named "main" and its baseColorFactor is the node-type
-#     colour (hex / 255, as written in the brief). Other materials are
-#     neutral accents (roof, dark, glass).
-#   - Flat shading: every triangle has its own three vertices, so each
-#     face gets one crisp normal.
+"""Build the four low-poly 3D hub models for the 3D map (run by hand).
+
+Layer: tools (data-prep), standard library only. Nothing imports it; the UI
+only loads the .glb files it writes into static/models/.
+
+Usage (from the project root):
+    python3 tools/build_hub_models.py            -> static/models/*.glb
+    python3 tools/build_hub_models.py --out DIR  -> DIR/*.glb
+
+Key idea: each model is a pile of simple convex solids (boxes, prisms,
+cylinders). Every face is split into triangles, grouped by material, and
+written in the binary glTF (GLB) format: a JSON description plus one binary
+block of vertex positions, normals and indices.
+
+Model contract (the UI relies on this):
+  - glTF Y-up. Built in metres, then scaled uniformly so the footprint
+    (largest of the X and Z extents) is exactly 1.0.
+  - Origin at the centre of the base: x and z centred on 0, lowest y = 0.
+  - The front of every model faces +Z.
+  - Material 0 is named "main" and its baseColorFactor is the node-type
+    colour (hex / 255, as written in the brief). Other materials are
+    neutral accents (roof, dark, glass).
+  - Flat shading: every triangle has its own three vertices, so each
+    face gets one crisp normal.
+"""
 
 import json
 import math
@@ -36,6 +46,8 @@ DEFAULT_OUT_DIR = os.path.join(PROJECT_ROOT, "static", "models")
 # --------------------------------------------------------------
 # SECTION: Colours and materials
 # --------------------------------------------------------------
+# One colour per node type (the same hex values the map uses) plus three
+# neutral accent colours, turned into glTF material entries.
 TYPE_COLOURS = [
     ("supplier", "#1F4D36"),
     ("branch", "#5E8C6A"),
@@ -55,6 +67,12 @@ def hex_to_rgba(hex_colour):
 
 
 def material(name, hex_colour, roughness=0.8):
+    """Return one glTF material dict: a non-metal with the given colour.
+
+    Args:
+        name: material name ("main", "roof", ...); hex_colour: '#RRGGBB';
+        roughness: 0 = shiny, 1 = matte.
+    """
     return {
         "name": name,
         "pbrMetallicRoughness": {
@@ -68,21 +86,26 @@ def material(name, hex_colour, roughness=0.8):
 # --------------------------------------------------------------
 # SECTION: Small vector helpers
 # --------------------------------------------------------------
+# 3D vector maths on (x, y, z) tuples, used to find face normals.
 def sub(a, b):
+    """Return a - b, component by component."""
     return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
 
 
 def cross(a, b):
+    """Return the cross product a x b (a vector perpendicular to both)."""
     return (a[1] * b[2] - a[2] * b[1],
             a[2] * b[0] - a[0] * b[2],
             a[0] * b[1] - a[1] * b[0])
 
 
 def dot(a, b):
+    """Return the dot product a . b (positive when they point the same way)."""
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 
 def normalise(v):
+    """Return v scaled to length 1; a zero vector becomes straight up (0, 1, 0)."""
     length = math.sqrt(dot(v, v))
     if length < 1e-12:
         return (0.0, 1.0, 0.0)
@@ -90,6 +113,7 @@ def normalise(v):
 
 
 def average(points):
+    """Return the centre (mean) of a list of 3D points."""
     n = float(len(points))
     return (sum(p[0] for p in points) / n,
             sum(p[1] for p in points) / n,
@@ -145,6 +169,8 @@ def prism_x(profile_zy, x0, x1):
 
 
 def circle_points(radius, segments, start_angle=0.0):
+    """Return `segments` evenly spaced (a, b) points on a circle of `radius`
+    around (0, 0), starting at `start_angle` radians."""
     return [(radius * math.cos(start_angle + 2.0 * math.pi * i / segments),
              radius * math.sin(start_angle + 2.0 * math.pi * i / segments))
             for i in range(segments)]
@@ -190,8 +216,16 @@ def beam_yz(start_zy, end_zy, cx, width, thickness):
 # --------------------------------------------------------------
 # SECTION: Mesh builder (one triangle list per material)
 # --------------------------------------------------------------
+# Collects the triangles of a model, keeps each face pointing outward, and
+# rescales the finished model to the 1.0 footprint of the contract.
 class Mesh:
+    """A model under construction: its materials and, per material, a list
+    of (a, b, c, normal) triangles."""
+
     def __init__(self, materials):
+        """Args:
+            materials: list of glTF material dicts; index = material number.
+        """
         self.materials = materials
         # triangles[m] holds (a, b, c, normal) tuples for material m.
         self.triangles = [[] for _ in materials]
@@ -214,6 +248,7 @@ class Mesh:
                     (face[0], face[i], face[i + 1], normal))
 
     def all_points(self):
+        """Return every triangle corner of every material as one flat list."""
         return [p for tris in self.triangles for t in tris for p in t[:3]]
 
     def normalise_footprint(self):
@@ -228,6 +263,7 @@ class Mesh:
         mid_x, mid_z = (min_x + max_x) / 2.0, (min_z + max_z) / 2.0
 
         def move(p):
+            """Shift point p to the centred base, then scale it."""
             return ((p[0] - mid_x) * scale, (p[1] - min_y) * scale, (p[2] - mid_z) * scale)
 
         self.triangles = [[(move(a), move(b), move(c), n) for a, b, c, n in tris]
@@ -259,10 +295,14 @@ def face_normal(face):
 # --------------------------------------------------------------
 # SECTION: The four models (built in metres, front = +Z)
 # --------------------------------------------------------------
+# One builder per node type. MAIN, ROOF, DARK, GLASS are material indices
+# into standard_materials().
 MAIN, ROOF, DARK, GLASS = 0, 1, 2, 3
 
 
 def standard_materials(type_hex):
+    """Return the four materials every model uses: main (node-type colour),
+    roof, dark and glass."""
     return [material("main", type_hex), material("roof", ROOF_HEX),
             material("dark", DARK_HEX), material("glass", GLASS_HEX, roughness=0.3)]
 
@@ -385,6 +425,8 @@ BUILDERS = [
 # --------------------------------------------------------------
 # SECTION: glTF / GLB writer
 # --------------------------------------------------------------
+# Turns a Mesh into glTF JSON plus a binary buffer, then packs both into
+# one .glb file. The constants are fixed numbers from the glTF 2.0 spec.
 GLB_MAGIC = 0x46546C67      # "glTF"
 CHUNK_JSON = 0x4E4F534A     # "JSON"
 CHUNK_BIN = 0x004E4942      # "BIN\0"
@@ -394,6 +436,8 @@ TRIANGLES = 4
 
 
 def pad_to_4(data, pad_byte=b"\x00"):
+    """Return `data` padded with `pad_byte` to a multiple of 4 bytes, as the
+    GLB format requires for every chunk and buffer view."""
     return data + pad_byte * ((4 - len(data) % 4) % 4)
 
 
@@ -409,6 +453,8 @@ def mesh_to_gltf(mesh, name):
     buffer_views, accessors, primitives = [], [], []
 
     def add_view(data, target, kind, count, accessor_type, min_max=None):
+        """Append `data` to the binary buffer, describe it with a buffer view
+        and an accessor, and return the accessor's index."""
         nonlocal binary
         offset = len(binary)
         binary = pad_to_4(binary + data)
@@ -471,6 +517,7 @@ def glb_bytes(gltf, binary):
 # --------------------------------------------------------------
 # SECTION: Main
 # --------------------------------------------------------------
+# Build, rescale and write every model, then print a size report.
 def build_all(out_dir):
     """Writes every model into out_dir. Returns [(file name, bytes, triangles)]."""
     os.makedirs(out_dir, exist_ok=True)
@@ -489,6 +536,11 @@ def build_all(out_dir):
 
 
 def main(argv):
+    """Write the models (to --out DIR if given) and print one line per file.
+
+    Args:
+        argv: command-line arguments without the script name.
+    """
     out_dir = DEFAULT_OUT_DIR
     if len(argv) >= 2 and argv[0] == "--out":
         out_dir = argv[1]

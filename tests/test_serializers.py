@@ -5,6 +5,12 @@
 #              json.dumps; tested on the real network and real results.
 # Group members: Feevol Into
 # ==============================================================
+"""Tests for the JSON-ready output of src/serializers.py.
+
+Every function is run on the real network and real MST / route results,
+and its output must survive json.dumps -> json.loads unchanged (D-018).
+Also checks the plan export and the rate-table rows with CSV headers.
+"""
 
 import dataclasses
 import json
@@ -28,7 +34,10 @@ DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 # --------------------------------------------------------------
 # SECTION: Tests on the real dataset
 # --------------------------------------------------------------
+# Nodes, edges, network, MST, paths, comparisons and hash-table lookups.
 class TestSerializersRealData(unittest.TestCase):
+    """Each *_to_json function on real data: JSON-safe and correct fields."""
+
     @classmethod
     def setUpClass(cls):
         cls.network = build_network(DATA_DIR)
@@ -38,6 +47,7 @@ class TestSerializersRealData(unittest.TestCase):
         cls.target = cls.network.find("Dipolog Project Site").index
 
     def assert_json_round_trip(self, data):
+        """Fail unless `data` turns into JSON text and back without change."""
         text = json.dumps(data)
         self.assertEqual(json.loads(text), data)
 
@@ -129,7 +139,10 @@ class TestSerializersRealData(unittest.TestCase):
 # --------------------------------------------------------------
 # SECTION: CostConfig keyword construction (used by the UI)
 # --------------------------------------------------------------
+# The UI builds CostConfig with keywords and uses it as a cache key.
 class TestCostConfigKeywords(unittest.TestCase):
+    """CostConfig accepts keyword arguments and is hashable (frozen)."""
+
     def test_keyword_arguments(self):
         config = CostConfig(diesel_price_php_per_liter=60.0, average_speed_kph=40.0,
                             driving_hours_per_day=10.0, planning_truck="10-wheeler")
@@ -141,7 +154,10 @@ class TestCostConfigKeywords(unittest.TestCase):
 # --------------------------------------------------------------
 # SECTION: Delivery plan export (D-050)
 # --------------------------------------------------------------
+# The full plan dict the UI offers as a download.
 class TestPlanToJson(unittest.TestCase):
+    """plan_to_json: route, legs that sum to the breakdown, comparison, via."""
+
     @classmethod
     def setUpClass(cls):
         cls.network = build_network(DATA_DIR)
@@ -224,7 +240,11 @@ class TestPlanToJson(unittest.TestCase):
 # --------------------------------------------------------------
 # SECTION: Rate tables export (D-050)
 # --------------------------------------------------------------
+# Downloaded rate rows must use the exact headers of the CSV files.
 class TestRateTablesToJson(unittest.TestCase):
+    """rate_tables_to_json rows match trucks.csv, crew_rates.csv and
+    corridor_fees.csv headers."""
+
     def test_rows_have_exact_csv_headers(self):
         rates = build_network(DATA_DIR).rates
         data = rate_tables_to_json(rates)

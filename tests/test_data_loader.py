@@ -5,6 +5,13 @@
 #              missing columns, rate tables D-050, outline D-055).
 # Group members: Feevol Into
 # ==============================================================
+"""Tests for the file readers in src/data_loader.py.
+
+The real data files must load cleanly; small broken files written to a
+temporary folder must raise DataError with a message naming the file, the
+line and the problem. Covers nodes, edges, config.json, the three rate
+tables (D-050) and the Mindanao outline (D-055).
+"""
 
 import json
 import os
@@ -16,6 +23,10 @@ from src.data_loader import (CostConfig, CrewRate, DataError, EdgeRecord, TruckT
                              load_crew_rates, load_edges, load_nodes, load_outline,
                              load_trucks)
 
+# --------------------------------------------------------------
+# SECTION: Shared test data
+# --------------------------------------------------------------
+# CSV headers, truck names and two tiny corridors reused by many tests.
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 NODE_HEADER = "name,node_type,city,province,lat,lon,materials,stock_capacity_tons\n"
 TRUCK_HEADER = "truck_type,payload_tons,km_per_liter,maintenance_php_per_km,drivers,helpers,verified\n"
@@ -39,7 +50,11 @@ def good_config_dict():
 # --------------------------------------------------------------
 # SECTION: Helpers
 # --------------------------------------------------------------
+# Every "bad file" test writes its own small file into a temp folder.
 class TempFileMixin:
+    """Gives a test class a fresh temporary folder (removed afterwards) and
+    a write() helper for creating files in it."""
+
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
 
@@ -47,6 +62,7 @@ class TempFileMixin:
         self.temp_dir.cleanup()
 
     def write(self, file_name, text):
+        """Write `text` to `file_name` in the temp folder; return its path."""
         path = os.path.join(self.temp_dir.name, file_name)
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(text)
@@ -56,7 +72,10 @@ class TempFileMixin:
 # --------------------------------------------------------------
 # SECTION: Real data files
 # --------------------------------------------------------------
+# The files in data/ must always load and have the expected shape.
 class TestRealData(unittest.TestCase):
+    """Load every real file in data/ and check counts and key values."""
+
     def test_nodes_load_with_type_split(self):
         nodes = load_nodes(os.path.join(DATA_DIR, "nodes.csv"))
         self.assertEqual(len(nodes), 15)
@@ -125,7 +144,10 @@ class TestRealData(unittest.TestCase):
 # --------------------------------------------------------------
 # SECTION: Bad node / edge files
 # --------------------------------------------------------------
+# Each broken file must be rejected with a clear, located message.
 class TestBadFiles(TempFileMixin, unittest.TestCase):
+    """Broken nodes.csv / edges.csv files raise DataError naming file and line."""
+
     def test_bad_number_reports_file_and_line(self):
         path = self.write("nodes.csv", NODE_HEADER
                           + "A,Supplier,X,Y,7.0,125.0,cement,100\n"
@@ -169,8 +191,12 @@ class TestBadFiles(TempFileMixin, unittest.TestCase):
 # --------------------------------------------------------------
 # SECTION: config.json (D-050..D-052)
 # --------------------------------------------------------------
+# Start from good_config_dict() and break one key at a time.
 class TestConfig(TempFileMixin, unittest.TestCase):
+    """load_config accepts a good file and rejects missing, bad or old keys."""
+
     def write_config(self, data):
+        """Write `data` as config.json in the temp folder; return its path."""
         return self.write("config.json", json.dumps(data))
 
     def test_good_file_and_notes_ignored(self):
@@ -221,8 +247,13 @@ class TestConfig(TempFileMixin, unittest.TestCase):
 # --------------------------------------------------------------
 # SECTION: trucks.csv and crew_rates.csv (D-050)
 # --------------------------------------------------------------
+# Value rules for truck specs and crew pay.
 class TestTrucksAndCrew(TempFileMixin, unittest.TestCase):
+    """load_trucks / load_crew_rates reject bad numbers, duplicates and
+    missing roles."""
+
     def trucks_with(self, row):
+        """Write a trucks.csv holding one good 6-wheeler plus `row`; return its path."""
         return self.write("trucks.csv", TRUCK_HEADER + "6-wheeler,8,5.0,6.00,1,1,false\n" + row)
 
     def test_bad_truck_values(self):
@@ -287,8 +318,13 @@ class TestTrucksAndCrew(TempFileMixin, unittest.TestCase):
 # --------------------------------------------------------------
 # SECTION: corridor_fees.csv (D-050)
 # --------------------------------------------------------------
+# Fee rows must cover every corridor and every truck, in either direction.
 class TestCorridorFees(TempFileMixin, unittest.TestCase):
+    """load_corridor_fees against the two-corridor CORRIDORS list."""
+
     def load(self, text, trucks=None):
+        """Write `text` as corridor_fees.csv and load it for `trucks`
+        (default TRUCK_NAMES) and CORRIDORS."""
         return load_corridor_fees(self.write("corridor_fees.csv", text),
                                   trucks or TRUCK_NAMES, CORRIDORS)
 
@@ -334,7 +370,11 @@ class TestCorridorFees(TempFileMixin, unittest.TestCase):
 # --------------------------------------------------------------
 # SECTION: mindanao_outline.json (D-055)
 # --------------------------------------------------------------
+# The outline is optional; when present it must be well-formed rings.
 class TestLoadOutline(TempFileMixin, unittest.TestCase):
+    """load_outline: missing file -> [], good rings -> (lat, lon) tuples,
+    malformed rings -> DataError."""
+
     def test_missing_file_gives_empty_list(self):
         self.assertEqual(load_outline(os.path.join(self.temp_dir.name, "nope.json")), [])
 

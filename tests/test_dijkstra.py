@@ -4,6 +4,12 @@
 # Description: Unit tests for src/dijkstra.py (A5), run on FakeGraph and the real Graph (A7).
 # Group members: Feevol Into
 # ==============================================================
+"""Unit tests for Dijkstra and path reconstruction (src/dijkstra.py).
+
+Uses the 5-node demo graph from tests/fake_graph.py, whose distances
+can be checked by hand. Every test runs on FakeGraph and on the real
+src.graph.Graph.
+"""
 
 import math
 import unittest
@@ -13,7 +19,13 @@ from src.graph import Graph
 from tests.fake_graph import FakeGraph, build_graph, demo_graph, full_edge_id
 
 
+# --------------------------------------------------------------
+# SECTION: Dijkstra tests (FakeGraph, then real Graph)
+# --------------------------------------------------------------
+# graph_class is swapped in the subclass to rerun every test.
 class TestDijkstra(unittest.TestCase):
+    """dist/prev values, rebuilt paths, unreachable nodes and edge_id."""
+
     graph_class = FakeGraph
 
     def test_known_graph_distances(self):

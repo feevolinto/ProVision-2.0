@@ -14,6 +14,18 @@
 #
 # Usage (from the project root):
 #   python3 main.py --selftest      headless check, exit code 0 (ok) / 1 (error)
+"""Headless self-test of the whole core, run from the command line.
+
+`python3 main.py --selftest` builds the network from data/, runs every
+algorithm once and prints the results, so the core can be checked without
+a browser or Streamlit (the verification gate runs it after every change).
+It calls the same core functions the dashboard uses: build_network and
+network.find (hash table), kruskal_mst, compare_routes and
+cheapest_supplier (Dijkstra), plan_delivery / recommend_truck (rate
+tables) and compute_kpis. Text is formatted with the pure ui/ helpers, so
+the console shows the same numbers as the page. Any failed check raises
+an error; main() turns that into exit code 1.
+"""
 
 import argparse
 import sys
@@ -22,10 +34,12 @@ import traceback
 from src.kruskal import kruskal_mst
 from src.network import build_network
 from src.planner import plan_delivery, recommend_truck
-from src.routing import cheapest_supplier, compare_routes, compare_routes_via, order_total
+from src.routing import cheapest_supplier, compare_routes, order_total
 from ui.formatters import comparison_text, km, peso, percent, tons, trips_days_text
 from ui.logic import pick_sample_route, same_route
 
+# Order size for the sample route, the Plan panel's default plan, and the
+# node-type labels for the counts printed at the top.
 SAMPLE_TONS = 10.0
 DEFAULT_PLAN = ("Davao Main Supply", "Butuan Branch", 20.0)    # the page's defaults
 NODE_TYPE_PLURALS = [("Supplier", "Suppliers"), ("Branch", "Branches"),
@@ -35,7 +49,11 @@ NODE_TYPE_PLURALS = [("Supplier", "Suppliers"), ("Branch", "Branches"),
 # --------------------------------------------------------------
 # SECTION: Printing helpers
 # --------------------------------------------------------------
+# Print a Dijkstra path, a trip cost breakdown, the default plan and the
+# KPIs. Each helper only prints values the core already computed.
 def print_path(graph, path, indent="  "):
+    """Print each leg of a Dijkstra path as "1. A → B" with its ₱/ton
+    (the edge weight) and km."""
     indices = path.node_indices
     for leg in range(len(path.edges)):
         edge = path.edges[leg]
@@ -44,6 +62,8 @@ def print_path(graph, path, indent="  "):
 
 
 def print_breakdown(breakdown, indent="  "):
+    """Print a CostBreakdown from src.planner: truck, trips × days, fuel,
+    crew, maintenance, tolls & fees and the total."""
     print(f"{indent}Truck:        {breakdown.truck_type}")
     print(f"{indent}Trips × days: {trips_days_text(breakdown.trips, breakdown.trip_days)}")
     print(f"{indent}Fuel:         {peso(breakdown.fuel_cost)} ({breakdown.fuel_liters:,.1f} L)")
@@ -71,6 +91,7 @@ def print_default_plan(network):
     option = plan_delivery(network, config, rates, source.index, None, target.index,
                            order_tons, truck_name)
     breakdown = option.breakdown
+    # Check: the four cost parts must add up to the total (to the centavo).
     if abs(breakdown.total_cost - (breakdown.fuel_cost + breakdown.crew_cost
                                    + breakdown.maintenance_cost
                                    + breakdown.tolls_fees_cost)) > 0.01:
@@ -98,7 +119,9 @@ def print_default_plan(network):
 
 
 def print_kpis(graph, mst, network):
-    """KPIs from src/metrics.py (imported lazily, D-032)."""
+    """Print the KPIs from compute_kpis (src/metrics.py). The import sits
+    inside the function (D-032) so the rest of the self-test still runs if
+    that module cannot be imported."""
     try:
         from src.metrics import compute_kpis
     except ImportError:
@@ -119,7 +142,12 @@ def print_kpis(graph, mst, network):
 # --------------------------------------------------------------
 # SECTION: Self-test
 # --------------------------------------------------------------
+# Runs the checks in order: network, MST, KPIs, default plan, one route
+# comparison and the cheapest-supplier ranking. Raises RuntimeError on the
+# first check that fails.
 def run_selftest(data_dir):
+    """Build the network from data_dir and run and print every core
+    algorithm once. Raises an exception if any check fails."""
     network = build_network(data_dir)
     graph = network.graph
     print("SELF-TEST")
@@ -137,6 +165,7 @@ def run_selftest(data_dir):
     if not connected:
         raise RuntimeError("network is not connected")
 
+    # Kruskal: a spanning tree of n hubs always has n - 1 corridors.
     print()
     mst = kruskal_mst(graph)
     print(f"MST ({network.truck_name}): {len(mst.edges)} contracted corridors, "
@@ -191,7 +220,10 @@ def run_selftest(data_dir):
 # --------------------------------------------------------------
 # SECTION: Command line
 # --------------------------------------------------------------
+# Read the flags, run the self-test, and turn its result into an exit code.
 def parse_arguments(argv):
+    """Read --selftest and --data-dir from argv (None = the real command
+    line). Returns the argparse namespace."""
     parser = argparse.ArgumentParser(
         description="ProVision 2.0 self-test. Run the dashboard with: "
                     "streamlit run streamlit_app.py")
@@ -211,6 +243,9 @@ def use_utf8_output():
 
 
 def main(argv=None):
+    """Entry point. Without --selftest, print how to run the app. With it,
+    run the self-test and return 0 if it passed, 1 (with the traceback)
+    if anything failed."""
     arguments = parse_arguments(argv)
     if not arguments.selftest:
         print("ProVision 2.0 dashboard: streamlit run streamlit_app.py")

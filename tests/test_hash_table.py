@@ -5,6 +5,12 @@
 #              locate, base 37 and capacity never equal to the base).
 # Group members: Feevol Into
 # ==============================================================
+"""Tests for the hand-built hash table in src/hash_table.py.
+
+They check the prime helpers, put/get/remove with name normalization, a
+hash value worked out by hand, forced collisions (chains), automatic
+resizing, and the D-022 rule that the capacity is never equal to base 37.
+"""
 
 import os
 import unittest
@@ -12,10 +18,16 @@ import unittest
 from src.data_loader import load_nodes
 from src.hash_table import HASH_BASE, HashTable, is_prime, next_prime, pick_capacity
 
+# --------------------------------------------------------------
+# SECTION: Prime helpers and basic operations
+# --------------------------------------------------------------
+# The real data folder, used by the "real names spread out" test.
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 
 
 class TestPrimes(unittest.TestCase):
+    """is_prime / next_prime, and that a requested capacity becomes prime."""
+
     def test_primes(self):
         self.assertEqual([n for n in range(20) if is_prime(n)], [2, 3, 5, 7, 11, 13, 17, 19])
         self.assertEqual(next_prime(30), 31)
@@ -27,6 +39,8 @@ class TestPrimes(unittest.TestCase):
 
 
 class TestBasicOperations(unittest.TestCase):
+    """put, get, contains, remove, keys and hash_key on a fresh table."""
+
     def setUp(self):
         self.table = HashTable()
 
@@ -59,7 +73,13 @@ class TestBasicOperations(unittest.TestCase):
         self.assertEqual(self.table.hash_key("ab"), 29)
 
 
+# --------------------------------------------------------------
+# SECTION: Collisions and resizing
+# --------------------------------------------------------------
+# Force names into the same bucket and check the chain and the growth.
 class TestCollisionsAndResize(unittest.TestCase):
+    """Chaining keeps colliding keys apart; resizing keeps every key."""
+
     def test_forced_collisions_capacity_two(self):
         # Capacity 2: 'a' (97) and 'c' (99) are both odd, so both land in bucket 1.
         table = HashTable(2)
@@ -117,7 +137,10 @@ class TestCollisionsAndResize(unittest.TestCase):
 # --------------------------------------------------------------
 # SECTION: Base 37 and capacity choice (D-022)
 # --------------------------------------------------------------
+# The base is 37 and the capacity skips 37, so every character counts.
 class TestBaseAndCapacity(unittest.TestCase):
+    """Hash base 37 and capacity choice (D-022), also on the real names."""
+
     def test_base_is_37(self):
         self.assertEqual(HASH_BASE, 37)
 

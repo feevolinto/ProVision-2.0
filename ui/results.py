@@ -10,6 +10,19 @@
 #              cost_model, routing, serializers).
 # Group members: Feevol Into
 # ==============================================================
+"""The results area under the Plan panel (UI layer).
+
+Called by streamlit_app.py with the plan from state.current_plan() (None
+before the first Generate plan). It shows the plan as tiles, a stacked
+cost bar, the contracted-only comparison, a cheaper-supplier tip, the
+Recommend-truck table, the route legs and CSV downloads.
+
+Every number is produced by the core: the TruckOption and CostBreakdown
+from src/planner.py (via ui/state.py), per-leg costs from
+leg_breakdowns (src/cost_model.py), the supplier ranking from
+cheapest_supplier (src/routing.py, Dijkstra) and the download data from
+src/serializers.py. This file only lays them out.
+"""
 
 import pandas as pd
 import streamlit as st
@@ -28,7 +41,10 @@ from ui.theme import (callout_html, empty_state_html, render_html, render_table,
 # --------------------------------------------------------------
 # SECTION: Entry point
 # --------------------------------------------------------------
+# Empty state, error, or the full results in reading order.
 def render_results(plan):
+    """Draw the results for `plan` (a dict from state.current_plan, or
+    None). A plan with an "error" shows only the message."""
     if plan is None:
         section_label("Results")
         render_html(empty_state_html())
@@ -58,7 +74,7 @@ def render_results(plan):
 
     st.markdown("**Cost breakdown**")
     render_html(stacked_bar_html(breakdown_segments(breakdown)))
-    st.write("")
+    st.write("")   # spacing under the bar legend
 
     callout_column, tip_column = st.columns(2)
     with callout_column:
@@ -82,7 +98,9 @@ def render_results(plan):
 # --------------------------------------------------------------
 # SECTION: Tiles
 # --------------------------------------------------------------
+# One st.metric per value, side by side.
 def _render_tiles(breakdown):
+    """Draw the seven result tiles (result_tiles) for one CostBreakdown."""
     tiles = result_tiles(breakdown)
     columns = st.columns(len(tiles))
     for column, (label, value) in zip(columns, tiles):
@@ -92,12 +110,16 @@ def _render_tiles(breakdown):
 # --------------------------------------------------------------
 # SECTION: Recommend truck (D-053)
 # --------------------------------------------------------------
+# A hand-made table (columns of markdown) instead of st.dataframe, because
+# the recommended row needs a tag and a "Use this truck" button.
 def _render_recommend_table(plan):
+    """Draw one row per truck from recommend_truck (cheapest first). The
+    first row is tagged Recommended; its button calls state.use_truck."""
     rows = recommend_rows(plan["options"], plan["truck"])
     st.write("")
     st.markdown("**Recommend truck** — the same delivery priced with every truck type")
     with st.container(border=True, key="recommend_table"):
-        widths = [3, 1, 1.8, 1.6, 1.6, 2]
+        widths = [3, 1, 1.8, 1.6, 1.6, 2]   # same widths for header and rows
         header = st.columns(widths)
         for column, text in zip(header, ["Truck", "Trips", "Total ₱", "₱ per ton", "Route km",
                                          ""]):
@@ -122,7 +144,11 @@ def _render_recommend_table(plan):
 # --------------------------------------------------------------
 # SECTION: Cheaper-supplier tip (D-014, D-041)
 # --------------------------------------------------------------
+# Suggest another supplier when Dijkstra finds one that is cheaper per ton.
 def _render_supplier_tip(plan, breakdown):
+    """Rank suppliers with cheapest_supplier (Dijkstra in the core), and if
+    another one is cheaper, show the order-level saving (priced again by
+    the core) with a "Use it" button (state.use_supplier)."""
     network = plan["network"]
     graph = network.graph
     # With a depot, suppliers are ranked to the depot: the depot ->
@@ -154,7 +180,10 @@ def _render_supplier_tip(plan, breakdown):
 # --------------------------------------------------------------
 # SECTION: Downloads (serializers, D-018)
 # --------------------------------------------------------------
+# Two CSV files built in memory from the serializers' plain data.
 def _render_downloads(plan):
+    """Offer the route legs (plan_to_json) and the contracted corridors
+    (mst_to_json) as CSV downloads."""
     network = plan["network"]
     comparison = plan["option"].comparison
     plan_json = plan_to_json(network, comparison, plan["tons"], plan["via"])

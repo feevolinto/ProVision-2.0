@@ -35,7 +35,7 @@ Reference numbers (placeholder rates, verify before the demo):
 
 ## 2. How to explain each file
 
-Notes for the new Streamlit files (`streamlit_app.py`, `app_pages/*`, `ui/*`, `src/metrics.py`, `tools/fetch_road_geometry.py`) are added in P2.
+The full, current reader's guide to every file (layers, data flow, data structures with complexity) is `docs/CODE_GUIDE.md` (D-056). The notes below are the short spoken version; where they differ, CODE_GUIDE.md is current.
 
 **main.py**
 - Command-line only: `python3 main.py --selftest` runs a check without any user interface.
@@ -48,8 +48,8 @@ Notes for the new Streamlit files (`streamlit_app.py`, `app_pages/*`, `ui/*`, `s
 - Materials are written `cement;steel bars;...` and split on `;`.
 
 **src/cost_model.py**
-- One function, `cost_per_ton`. Diesel ÷ km per litre gives fuel ₱ per km. Adding other ₱ per km gives the truck's cost per km. Dividing by payload tons gives the cost per ton, and multiplying by distance gives the edge weight.
-- Rejects zero or negative inputs (D-025) and rounds to 2 decimals.
+- `edge_cost_per_ton` gives each corridor its weight for one truck: [km × (diesel ÷ km/L + maintenance ₱/km + crew ₱/km) + fee per trip] ÷ payload tons (D-052). Crew pay is per day, turned into ₱/km by `crew_cost_per_km` (D-051).
+- `trip_breakdown` prices a whole order: trips = ceil(tons ÷ payload), trip days = ceil(km ÷ km per day), then fuel, crew, maintenance and fees × trips. `leg_breakdowns` splits it per corridor so the legs add up to the total.
 
 **src/hash_table.py**
 - Our own hash table. A list of buckets, and each bucket is the head of a singly linked list of `ChainNode`s (separate chaining).

@@ -8,6 +8,20 @@
 #              come from network.shape_of (D-030).
 # Group members: Feevol Into
 # ==============================================================
+"""The 2D Leaflet maps, built with folium (UI layer).
+
+Called by streamlit_app.py (build_map, the big map) and ui/network_plan.py
+(build_kruskal_map). The result is a folium.Map that st_folium shows in
+the page as an HTML iframe.
+
+Key idea: the maps only draw what the core already computed. Hub
+positions come from the node records, corridor lines from
+network.shape_of (real road shapes, or a straight line if none), the
+contracted corridors from kruskal_mst, the routes from compare_routes
+(Dijkstra), and each marker's popup from network.find() (the hash table).
+Each marker's tooltip is the exact hub name, so a click can be resolved
+back to a hub with network.find().
+"""
 
 import json
 
@@ -20,6 +34,7 @@ from ui.logic import bounds_of, edges_not_in, oriented_leg_points, same_route
 from ui.theme import (ACCENT, corridor_style, legend_html, node_style, pin_html, popup_html,
                       route_style)
 
+# Starting view: centre of mainland Mindanao and zoom levels.
 MAP_CENTER = (7.6, 124.9)
 MAP_ZOOM = 7
 FOCUS_ZOOM = 9
@@ -44,7 +59,9 @@ TILE_CSS = ("<style>.leaflet-container .leaflet-tile-pane "
 # --------------------------------------------------------------
 # SECTION: Coordinates
 # --------------------------------------------------------------
+# Turn hubs, corridors and routes into lists of (lat, lon) points.
 def node_point(network, index):
+    """(lat, lon) of the hub with node index `index`."""
     record = network.nodes[index]
     return (record.lat, record.lon)
 
@@ -72,6 +89,7 @@ def path_points(network, path):
     for leg in range(len(path.edges)):
         leg_points = oriented_leg_points(corridor_points(network, path.edges[leg]),
                                          indices[leg], path.edges[leg])
+        # Legs share their end point; skip the repeat so the line is clean.
         if points and leg_points and points[-1] == leg_points[0]:
             leg_points = leg_points[1:]
         points += leg_points
@@ -81,10 +99,15 @@ def path_points(network, path):
 # --------------------------------------------------------------
 # SECTION: Building blocks
 # --------------------------------------------------------------
+# Small functions that add one kind of thing to a folium map: the base
+# tiles and zoom, corridors, hub pins, routes, the depot ring and legend.
 class FitToNetwork(MacroElement):
     """fitBounds to the hubs and road shapes with small padding. Refits
     whenever the map card gets a new size (e.g. the Kruskal map inside a
     collapsed expander starts at 0 px) until the user pans or zooms."""
+    # Jinja template folium renders into the page's JavaScript. "touched"
+    # stops refitting once the user has moved the map; the ResizeObserver
+    # calls fit() again when the map's box changes size.
     _template = Template("""
         {% macro script(this, kwargs) %}
         (function (map) {
@@ -112,6 +135,8 @@ class FitToNetwork(MacroElement):
     """)
 
     def __init__(self, bounds, padding=FIT_PADDING_PX):
+        """bounds: [(south, west), (north, east)] from bounds_of; padding in
+        pixels. Both are stored as text the template can insert."""
         super().__init__()
         self._name = "FitToNetwork"
         self.bounds_json = json.dumps([list(bounds[0]), list(bounds[1])])
@@ -120,6 +145,7 @@ class FitToNetwork(MacroElement):
 
 def base_map(network, focus_point=None):
     """Focused on a hub (search/click) or fitted to the whole network."""
+    # tiles=None, then our own TileLayer, so we control the URL and attribution.
     fmap = folium.Map(location=focus_point or MAP_CENTER,
                       zoom_start=FOCUS_ZOOM if focus_point else MAP_ZOOM,
                       zoom_snap=ZOOM_SNAP, tiles=None, control_scale=True)
@@ -179,18 +205,22 @@ def add_route(fmap, network, path, style):
 
 
 def add_via_ring(fmap, network, via_index):
+    """Dashed orange ring around the chosen via depot."""
     folium.CircleMarker(node_point(network, via_index), radius=20, color=ACCENT, weight=3,
                         fill=False, dash_array="4 4",
                         tooltip=None).add_to(fmap)
 
 
 def add_legend(fmap, layer, planning_truck=None):
+    """Add the legend box (legend_html) to the map's HTML, fixed in the
+    bottom-left corner of the iframe."""
     fmap.get_root().html.add_child(Element(legend_html(layer, planning_truck)))
 
 
 # --------------------------------------------------------------
 # SECTION: Map builders (INTERFACES §11)
 # --------------------------------------------------------------
+# The two complete maps. The order matters: lines first, pins on top.
 def build_map(network, layer, plan, mst, focus=None, height=540):
     """layer: 'all' | 'contracted' | 'route'. plan: dict with 'comparison'
     and 'via' (index or None), or None. focus: hub name to centre on with
@@ -214,6 +244,7 @@ def build_map(network, layer, plan, mst, focus=None, height=540):
     else:
         add_corridors(fmap, network, all_edges, "all")
 
+    # "My route" without a plan falls back to the plain legend.
     add_nodes(fmap, network, focus=focus_info.record.name if focus_info else None)
     add_legend(fmap, layer if (layer != "route" or comparison is not None) else "all",
                planning_truck=getattr(network, "truck_name", None))

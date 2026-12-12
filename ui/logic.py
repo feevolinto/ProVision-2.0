@@ -11,6 +11,21 @@
 #              main.py --selftest).
 # Group members: Feevol Into
 # ==============================================================
+"""Pure view helpers: core results in, plain lists and rows out (UI layer).
+
+Used by the ui/ render functions, ui/state.py and main.py --selftest, and
+unit-tested in tests/test_ui_logic.py. "Pure" means no Streamlit calls and
+no session state: each function takes values and returns values, so it
+can be tested without a browser.
+
+The data these helpers read is always produced by the core: the network
+(build_network), the MST and Kruskal steps (kruskal_mst), paths and route
+comparisons (Dijkstra via compare_routes / cheapest_supplier), cost
+breakdowns (src/planner.py) and the hash table (network.lookup). The
+helpers only sort, filter, label and format; they compute no paths,
+spanning trees, hashes or cost formulas. The rate-table helpers check the
+user's edits and turn table rows back into the core's record types.
+"""
 
 import csv
 import io
@@ -24,12 +39,17 @@ from ui.theme import CREW_COLOR, FUEL_COLOR, MAINTENANCE_COLOR, TOLLS_COLOR
 # --------------------------------------------------------------
 # SECTION: Node lists, delivery types and click-to-fill (D-044)
 # --------------------------------------------------------------
+# Option lists for the Plan panel and the search box, and which Plan field
+# a clicked map marker fills.
 DELIVERY_TYPES = ["Branch", "Project site"]
 DIRECT_LABEL = "Direct (no depot)"
+# (session-state value, label shown in the map layer picker)
 LAYERS = [("all", "All corridors"), ("contracted", "Contracted network"), ("route", "My route")]
 
 
 def layer_label(layer):
+    """Picker label for a layer value, e.g. "route" -> "My route"
+    (unknown values are returned unchanged)."""
     for key, label in LAYERS:
         if key == layer:
             return label
@@ -66,6 +86,7 @@ def plan_field_for(node_type):
     return None
 
 
+# Order of the groups in the top-bar hub dropdown.
 SEARCH_TYPE_ORDER = ["Supplier", "Depot", "Branch", "Project site"]
 
 
@@ -80,6 +101,7 @@ def search_options(network):
     types = hub_types(network)
 
     def order(name):
+        """Sort key: (group position, name); unknown types go last."""
         node_type = types[name]
         rank = (SEARCH_TYPE_ORDER.index(node_type) if node_type in SEARCH_TYPE_ORDER
                 else len(SEARCH_TYPE_ORDER))
@@ -104,6 +126,8 @@ def pick_default(choices, preferred):
 # --------------------------------------------------------------
 # SECTION: Edges (matched by edge_id or endpoints, never identity)
 # --------------------------------------------------------------
+# The same corridor can appear as different Edge objects (the full graph
+# and the contracted-only copy), so edges are compared by their endpoints.
 def edge_key(edge):
     """(smaller index, larger index). Contracted-only route edges are new
     Edge objects (subgraph copy), so edges are compared by endpoints."""
@@ -119,6 +143,7 @@ def edges_not_in(all_edges, chosen_edges):
 
 
 def same_route(path_a, path_b):
+    """True when two Dijkstra paths visit the same nodes in the same order."""
     return list(path_a.node_indices) == list(path_b.node_indices)
 
 
@@ -139,6 +164,8 @@ def verified_counts(edge_records):
 # --------------------------------------------------------------
 # SECTION: Kruskal slider (D-036, D-044)
 # --------------------------------------------------------------
+# kruskal_mst records every edge it looked at (accepted or rejected); the
+# slider shows the first N of those steps.
 def kruskal_view(steps, step_count):
     """State of the map after `step_count` steps (0 = nothing yet).
     Returns (accepted edges so far, current step or None)."""
@@ -151,6 +178,7 @@ def kruskal_view(steps, step_count):
 # --------------------------------------------------------------
 # SECTION: Map view bounds
 # --------------------------------------------------------------
+# The box the map zooms to so every given point is visible.
 def bounds_of(points):
     """[(south, west), (north, east)] around (lat, lon) points, or None."""
     if not points:
@@ -163,6 +191,8 @@ def bounds_of(points):
 # --------------------------------------------------------------
 # SECTION: Table rows
 # --------------------------------------------------------------
+# Lists of dicts (one dict per table row) for st.dataframe and the CSV
+# downloads. Keys are the column headings.
 def mst_rows(graph, mst):
     """Contracted corridors sorted by cost (cheapest first)."""
     rows = []
@@ -205,6 +235,8 @@ def contracted_csv_rows(mst_json):
 # --------------------------------------------------------------
 # SECTION: Results (cost breakdown, supplier tip)
 # --------------------------------------------------------------
+# Turn the planner's CostBreakdown / TruckOption objects and the route
+# comparison into the labels, tiles and table rows of the results area.
 def breakdown_segments(breakdown):
     """(label, amount text, value, colour) for the 4-part stacked cost bar."""
     return [
@@ -284,6 +316,8 @@ def comparison_callout_text(comparison):
 # --------------------------------------------------------------
 # SECTION: Hash table view (D-024, D-044)
 # --------------------------------------------------------------
+# Rebuild a picture of the hand-built hash table (which key sits in which
+# bucket, in which chain position) using only its public methods.
 def bucket_chains(lookup):
     """chains[b] = keys stored in bucket b, in chain order. Built only
     from the table's own methods (bucket_lengths, keys, locate)."""
@@ -296,6 +330,9 @@ def bucket_chains(lookup):
 
 
 def non_empty_bucket_rows(lookup, highlight_bucket=None):
+    """One row per bucket that holds at least one key: bucket number, chain
+    length and the keys in chain order. The bucket of the last search
+    (highlight_bucket) gets a "◀" marker."""
     rows = []
     chains = bucket_chains(lookup)
     for index in range(len(chains)):
@@ -318,12 +355,15 @@ def bucket_summary(lookup):
 
 
 def node_table_rows(network):
+    """One row per node record, with the nodes.csv column names (for the
+    Data files table in Under the hood)."""
     return [{"name": r.name, "node_type": r.node_type, "city": r.city, "province": r.province,
              "lat": r.lat, "lon": r.lon, "materials": "; ".join(r.materials),
              "stock_capacity_tons": r.stock_capacity_tons} for r in network.nodes]
 
 
 def edge_table_rows(network):
+    """One row per corridor record, with the edges.csv column names."""
     return [{"from_name": r.from_name, "to_name": r.to_name, "distance_km": r.distance_km,
              "verified": r.verified} for r in network.edges]
 
@@ -331,6 +371,9 @@ def edge_table_rows(network):
 # --------------------------------------------------------------
 # SECTION: Rate tables (D-050..D-054): rows, edits, validation, zip
 # --------------------------------------------------------------
+# The three rate tables are edited in the browser as lists of rows. These
+# helpers apply edits, filter, validate, convert rows to the core's record
+# types, and pack the tables into a zip of CSV files.
 # Rows are plain dicts with the CSV headers as keys (rate_tables_to_json).
 RATE_TABS = ["Trucks", "Crew pay", "Tolls & fees", "Maintenance"]
 TRUCK_FIELDS = [("payload_tons", "Truck capacity (tons)"),
@@ -350,6 +393,7 @@ def fee_column(truck_name):
 
 
 def as_bool(value):
+    """A CSV-style flag as a bool: True, "true", "1" or "yes" -> True."""
     if isinstance(value, bool):
         return value
     return str(value).strip().lower() in ("true", "1", "yes")
@@ -417,10 +461,15 @@ def fee_row_indices(fee_rows, query):
 
 
 def corridor_label(row):
+    """"From – To" text for a fee row, used in validation messages."""
     return f"{row.get('from_name', '?')} – {row.get('to_name', '?')}"
 
 
 def _check(problems, tab, where, label, value, allow_zero=False, whole=False, minimum=None):
+    """Check one value and append (tab, message) to `problems` if it is bad.
+    Rules: must be a number; whole=True -> a whole number >= minimum;
+    allow_zero=True -> >= 0; otherwise > 0. `where` names the row (truck,
+    role or corridor) at the start of the message."""
     number = number_or_none(value)
     prefix = f"{where}: " if where else ""
     if number is None:
@@ -462,6 +511,7 @@ def validate_rate_tables(truck_rows, crew_rows, fee_rows, diesel, speed, hours):
 
 
 def problems_for(problems, tab):
+    """The messages of the problems that belong to one tab."""
     return [message for problem_tab, message in problems if problem_tab == tab]
 
 
@@ -471,10 +521,13 @@ def rows_key(rows):
 
 
 def rows_from_key(key):
+    """Undo rows_key: the hashable tuple back into a list of row dicts."""
     return [dict(pairs) for pairs in key]
 
 
 def truck_from_row(row):
+    """An edited Trucks row -> the core's TruckType record (numbers are
+    converted back from the editor's floats; drivers/helpers to int)."""
     from src.data_loader import TruckType
     return TruckType(truck_type=str(row["truck_type"]), payload_tons=float(row["payload_tons"]),
                      km_per_liter=float(row["km_per_liter"]),
@@ -484,6 +537,7 @@ def truck_from_row(row):
 
 
 def crew_from_row(row):
+    """An edited Crew pay row -> the core's CrewRate record."""
     from src.data_loader import CrewRate
     return CrewRate(role=str(row["role"]), daily_rate_php=float(row["daily_rate_php"]),
                     meal_allowance_php_per_day=float(row["meal_allowance_php_per_day"]),
@@ -491,6 +545,8 @@ def crew_from_row(row):
 
 
 def fee_from_row(row, truck_names):
+    """An edited fee row -> the core's CorridorFee record, with one
+    (truck name, ₱ per trip) pair per truck type."""
     from src.data_loader import CorridorFee
     fees = [(truck_name, float(row[fee_column(truck_name)])) for truck_name in truck_names]
     note = row.get("note")
@@ -510,6 +566,8 @@ def maintenance_items(truck_rows):
 
 
 def _csv_cell(value):
+    """A value as it should appear in a CSV cell: booleans as lowercase
+    "true"/"false" (like the files in data/), numpy scalars as plain."""
     if isinstance(value, bool):
         return "true" if value else "false"
     return plain_value(value)
@@ -537,6 +595,7 @@ def rate_tables_zip_bytes(rates_json):
 # --------------------------------------------------------------
 # SECTION: Self-test sample (main.py --selftest)
 # --------------------------------------------------------------
+# Picks an interesting supplier/destination pair for the headless test.
 def pick_sample_route(network, mst, compare_routes):
     """(supplier name, destination name, comparison). Prefers the first pair
     whose contracted-only route differs from the cheapest. Names resolved
