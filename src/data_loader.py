@@ -8,6 +8,20 @@
 #              The only module in src/ that opens files.
 # Group members: Feevol Into
 # ==============================================================
+"""Reads and validates every data file of the project.
+
+Layer: core (`src/`), standard library only. This is the ONLY module in
+src/ that opens files (D-018), so every path problem shows up here.
+Called by: `src/network.py` (nodes, edges, config, shapes), `src/rates.py`
+(trucks, crew, fees and the shared validators) and the UI (the outline
+for the intro animation).
+
+Key idea: each loader turns rows of text into small record objects
+(NodeRecord, EdgeRecord, TruckType, ...) and checks every value on the way.
+Any problem raises DataError whose message names the file and the line,
+e.g. "edges.csv line 7: distance_km must be positive, got -3.0", so the
+user can fix the data without reading the code.
+"""
 
 import csv
 import json
@@ -19,6 +33,8 @@ from dataclasses import dataclass, field
 # --------------------------------------------------------------
 # SECTION: Error type and record classes
 # --------------------------------------------------------------
+# The one error type for bad data, the expected column names of each file,
+# and the plain record classes that hold one row each.
 class DataError(Exception):
     """Raised when a data file is missing, malformed or inconsistent.
     The message always names the file and, when known, the line number."""
@@ -29,7 +45,9 @@ VALID_NODE_TYPES = ["Supplier", "Branch", "Depot", "Project site"]
 NODE_COLUMNS = ["name", "node_type", "city", "province", "lat", "lon",
                 "materials", "stock_capacity_tons"]
 EDGE_COLUMNS = ["from_name", "to_name", "distance_km", "verified"]
-# config.json keys (D-050..D-052). The D-042 flat ₱/km rates are gone.
+# config.json keys (D-050..D-052). REMOVED_CONFIG_KEYS are the keys of the
+# older config format; they are listed only so load_config can tell a user
+# with an old file where those rates moved.
 CONFIG_NUMBER_KEYS = ["diesel_price_php_per_liter", "average_speed_kph",
                       "driving_hours_per_day"]
 REMOVED_CONFIG_KEYS = ["driver_php_per_km", "tolls_fees_php_per_km",
@@ -46,6 +64,8 @@ FEE_NOTE_COLUMN = "note"
 
 @dataclass
 class NodeRecord:
+    """One row of nodes.csv: a facility (Supplier, Branch, Depot or Project
+    site) with its location, the materials it handles and its stock in tons."""
     name: str
     node_type: str
     city: str
@@ -58,6 +78,8 @@ class NodeRecord:
 
 @dataclass
 class EdgeRecord:
+    """One row of edges.csv: a road corridor between two facility names,
+    its road distance in km, and whether the user has verified that km."""
     from_name: str
     to_name: str
     distance_km: float
@@ -123,12 +145,22 @@ class CostConfig:
 # --------------------------------------------------------------
 # SECTION: Small parsing helpers
 # --------------------------------------------------------------
+# Convert one text cell into a number, bool or waypoint list, and read a
+# CSV file into checked rows. Each raises DataError naming file and line.
 def _where(path, line_number):
     """Location text used in every error message, e.g. 'nodes.csv line 4'."""
     return f"{os.path.basename(path)} line {line_number}"
 
 
 def _parse_float(text, column, path, line_number):
+    """Return `text` as a float.
+
+    Args:
+        text: the cell text; column: its header (for the message);
+        path, line_number: where it came from (for the message).
+    Raises:
+        DataError if the text is not a number.
+    """
     try:
         return float(text)
     except ValueError:
@@ -137,6 +169,12 @@ def _parse_float(text, column, path, line_number):
 
 
 def _parse_bool(text, column, path, line_number):
+    """Return True for 'true' and False for 'false' (any case, spaces ignored).
+
+    Args: as _parse_float.
+    Raises:
+        DataError for any other text, so a typo like 'yes' is not silently False.
+    """
     cleaned = text.strip().lower()
     if cleaned == "true":
         return True
@@ -171,7 +209,17 @@ def _read_csv_rows(path, expected_columns):
 
 def _read_csv(path, expected_columns):
     """Like _read_csv_rows, but also returns the cleaned header, for files
-    whose columns depend on other data (corridor_fees.csv, D-050)."""
+    whose columns depend on other data (corridor_fees.csv, D-050).
+
+    How: check the file exists and is not empty, check every expected column
+    is in the header, then for each non-blank line check the value count
+    and that no expected column is empty.
+
+    Returns:
+        (header list, list of (line_number, {column: text}) pairs).
+    Raises:
+        DataError naming the file and line of the first problem.
+    """
     if not os.path.isfile(path):
         raise DataError(f"{os.path.basename(path)}: file not found ({path})")
 
@@ -207,8 +255,15 @@ def _read_csv(path, expected_columns):
 # --------------------------------------------------------------
 # SECTION: Public loaders
 # --------------------------------------------------------------
+# nodes.csv, edges.csv and config.json: the network itself and the global
+# cost numbers.
 def load_nodes(path):
-    """Read nodes.csv into a list of NodeRecord (file order)."""
+    """Read nodes.csv into a list of NodeRecord (file order).
+
+    Materials are split on ';' ("cement;steel bars" -> ["cement", "steel bars"]).
+    Raises:
+        DataError for a missing file/column, an unknown node_type or a bad number.
+    """
     nodes = []
     for line_number, values in _read_csv_rows(path, NODE_COLUMNS):
         node_type = values["node_type"]
@@ -232,7 +287,13 @@ def load_nodes(path):
 
 
 def load_edges(path):
-    """Read edges.csv into a list of EdgeRecord (file order)."""
+    """Read edges.csv into a list of EdgeRecord (file order).
+
+    Raises:
+        DataError for a missing file/column, a non-positive distance, or a
+        bad 'verified' / 'via' value. Unknown facility names are caught
+        later by build_network, which has the hash table.
+    """
     edges = []
     for line_number, values in _read_csv_rows(path, EDGE_COLUMNS):
         distance = _parse_float(values["distance_km"], "distance_km", path, line_number)
@@ -251,7 +312,11 @@ def load_edges(path):
 
 
 def _read_config_json(path):
-    """Open config.json and return its top-level dict."""
+    """Open config.json and return its top-level dict.
+
+    Raises:
+        DataError if the file is missing, is not valid JSON, or is not an object.
+    """
     file_name = os.path.basename(path)
     if not os.path.isfile(path):
         raise DataError(f"{file_name}: file not found ({path})")
@@ -279,7 +344,14 @@ def _positive_number(value, label, file_name):
 def load_config(path):
     """Read config.json into a CostConfig (D-050..D-052).
     Keys starting with '_' are notes. Whether planning_truck exists in
-    trucks.csv is checked by build_network, which has both files."""
+    trucks.csv is checked by build_network, which has both files.
+
+    Returns:
+        CostConfig.
+    Raises:
+        DataError for a missing key, a non-positive number or an empty
+        planning_truck.
+    """
     file_name = os.path.basename(path)
     raw = _read_config_json(path)
     numbers = []
@@ -475,6 +547,8 @@ def validate_corridor_fees(fees, truck_types, corridors, where_prefix="corridor_
 # --------------------------------------------------------------
 # SECTION: Rate table loaders (D-050)
 # --------------------------------------------------------------
+# Read the three rate files and run the validators above on every row, then
+# load the optional drawing files (road shapes, Mindanao outline).
 def load_trucks(path):
     """Read trucks.csv into a list of TruckType, in file order."""
     trucks = []
@@ -602,6 +676,7 @@ def load_corridor_shapes(path):
 # --------------------------------------------------------------
 # SECTION: Mindanao outline for the intro (D-055)
 # --------------------------------------------------------------
+# The island's coastline, used only by the intro animation.
 def load_outline(path):
     """Read mindanao_outline.json into rings of (lat, lon) tuples.
     A missing file is NOT an error: it returns [] and the intro skips the

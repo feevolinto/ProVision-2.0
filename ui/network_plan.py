@@ -8,6 +8,20 @@
 #              (D-052). Replays results; computes no tree.
 # Group members: Feevol Into
 # ==============================================================
+"""The "Network plan" expander: the contracted network and Kruskal replay
+(UI layer).
+
+Called by streamlit_app.py with the current network and the MST from
+kruskal_mst (src/kruskal.py, cached in ui/state.py). It shows the totals
+from compute_kpis (src/metrics.py), a slider and Play button that step
+through mst.steps (every corridor Kruskal looked at, accepted or rejected)
+on a small map, and the table of contracted corridors.
+
+Key idea: the replay only re-draws steps Kruskal already recorded; this
+file never sorts edges or checks for cycles itself. Play uses an
+st.fragment that reruns itself once a second, so only the player part of
+the page is redrawn while it plays.
+"""
 
 import streamlit as st
 from streamlit_folium import st_folium
@@ -18,6 +32,8 @@ from ui.formatters import km, kruskal_caption, peso, percent, planning_caption
 from ui.logic import kruskal_view, mst_rows
 from ui.theme import render_table
 
+# Session-state keys for the slider position and the Play/Stop state,
+# the time between steps while playing, and the small map's height.
 STEP_KEY = "kruskal_step"
 PLAYING_KEY = "kruskal_playing"
 PLAY_INTERVAL_SECONDS = 1.0
@@ -27,7 +43,11 @@ KRUSKAL_MAP_HEIGHT = 360
 # --------------------------------------------------------------
 # SECTION: Entry point
 # --------------------------------------------------------------
+# Totals row, then the Kruskal player (left) and the corridors table (right).
 def render_network_plan(network, mst):
+    """Draw the Network plan expander. `network` is the planning-truck
+    network and `mst` its kruskal_mst result; savings come from
+    compute_kpis."""
     graph = network.graph
     with st.expander("Network plan — contracted corridors (Kruskal)"):
         kpis = compute_kpis(graph, mst)
@@ -52,7 +72,11 @@ def render_network_plan(network, mst):
 # --------------------------------------------------------------
 # SECTION: Kruskal slider + Play (D-036)
 # --------------------------------------------------------------
+# The slider value is the number of Kruskal steps shown. Play moves it one
+# step per second until the last step, then stops.
 def _kruskal_player(network, mst):
+    """Draw the slider, Play/Stop buttons, step caption and Kruskal map
+    for the recorded steps in mst.steps."""
     steps = mst.steps
     last_step = len(steps)
     # Start at the end (= the full MST); clamp if new rates changed the count.
@@ -61,11 +85,13 @@ def _kruskal_player(network, mst):
     st.session_state.setdefault(PLAYING_KEY, False)
 
     def start_playing():
+        """Play button: restart from step 0 if already at the end."""
         if st.session_state[STEP_KEY] >= last_step:
             st.session_state[STEP_KEY] = 0
         st.session_state[PLAYING_KEY] = True
 
     def stop_playing():
+        """Stop button: pause at the current step."""
         st.session_state[PLAYING_KEY] = False
 
     interval = PLAY_INTERVAL_SECONDS if st.session_state[PLAYING_KEY] else None
@@ -73,6 +99,8 @@ def _kruskal_player(network, mst):
     # While playing, the fragment reruns itself every second and moves one step.
     @st.fragment(run_every=interval)
     def player():
+        """The redrawn part: advance one step if playing, then draw the
+        controls, the caption and the map (map_view.build_kruskal_map)."""
         if st.session_state[PLAYING_KEY]:
             if st.session_state[STEP_KEY] < last_step:
                 st.session_state[STEP_KEY] += 1
@@ -101,6 +129,8 @@ def _kruskal_player(network, mst):
             st.caption(f"{caption} · running total {peso(current.running_total)}/ton · "
                        f"{len(accepted)} of {len(mst.edges)} contracted corridors")
 
+        # returned_objects=[]: this map sends nothing back, so clicks on it
+        # never cause a rerun.
         with st.container(key="kruskal_map_card"):
             st_folium(map_view.build_kruskal_map(network, accepted, current), key="kruskal_map",
                       height=KRUSKAL_MAP_HEIGHT, use_container_width=True, returned_objects=[])

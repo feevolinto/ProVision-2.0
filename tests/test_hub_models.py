@@ -6,6 +6,13 @@
 #              small standard-library GLB/glTF reader.
 # Group members: Feevol Into
 # ==============================================================
+"""Tests for the 3D hub models written by tools/build_hub_models.py.
+
+The tool is run as a separate process into a temp folder, and each .glb is
+opened with a tiny standard-library reader to check the GLB header, the
+model contract (footprint 1.0, base on y = 0, centred), the node-type
+colour of material 0, and that the committed models match a fresh build.
+"""
 
 import json
 import os
@@ -20,6 +27,8 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOL_PATH = os.path.join(PROJECT_ROOT, "tools", "build_hub_models.py")
 COMMITTED_DIR = os.path.join(PROJECT_ROOT, "static", "models")
 
+# Expected colours per model, and glTF lookup tables (component type ->
+# byte size, accessor type -> numbers per item, component type -> struct code).
 TYPE_COLOURS = [
     ("supplier", "#1F4D36"),
     ("branch", "#5E8C6A"),
@@ -34,7 +43,10 @@ UNPACK_CODES = [(5126, "f"), (5125, "I"), (5123, "H"), (5121, "B")]
 # --------------------------------------------------------------
 # SECTION: Helpers (tiny GLB reader)
 # --------------------------------------------------------------
+# Just enough of the GLB format to read back what the tool wrote.
 def lookup(pairs, key):
+    """Return the value paired with `key` in a list of (key, value) pairs;
+    KeyError if absent."""
     for k, value in pairs:
         if k == key:
             return value
@@ -55,6 +67,8 @@ def read_glb(path):
 
 
 def read_accessor(gltf, binary, index):
+    """Return accessor `index` from the binary buffer as a list of tuples
+    (e.g. one (x, y, z) tuple per vertex for a VEC3 accessor)."""
     accessor = gltf["accessors"][index]
     view = gltf["bufferViews"][accessor["bufferView"]]
     width = lookup(TYPE_WIDTHS, accessor["type"])
@@ -65,6 +79,7 @@ def read_accessor(gltf, binary, index):
 
 
 def hex_to_rgb(hex_colour):
+    """'#1F4D36' -> [r, g, b] in 0..1, to compare with baseColorFactor."""
     text = hex_colour.lstrip("#")
     return [int(text[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
 
@@ -72,7 +87,9 @@ def hex_to_rgb(hex_colour):
 # --------------------------------------------------------------
 # SECTION: Tests
 # --------------------------------------------------------------
+# Build all four models once, then check each one.
 class TestHubModels(unittest.TestCase):
+    """Every generated .glb is valid and follows the model contract."""
 
     @classmethod
     def setUpClass(cls):
@@ -85,6 +102,8 @@ class TestHubModels(unittest.TestCase):
         shutil.rmtree(cls.out_dir, ignore_errors=True)
 
     def each_model(self):
+        """Yield (name, hex colour, path) for each expected model file,
+        failing the test if a file is missing."""
         for name, hex_colour in TYPE_COLOURS:
             path = os.path.join(self.out_dir, name + ".glb")
             self.assertTrue(os.path.isfile(path), path)

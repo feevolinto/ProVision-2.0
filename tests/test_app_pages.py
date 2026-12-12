@@ -1,18 +1,29 @@
 # ==============================================================
 # Mindanao Construction Supply Network Mapping System
 # File:        tests/test_app_pages.py
-# Description: The single-page planner (D-040) runs under Streamlit's
-#              AppTest with no exception, plus the key interactions:
-#              Generate with defaults, hub search dropdown through the
-#              hash table, Clear route, "Use it" supplier swap, rates apply on Generate,
-#              via depot, Kruskal slider, 2D/3D map toggle (SP14), rate
-#              tables (D-050..D-053): fee edit changes the route,
-#              validation, Reset tables, Recommend truck + Use this truck,
-#              3D chart remount after a click (RM10). The intro overlay
-#              (D-055) is switched off first ("intro_shown" = True).
-#              Base-network cache rebuilds on a new data_version.
+# Description: Runs streamlit_app.py under Streamlit's AppTest and
+#              checks the page loads and the key clicks work (see the
+#              module docstring), plus the base-network cache.
 # Group members: Feevol Into
 # ==============================================================
+"""Page tests: the whole dashboard runs headless under AppTest.
+
+AppTest runs streamlit_app.py like a browser session would, without a
+browser: tests set widget values, click buttons and read back what the
+page drew. Covered: the page loads with no exception; Generate with the
+defaults; hub search through the hash table (picked, typed, city);
+Clear route; the "Use it" supplier swap; rates apply only on Generate;
+truck and via depot; the Kruskal slider and hash table view; the 2D/3D
+map toggle (SP14) and 3D chart remount after a click (RM10); the rate
+tables (D-050..D-053): a fee edit changes the route, validation and
+Reset tables, Recommend truck and Use this truck. The intro overlay
+(D-055) is switched off first ("intro_shown" = True).
+
+BaseNetworkCacheTests checks that a new data_version (data or core code
+changed) rebuilds the cached base network in ui/state.py.
+
+Skipped when Streamlit is not installed (run with .venv/bin/python).
+"""
 
 import importlib.util
 import os
@@ -29,11 +40,14 @@ TIMEOUT_SECONDS = 60
 # --------------------------------------------------------------
 # SECTION: Helpers
 # --------------------------------------------------------------
+# Start the app and read things back from an AppTest run.
 INTRO_SHOWN_KEY = "intro_shown"     # ui/intro.py INTRO_SHOWN_KEY (INTERFACES §11)
 DEFAULT_ROUTE_FEE_ROW = 5            # corridor_fees.csv row "Tagum Branch – Butuan Branch"
 
 
 def open_app():
+    """Start a fresh AppTest session of streamlit_app.py with the intro
+    already marked as shown, run it once and return it."""
     from streamlit.testing.v1 import AppTest
     app = AppTest.from_file(APP_FILE, default_timeout=TIMEOUT_SECONDS)
     app.session_state[INTRO_SHOWN_KEY] = True       # no intro overlay in tests
@@ -51,6 +65,8 @@ def legs_table(app):
 
 
 def route_hubs(app):
+    """Hub names along the generated route, in travel order, read from
+    the Route legs table."""
     legs = legs_table(app)
     hubs = []
     for text in legs["From → To"]:
@@ -62,10 +78,12 @@ def route_hubs(app):
 
 
 def table_rows(app, key):
+    """Copy of a rate table (list of row dicts) from session state."""
     return [dict(row) for row in app.session_state[key]]
 
 
 def all_text(app):
+    """All markdown, alert and caption text on the page, as one string."""
     parts = [element.value for element in app.markdown]
     for group in (app.success, app.info, app.warning, app.error, app.caption):
         parts += [str(element.value) for element in group]
@@ -83,14 +101,19 @@ def type_in_search(app, text):
 
 
 def metric_values(app):
+    """{label: value} of every st.metric tile on the page."""
     return {metric.label: metric.value for metric in app.metric}
 
 
 # --------------------------------------------------------------
 # SECTION: Tests
 # --------------------------------------------------------------
+# One test per interaction; each opens a fresh session with open_app().
 @unittest.skipUnless(HAS_STREAMLIT, "streamlit not installed (use .venv/bin/python)")
 class SinglePageTests(unittest.TestCase):
+    """The single-page planner: loads cleanly and every main interaction
+    gives the expected page."""
+
     @classmethod
     def setUpClass(cls):
         cls._old_cwd = os.getcwd()
@@ -101,9 +124,12 @@ class SinglePageTests(unittest.TestCase):
         os.chdir(cls._old_cwd)
 
     def assertNoException(self, app):
+        """Fail if the last run of the page raised any exception."""
         self.assertEqual([element.value for element in app.exception], [])
 
     def generate(self, app):
+        """Press Generate plan, check the run was clean, and return the
+        metric tiles as {label: value}."""
         app.button(key="generate_plan").click().run()
         self.assertNoException(app)
         return metric_values(app)
@@ -436,9 +462,11 @@ class BaseNetworkCacheTests(unittest.TestCase):
 
     def test_old_network_object_is_detected(self):
         class OldConfig:
+            """Stand-in for a config made by older code (no planning truck)."""
             diesel_price_php_per_liter = 60.0
 
         class OldNetwork:
+            """Stand-in for a Network made by older code (no rates)."""
             config = OldConfig()
 
         self.assertFalse(self.state.has_needed_parts(OldNetwork()))

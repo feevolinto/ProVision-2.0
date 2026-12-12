@@ -10,6 +10,24 @@
 #              Every node name is resolved through network.find().
 # Group members: Feevol Into
 # ==============================================================
+"""Session state and cached core results for the dashboard (UI layer).
+
+Called by streamlit_app.py and the ui/ render functions. Two jobs:
+
+1. Session state: every widget value (plan inputs, rate tables, map layer,
+   3D toggle, search text) is stored in st.session_state under a KEY_*
+   name defined once below, so no page uses a misspelled key.
+2. Caching: building the network, Kruskal and the route planner are run
+   through @st.cache_resource functions, so a rerun with the same inputs
+   reuses the earlier result. Each cached function takes a data_version
+   (a fingerprint of data/ and src/) as part of its key, so editing a data
+   file or a core file rebuilds everything without restarting the server.
+
+All algorithm work is done by the core: build_network and
+Network.reweighted (src/network.py), kruskal_mst (src/kruskal.py) and
+plan_delivery / recommend_truck (src/planner.py). Every node name typed,
+selected or clicked is resolved with network.find() (the hash table).
+"""
 
 import os
 
@@ -27,6 +45,7 @@ from ui.logic import (DELIVERY_TYPES, DIRECT_LABEL, crew_from_row, fee_from_row,
                       truck_from_row, validate_rate_tables, via_name)
 from ui.map3d import chart_key
 
+# Folder the network is loaded from, and the project root used to find it.
 DATA_DIR = "data"
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Files whose changes must rebuild the cached network (see current_data_version).
@@ -35,6 +54,8 @@ VERSIONED_FOLDERS = [("data", (".csv", ".json", ".geojson")), ("src", (".py",))]
 # --------------------------------------------------------------
 # SECTION: Session-state keys (one place, so nothing is misspelled)
 # --------------------------------------------------------------
+# Every value the page remembers between reruns lives in st.session_state.
+# The names are constants so a typo becomes a NameError, not a silent bug.
 KEY_SOURCE = "plan_source"
 KEY_VIA = "plan_via"
 KEY_DELIVERY = "plan_delivery"
@@ -63,6 +84,7 @@ KEY_SEARCH_RESULT = "search_result"  # (message, found?, bucket or None)
 KEY_LAST_CLICK = "last_map_click"
 KEY_TOAST = "pending_toast"
 
+# Starting values for the Plan a delivery panel (used if present in data/).
 DEFAULT_SOURCE = "Davao Main Supply"
 DEFAULT_TARGET = "Butuan Branch"
 DEFAULT_TONS = 20.0
@@ -72,6 +94,9 @@ MIN_RATE = 0.01                      # diesel / speed / hours inputs must be > 0
 # --------------------------------------------------------------
 # SECTION: Cached network, rate tables and algorithm results
 # --------------------------------------------------------------
+# Each "*_for_version" function is cached by Streamlit on its arguments;
+# its short "*_for" partner adds the current data_version so callers do
+# not have to pass it. The core does the actual work inside them.
 @st.cache_resource(show_spinner="Loading the network…")
 def build_base_network(data_version):
     """Built once per data_version from data/ (never edited afterwards,
@@ -126,6 +151,8 @@ def file_table_rows_for(data_version):
 
 
 def file_table_rows():
+    """The rate-table rows from data/ for the current data_version
+    (see file_table_rows_for)."""
     return file_table_rows_for(current_data_version())
 
 
@@ -146,6 +173,8 @@ def rates_for_version(tables_key, data_version):
 
 
 def rates_for(tables_key):
+    """RateTables for `tables_key` (None = file tables) for the current
+    data_version. Raises DataError if an edited value is rejected."""
     return rates_for_version(tables_key, current_data_version())
 
 
@@ -156,6 +185,8 @@ def network_for_version(config, tables_key, truck_name, data_version):
 
 
 def network_for(config, tables_key, truck_name):
+    """Cached Network.reweighted(config, rates, truck_name) for the current
+    data_version: corridor weights in ₱/ton for that truck."""
     return network_for_version(config, tables_key, truck_name, current_data_version())
 
 
@@ -166,6 +197,8 @@ def mst_for_version(config, tables_key, data_version):
 
 
 def mst_for(config, tables_key):
+    """Cached kruskal_mst result (the contracted network) for these cost
+    settings and the current data_version."""
     return mst_for_version(config, tables_key, current_data_version())
 
 
@@ -177,6 +210,8 @@ def option_for_version(config, tables_key, source, via, target, tons, truck_name
 
 
 def option_for(config, tables_key, source, via, target, tons, truck_name):
+    """Cached plan_delivery result (a TruckOption) for one truck. source,
+    via and target are node indices (via may be None)."""
     return option_for_version(config, tables_key, source, via, target, tons, truck_name,
                               current_data_version())
 
@@ -189,11 +224,15 @@ def options_for_version(config, tables_key, source, via, target, tons, data_vers
 
 
 def options_for(config, tables_key, source, via, target, tons):
+    """Cached recommend_truck result: a TruckOption per truck type,
+    cheapest first."""
     return options_for_version(config, tables_key, source, via, target, tons,
                                current_data_version())
 
 
 def active_tables_key():
+    """The rate tables applied by the last Generate plan, as a hashable
+    tuple, or None before the first Generate (meaning: the file tables)."""
     snapshot = st.session_state.get(KEY_ACTIVE_RATES)
     return snapshot["tables"] if snapshot else None
 
@@ -205,12 +244,17 @@ def get_network(config):
 
 
 def get_mst(config):
+    """Contracted network (kruskal_mst) for `config` with the rate tables
+    of the last Generate (file tables before it)."""
     return mst_for(config, active_tables_key())
 
 
 # --------------------------------------------------------------
 # SECTION: Rates <-> CostConfig
 # --------------------------------------------------------------
+# A "rates snapshot" is a plain dict {diesel, speed, hours, tables}. These
+# helpers turn it into the core's CostConfig and RateTables objects and
+# check the user's edits before they are applied.
 def default_rates():
     """{diesel, speed, hours, tables} from data/ (config.json + rate tables)."""
     config = get_base_network().config
@@ -229,6 +273,8 @@ def make_config(snapshot):
 
 
 def pending_tables_key():
+    """The three rate tables as currently edited, as a hashable tuple of
+    rows (rows_key) that can be used as a cache key."""
     state = st.session_state
     return (rows_key(state[KEY_TRUCK_ROWS]), rows_key(state[KEY_CREW_ROWS]),
             rows_key(state[KEY_FEE_ROWS]))
@@ -248,10 +294,12 @@ def active_config():
 
 
 def truck_names():
+    """Truck type names from the edited truck table, in table order."""
     return [str(row["truck_type"]) for row in st.session_state[KEY_TRUCK_ROWS]]
 
 
 def pending_truck_row(name):
+    """The edited truck-table row (a dict) for truck `name`, or None."""
     for row in st.session_state[KEY_TRUCK_ROWS]:
         if row["truck_type"] == name:
             return row
@@ -301,7 +349,12 @@ def pending_rates_json():
 # --------------------------------------------------------------
 # SECTION: Defaults for every widget (set once, before drawing)
 # --------------------------------------------------------------
+# setdefault only writes a key that is not there yet, so these lines run
+# on every rerun but only change anything on the very first one.
 def init_state():
+    """Give every widget its starting value on the first run. Default
+    supplier and destination are checked against the hubs in data/ with
+    pick_default, so a changed data set still gives valid choices."""
     network = get_base_network()
     state = st.session_state
     state.setdefault(KEY_SOURCE, pick_default(names_of_type(network, "Supplier"), DEFAULT_SOURCE))
@@ -336,7 +389,10 @@ def reset_tables(only_missing=False):
 
 
 def apply_editor_edits(table_key, editor_key, row_indices=None):
-    """on_change of a rate-table editor: copy its edits into the table rows."""
+    """on_change of a rate-table editor: copy its edits into the table rows.
+    st.data_editor stores {"edited_rows": {row number: {column: value}}}
+    under its key; row_indices maps the editor's rows back to table rows
+    when the editor shows a filtered table (the Fees tab)."""
     from ui.logic import apply_edits
     edits = st.session_state.get(editor_key) or {}
     edited_rows = edits.get("edited_rows") if hasattr(edits, "get") else None
@@ -348,6 +404,9 @@ def apply_editor_edits(table_key, editor_key, row_indices=None):
 # --------------------------------------------------------------
 # SECTION: Generate plan (button callback, runs before the page)
 # --------------------------------------------------------------
+# Button callbacks run before the script reruns, so they can change widget
+# values safely. The plan stores only inputs (names, tons, truck, rates);
+# current_plan() recomputes the results from them through the cache.
 def generate_plan():
     """Store the plan inputs (names resolved through the hash table) with a
     snapshot of the edited rates, and switch the map to My route. Does
@@ -386,6 +445,7 @@ def clear_plan():
 
 
 def has_plan():
+    """True once Generate plan has been pressed (and not cleared)."""
     return st.session_state.get(KEY_PLAN) is not None
 
 
@@ -459,6 +519,9 @@ def current_plan():
 # --------------------------------------------------------------
 # SECTION: Search and map clicks (hash table lookups, D-044)
 # --------------------------------------------------------------
+# The hub search and map clicks both give a name; network.find() (the hand-
+# built hash table) turns it into a hub, and lookup.locate() reports which
+# bucket and chain position it was found in, for the toast message.
 def run_search():
     """on_change of the top-bar hub dropdown (picked or typed). The text
     is resolved with network.find(); a hit puts the exact facility name
@@ -513,11 +576,15 @@ def apply_map_click(tooltip):
         st.session_state[KEY_TARGET] = record.name
         st.session_state[KEY_TOAST] = f"Destination set to {record.name}"
     if st.session_state.get(KEY_3D):
+        # A new chart key makes pydeck redraw without the selection, and
+        # st.rerun() redraws the Plan panel with the new value right away.
         st.session_state[KEY_3D_REMOUNT] = st.session_state.get(KEY_3D_REMOUNT, 0) + 1
         st.rerun()
 
 
 def show_pending_toast():
+    """Show (once) the toast a callback left in session state, e.g.
+    "Supplier set to ..." after a map click."""
     message = st.session_state.pop(KEY_TOAST, None)
     if message:
         st.toast(message)

@@ -8,6 +8,16 @@
 #              rerun does not, ?intro=off never does, Replay brings it back.
 # Group members: Feevol Into
 # ==============================================================
+"""Tests for the intro splash (ui/intro.py).
+
+IntroBuilderTests checks the pure builders on the real network: the
+projection, the SVG contents (15 hubs, 22 corridors, 14 MST glow paths,
+every point inside the viewBox), the CSS timeline and reduced-motion
+rule, and that the HTML has no <script> and no blank lines.
+IntroAppTests runs streamlit_app.py under AppTest: the first run shows
+the overlay, a rerun does not, ?intro=off never does, and Replay intro
+brings it back. Skipped without Streamlit (use .venv/bin/python).
+"""
 
 import importlib.util
 import os
@@ -51,6 +61,8 @@ def html_bodies(app):
 # --------------------------------------------------------------
 @unittest.skipUnless(HAS_STREAMLIT, "streamlit not installed (use .venv/bin/python)")
 class IntroBuilderTests(unittest.TestCase):
+    """The pure SVG/CSS/HTML builders of ui/intro.py."""
+
     @classmethod
     def setUpClass(cls):
         from src.data_loader import load_outline
@@ -142,7 +154,10 @@ class IntroBuilderTests(unittest.TestCase):
 # --------------------------------------------------------------
 @unittest.skipUnless(HAS_STREAMLIT, "streamlit not installed (use .venv/bin/python)")
 class IntroAppTests(unittest.TestCase):
+    """When the overlay is shown in a real app session, and Replay."""
+
     def new_app(self):
+        """A fresh AppTest session of streamlit_app.py (not run yet)."""
         from streamlit.testing.v1 import AppTest
         return AppTest.from_file(APP_FILE, default_timeout=TIMEOUT_SECONDS)
 

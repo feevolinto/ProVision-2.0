@@ -9,13 +9,23 @@
 #              The app never imports this file.
 # Group members: Feevol Into
 # ==============================================================
-#
-# Usage (from the project root):
-#     python3 tools/build_mindanao_outline.py
-#     python3 tools/build_mindanao_outline.py --source path/to/ne_10m_admin_0_countries.geojson
-#
-# The raw download is about 20+ MB, so it is kept in a temporary folder and
-# never stored in the repository. Natural Earth is public domain.
+"""Build the Mindanao coastline used by the intro animation (run by hand).
+
+Layer: tools (data-prep). May download over HTTPS; nothing in src/ or the
+UI imports it. Its output, data/mindanao_outline.json, is read by
+src/data_loader.load_outline.
+
+Usage (from the project root):
+    python3 tools/build_mindanao_outline.py
+    python3 tools/build_mindanao_outline.py --source path/to/ne_10m_admin_0_countries.geojson
+
+Key idea: take every polygon of the Philippines, keep the biggest one inside
+a Mindanao box (the mainland) plus large islands close to it, then shrink
+each coastline with Ramer-Douglas-Peucker (drop points that lie within about
+1 km of the simplified line) so the file stays small.
+The raw download is about 20+ MB, so it is kept in a temporary folder and
+never stored in the repository. Natural Earth is public domain.
+"""
 
 import argparse
 import json
@@ -31,6 +41,8 @@ import urllib.request
 # --------------------------------------------------------------
 # SECTION: Settings
 # --------------------------------------------------------------
+# Where to download from, which area counts as Mindanao, which islands to
+# keep, and how strongly to simplify.
 SOURCE_URL = ("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/"
               "master/geojson/ne_10m_admin_0_countries.geojson")
 SOURCE_FILE_NAME = "ne_10m_admin_0_countries.geojson"
@@ -68,6 +80,7 @@ EARTH_RADIUS_KM = 6371.0
 # --------------------------------------------------------------
 # SECTION: Download
 # --------------------------------------------------------------
+# Fetch the Natural Earth file, or explain how to get it by hand.
 def make_tls_context():
     """python.org builds of Python on macOS may not find the system CA
     certificates, so use certifi's bundle when it is installed."""
@@ -79,6 +92,7 @@ def make_tls_context():
 
 
 def print_manual_steps():
+    """Print how to download the source file by hand and rerun with --source."""
     print("\nThe download failed. To prepare the outline by hand:")
     print("  1. Open https://github.com/nvkelso/natural-earth-vector/tree/master/geojson")
     print(f"  2. Download {SOURCE_FILE_NAME} (raw file) to any folder")
@@ -106,13 +120,16 @@ def download_source(target_dir):
 # --------------------------------------------------------------
 # SECTION: Geometry helpers (rings are lists of (lat, lon))
 # --------------------------------------------------------------
+# Bounding boxes, areas, distances, and the RDP line simplification.
 def ring_bbox(ring):
+    """Return (min_lat, max_lat, min_lon, max_lon) of a list of (lat, lon)."""
     lats = [point[0] for point in ring]
     lons = [point[1] for point in ring]
     return min(lats), max(lats), min(lons), max(lons)
 
 
 def inside_box(ring):
+    """True if the ring's whole bounding box lies inside the Mindanao box."""
     low_lat, high_lat, low_lon, high_lon = ring_bbox(ring)
     return (low_lat >= MIN_LAT and high_lat <= MAX_LAT
             and low_lon >= MIN_LON and high_lon <= MAX_LON)
@@ -129,6 +146,7 @@ def ring_area_sq_deg(ring):
 
 
 def haversine_km(lat1, lon1, lat2, lon2):
+    """Great-circle distance in km between two (lat, lon) points (haversine)."""
     phi1, phi2 = math.radians(lat1), math.radians(lat2)
     d_phi = phi2 - phi1
     d_lambda = math.radians(lon2 - lon1)
@@ -162,7 +180,17 @@ def perpendicular_distance(point, start, end):
 
 def rdp(points, tolerance):
     """Ramer-Douglas-Peucker, written with an explicit stack (no recursion
-    limit worries on long coastlines). Keeps the first and last point."""
+    limit worries on long coastlines). Keeps the first and last point.
+
+    How: for the span first..last, find the point farthest from the straight
+    line between them. If it is farther than `tolerance`, keep it and split
+    the span in two at that point; otherwise drop everything in between.
+
+    Args:
+        points: list of (lat, lon); tolerance: degrees.
+    Returns:
+        the kept points, in their original order.
+    """
     if len(points) < 3:
         return list(points)
     keep = [False] * len(points)
@@ -212,6 +240,8 @@ def make_clockwise(ring):
 # --------------------------------------------------------------
 # SECTION: Natural Earth parsing
 # --------------------------------------------------------------
+# Pull the Philippine polygons out of the world file and choose the
+# Mindanao ones.
 def philippines_outer_rings(source_path):
     """Outer ring of every polygon of the Philippines, as (lat, lon)."""
     with open(source_path, encoding="utf-8") as handle:
@@ -261,12 +291,20 @@ def pick_mindanao_rings(all_rings):
 # --------------------------------------------------------------
 # SECTION: Main
 # --------------------------------------------------------------
+# Tie the steps together, write the JSON file and print a summary.
 def build_outline(source_path, tolerance):
+    """Return the simplified, clockwise Mindanao rings (mainland first)
+    read from the Natural Earth file at `source_path`."""
     rings = pick_mindanao_rings(philippines_outer_rings(source_path))
     return [make_clockwise(simplify_ring(ring, tolerance)) for ring in rings]
 
 
 def main():
+    """Parse --source / --tolerance, build the outline, write the JSON file.
+
+    Returns:
+        0 on success, 1 if the source file could not be obtained.
+    """
     parser = argparse.ArgumentParser(description="Build data/mindanao_outline.json")
     parser.add_argument("--source", help="already downloaded ne_10m_admin_0_countries.geojson")
     parser.add_argument("--tolerance", type=float, default=RDP_TOLERANCE_DEG,

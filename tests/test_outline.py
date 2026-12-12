@@ -7,6 +7,12 @@
 #              imported by the app.
 # Group members: Feevol Into
 # ==============================================================
+"""Tests for the Mindanao coastline file used by the intro (D-055).
+
+They check that data/mindanao_outline.json has closed rings inside the
+Mindanao box, that every facility lies on or near the mainland ring, and
+that no app file imports the outline tool.
+"""
 
 import ast
 import math
@@ -19,6 +25,7 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(PROJECT_ROOT, "data")
 OUTLINE_PATH = os.path.join(DATA_DIR, "mindanao_outline.json")
 
+# The same Mindanao box as the tool, and how far off the coast a hub may be.
 MIN_LAT, MAX_LAT = 4.5, 10.5
 MIN_LON, MAX_LON = 121.5, 127.0
 HUB_TOLERANCE_KM = 5.0
@@ -28,6 +35,7 @@ KM_PER_DEG_LAT = 111.32
 # --------------------------------------------------------------
 # SECTION: Geometry helpers
 # --------------------------------------------------------------
+# Is a point inside a ring, and how far is it from the ring's edge.
 def point_in_ring(lat, lon, ring):
     """Ray casting: count how often a ray to the east crosses the ring."""
     inside = False
@@ -61,7 +69,10 @@ def distance_to_ring_km(lat, lon, ring):
 # --------------------------------------------------------------
 # SECTION: Tests
 # --------------------------------------------------------------
+# Load the outline once and check its shape and the hubs against it.
 class TestMindanaoOutline(unittest.TestCase):
+    """data/mindanao_outline.json is a sensible Mindanao outline."""
+
     @classmethod
     def setUpClass(cls):
         cls.rings = load_outline(OUTLINE_PATH)

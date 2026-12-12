@@ -9,11 +9,29 @@
 #              main.py and the tests can use the rest without it).
 # Group members: Feevol Into
 # ==============================================================
+"""Look and feel of the dashboard: colours, styles, CSS and HTML snippets
+(UI layer).
+
+Used by every ui/ module and streamlit_app.py. Most of this file is pure:
+constants and functions that return strings of HTML or CSS, so they can be
+unit-tested without a browser (tests/test_ui_logic.py). Only the render_*
+and inject_* functions at the bottom call Streamlit, and they import it
+inside the function so the pure part stays importable without it.
+
+Key idea: Streamlit draws our own HTML through st.markdown(...,
+unsafe_allow_html=True). Markdown ends an HTML block at the first blank
+line and prints the rest as text, so every builder here produces HTML
+with no blank lines (single_block_html removes any). No data is computed
+here; the numbers shown come from the core.
+"""
 
 
 # --------------------------------------------------------------
 # SECTION: Branding and palette (SPEC §8, prompt §3.3)
 # --------------------------------------------------------------
+# App name texts and the green "workspace" colour palette. Every colour in
+# the app comes from these constants, so the 2D map, 3D map and legend
+# always agree.
 APP_NAME = "ProVision 2.0"
 APP_SUBTITLE_TOP = "Mindanao Construction Supply"
 APP_SUBTITLE_BOTTOM = "Network Mapping System"
@@ -21,6 +39,7 @@ APP_SUBTITLE = f"{APP_SUBTITLE_TOP} {APP_SUBTITLE_BOTTOM}"
 FOOTER_TEXT = "CMSC 122 · Feevol Into"
 BRAND_GLYPH = "⬢"
 
+# Page surfaces and text.
 BG = "#F4F6F1"
 PANEL = "#E3EAE0"
 CARD = "#F7F9F5"
@@ -32,6 +51,7 @@ MUTED = "#5F6E63"
 PRIMARY = "#2F5D46"
 ACCENT = "#C8742F"
 
+# One colour per node type, plus plain corridors.
 SUPPLIER_COLOR = "#1F4D36"
 BRANCH_COLOR = "#5E8C6A"
 DEPOT_COLOR = "#A98A3C"
@@ -45,12 +65,15 @@ CREW_COLOR = BRANCH_COLOR
 MAINTENANCE_COLOR = PROJECT_COLOR
 TOLLS_COLOR = DEPOT_COLOR
 
+# Order in which node types are listed in the legend.
 NODE_TYPES = ["Supplier", "Branch", "Depot", "Project site"]
 
 
 # --------------------------------------------------------------
 # SECTION: Node and line styles (INTERFACES §11 map styles)
 # --------------------------------------------------------------
+# Marker colour/icon per node type and line styles per corridor role,
+# looked up by name so a typo raises an error instead of drawing grey.
 # Font Awesome 6 names (folium loads FA 6, which has helmet-safety).
 NODE_STYLES = {
     "Supplier": {"color": SUPPLIER_COLOR, "icon": "industry", "hint": "Set as supplier (①)"},
@@ -67,6 +90,8 @@ def node_style(node_type):
     return NODE_STYLES.get(node_type, DEFAULT_NODE_STYLE)
 
 
+# Corridor lines: plain, dimmed (under a route), MST, and the Kruskal step
+# being shown (added = orange, rejected = dashed terracotta).
 CORRIDOR_STYLES = {
     "all": {"color": CORRIDOR_COLOR, "weight": 3, "opacity": 0.95},
     "dimmed": {"color": CORRIDOR_COLOR, "weight": 2, "opacity": 0.4},
@@ -76,6 +101,7 @@ CORRIDOR_STYLES = {
                                  "dash_array": "8 8"},
 }
 
+# The planned route (orange) and the contracted-only route (dashed dark).
 ROUTE_STYLES = {
     "route": {"color": ACCENT, "weight": 7, "opacity": 0.95},
     "contracted": {"color": INK, "weight": 4, "opacity": 0.85, "dash_array": "10 8"},
@@ -90,6 +116,8 @@ def corridor_style(style):
 
 
 def route_style(style):
+    """Style dict for a route line ("route" or "contracted"); raises
+    ValueError for an unknown name."""
     if style not in ROUTE_STYLES:
         raise ValueError(f"unknown route style: {style}")
     return ROUTE_STYLES[style]
@@ -98,6 +126,9 @@ def route_style(style):
 # --------------------------------------------------------------
 # SECTION: Global CSS (fonts, cards, inputs, laptop fit)
 # --------------------------------------------------------------
+# One stylesheet for the whole page. Streamlit elements are targeted by
+# their data-testid attributes, and our own keyed containers by the
+# ".st-key-<key>" class Streamlit adds to them.
 # Web fonts are fetched by the browser via @import; Python makes no call.
 FONT_LINK = ("https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700"
              "&family=Source+Sans+3:wght@400;600;700&display=swap")
@@ -107,6 +138,7 @@ def global_css():
     """One <style> block, no blank lines (a blank line would end a markdown
     HTML block and print the rest as text). Injected with st.html."""
     css = f"""
+/* Fonts and page colours */
 @import url("{FONT_LINK}");
 html, body, [class*="css"], .stApp, .stMarkdown, input, textarea, button, select {{
   font-family: "Source Sans 3", "Source Sans Pro", system-ui, sans-serif;
@@ -119,13 +151,14 @@ h1, h2, h3, h4, .pv-heading {{
 /* One page: no sidebar, no page nav, slim header */
 [data-testid="stSidebar"], [data-testid="stSidebarNav"], [data-testid="stSidebarCollapsedControl"],
 [data-testid="collapsedControl"] {{ display: none !important; }}
-/* Header: clicks pass through except on its own toolbar buttons (Community Cloud) */
+/* Header: transparent and click-through, because it overlaps the top bar; its own
+   toolbar buttons (menu, Community Cloud "Manage app") stay clickable */
 header[data-testid="stHeader"] {{ background: transparent; pointer-events: none; }}
 header[data-testid="stHeader"] * {{ pointer-events: auto; }}
-/* Top bar starts below the 60 px header on every host */
+/* Top bar starts below the 60 px header on every host; content width capped */
 .block-container {{ padding-top: 3.8rem; padding-bottom: 1.5rem; max-width: 1480px; }}
 
-/* Cards and panels */
+/* Cards and panels: bordered containers, expanders and st.metric tiles */
 .pv-card {{ background: {CARD}; border: 1px solid {BORDER}; border-radius: 14px; padding: 14px 18px; }}
 [data-testid="stVerticalBlockBorderWrapper"], [data-testid="stExpander"] details {{
   border-color: {BORDER} !important; border-radius: 14px !important; background: {CARD};
@@ -184,7 +217,8 @@ header[data-testid="stHeader"] * {{ pointer-events: auto; }}
 .pv-footer {{ margin-top: 28px; padding-top: 10px; border-top: 1px solid {BORDER}; font-size: 12px;
   color: {MUTED}; text-align: center; }}
 
-/* Rate tables: Streamlit tabs drawn as pill tabs (D-050; react-aria tabs in 1.68) */
+/* Rate tables: Streamlit tabs drawn as pill tabs (D-050; react-aria tabs in 1.68).
+   The underline and its moving highlight are hidden; the selected pill is green */
 .st-key-rate_tables [role="tablist"] {{ gap: 8px; flex-wrap: wrap; height: auto;
   border-bottom: none !important; box-shadow: none !important; padding-bottom: 4px; }}
 .st-key-rate_tables [role="tablist"]::before, .st-key-rate_tables [role="tablist"]::after {{
@@ -195,6 +229,7 @@ header[data-testid="stHeader"] * {{ pointer-events: auto; }}
 .st-key-rate_tables [role="tab"][aria-selected="true"] {{ background: {PRIMARY};
   border-color: {PRIMARY}; color: {WHITE}; }}
 .st-key-rate_tables [role="tab"][aria-selected="true"] p {{ color: {WHITE}; font-weight: 600; }}
+/* Small tags ("estimate", "Recommended") and the Maintenance bar chart */
 .pv-tag {{ display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: 11px;
   font-weight: 700; letter-spacing: 0.04em; vertical-align: 1px; }}
 .pv-tag-muted {{ background: {PANEL}; color: {MUTED}; }}
@@ -206,7 +241,8 @@ header[data-testid="stHeader"] * {{ pointer-events: auto; }}
 .pv-hbar-value {{ width: 90px; text-align: right; color: {INK}; font-weight: 600; }}
 .pv-rec-head {{ color: {MUTED}; font-size: 0.85rem; font-weight: 700; }}
 
-/* Laptop fit (1366x768): plan cards two per row, shorter map */
+/* Laptop fit (1366x768): plan cards two per row, arrows hidden, shorter map (2D
+   iframe and 3D chart both forced to 460 px), layer buttons allowed to wrap */
 @media (max-width: 1200px) {{
   .st-key-plan_cards [data-testid="stHorizontalBlock"] {{ flex-wrap: wrap; row-gap: 0.6rem; }}
   .st-key-plan_cards [data-testid="stColumn"] {{ flex: 1 1 calc(50% - 1rem) !important;
@@ -223,6 +259,7 @@ header[data-testid="stHeader"] * {{ pointer-events: auto; }}
   .st-key-main_map_card [data-testid="stDeckGlJsonChart"] {{ height: 460px !important; }}
 }}
 """
+    # Remove blank lines (see the docstring) before wrapping in <style>.
     lines = [line for line in css.splitlines() if line.strip()]
     return "<style>\n" + "\n".join(lines) + "\n</style>"
 
@@ -230,7 +267,10 @@ header[data-testid="stHeader"] * {{ pointer-events: auto; }}
 # --------------------------------------------------------------
 # SECTION: Pure HTML builders
 # --------------------------------------------------------------
+# Each function returns one HTML string (no Streamlit), so tests can check
+# the text. Values are passed in already formatted by ui/formatters.py.
 def brand_html():
+    """The "⬢ ProVision 2.0" logo with the two-line subtitle."""
     return (f'<div class="pv-brand"><div class="pv-brand-name">'
             f'<span class="pv-glyph">{BRAND_GLYPH}</span> ProVision '
             f'<span class="pv-version">2.0</span></div>'
@@ -238,6 +278,7 @@ def brand_html():
 
 
 def section_label_html(text):
+    """Small upper-case label above a section, e.g. "PLAN A DELIVERY"."""
     return f'<div class="pv-label">{text}</div>'
 
 
@@ -248,11 +289,13 @@ def stat_strip_html(items):
 
 
 def empty_state_html():
+    """Dashed box shown in the results area before the first plan."""
     return ('<div class="pv-empty">Choose a supplier and a destination, '
             'then press <b>Generate plan</b>.</div>')
 
 
 def callout_html(text):
+    """Highlighted note with an orange left border (route comparison text)."""
     return f'<div class="pv-callout">{text}</div>'
 
 
@@ -291,6 +334,7 @@ def hbar_chart_html(items, unit_text=""):
 
 
 def pill_html(text):
+    """Small rounded label for one material in a marker popup."""
     return (f'<span style="display:inline-block;background:{PANEL};color:{INK};border-radius:999px;'
             f'padding:1px 8px;margin:2px 3px 0 0;font-size:11px;">{text}</span>')
 
@@ -319,11 +363,13 @@ def pin_html(node_type):
 
 
 def _legend_dot(color, label):
+    """Legend row: a coloured circle and a label (node types)."""
     return (f'<div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;'
             f'background:{color};margin-right:6px;"></span>{label}</div>')
 
 
 def _legend_line(color, label, dashed=False):
+    """Legend row: a short solid or dashed line and a label (corridors)."""
     border = "dashed" if dashed else "solid"
     return (f'<div><span style="display:inline-block;width:22px;height:0;'
             f'border-top:4px {border} {color};margin-right:6px;vertical-align:middle;">'
@@ -369,6 +415,7 @@ def legend_html(layer="all", planning_truck=None):
             f'<b style="color:{INK};">Legend</b>' + "".join(rows) + "</div>")
 
 
+# Extra lines shown only under the 3D map.
 LEGEND_3D_NOTE = "Model size = stock capacity (tons)"
 ROTATE_HINT = "Right-drag / Ctrl-drag to rotate · scroll to zoom"
 
@@ -416,23 +463,27 @@ def single_block_html(html):
 
 
 def footer_html():
+    """The page footer: app name, course and group member."""
     return f'<div class="pv-footer">{APP_NAME} · {FOOTER_TEXT}</div>'
 
 
 # --------------------------------------------------------------
 # SECTION: Streamlit renderers (Streamlit imported here only)
 # --------------------------------------------------------------
+# Thin wrappers that put the HTML above on the page. Streamlit is imported
+# inside each function, so importing ui.theme never needs Streamlit.
 def inject_global_css():
     """st.html applies a style-only block without taking layout space and
     never runs it through the markdown parser (fix for CSS shown as text)."""
     import streamlit as st
-    if hasattr(st, "html"):
+    if hasattr(st, "html"):         # older Streamlit versions have no st.html
         st.html(global_css())
     else:
         st.markdown(global_css(), unsafe_allow_html=True)
 
 
 def section_label(text):
+    """Draw a section label (section_label_html) on the page."""
     import streamlit as st
     st.markdown(section_label_html(text), unsafe_allow_html=True)
 
@@ -456,15 +507,18 @@ def render_table(rows):
 
 
 def render_footer():
+    """Draw the footer at the bottom of the page."""
     render_html(footer_html())
 
 
+# Text shown in the empty hub search box.
 SEARCH_PLACEHOLDER = "🔍 Find a hub — pick or type a name or city"
 
 
 def render_top_bar():
     """Brand, hub search dropdown (hash table, D-044, SP13), layer selector
-    and the 3D view toggle (SP14)."""
+    and the 3D view toggle (SP14). The typed or picked name is resolved by
+    state.run_search with network.find()."""
     import streamlit as st
     from ui import state
     from ui.logic import LAYERS, hub_types, layer_label, search_label, search_options
@@ -476,6 +530,8 @@ def render_top_bar():
     with brand_column:
         render_html(brand_html())
     with search_column:
+        # accept_new_options lets the user type any text (e.g. a city); the
+        # hash table then decides whether it matches a hub.
         st.selectbox("Find a hub", search_options(network), index=None, key=state.KEY_SEARCH,
                      placeholder=SEARCH_PLACEHOLDER, accept_new_options=True,
                      format_func=lambda name: search_label(name, types),
@@ -487,7 +543,7 @@ def render_top_bar():
         options = [key for key, _label in LAYERS]
         selector_column, toggle_column = st.columns([2.8, 1], vertical_alignment="center")
         with selector_column:
-            if hasattr(st, "segmented_control"):
+            if hasattr(st, "segmented_control"):   # newer Streamlit; radio otherwise
                 st.segmented_control("Layers", options, key=state.KEY_LAYER,
                                      format_func=layer_label, selection_mode="single",
                                      label_visibility="collapsed")

@@ -6,6 +6,13 @@
 #              the serializer "edge_id"/"shape" fields.
 # Group members: Feevol Into
 # ==============================================================
+"""Tests for the road shapes used to draw corridors (D-030).
+
+They check the real corridor_shapes.geojson (one shape per corridor, ends
+near the facilities, inside Mindanao), GeoJSON parsing and its errors, the
+optional 'via' column of edges.csv, edge_id surviving copies, and
+Network.shape_of with its straight-line fallback.
+"""
 
 import json
 import math
@@ -27,6 +34,7 @@ SHAPES_PATH = os.path.join(DATA_DIR, "corridor_shapes.geojson")
 # --------------------------------------------------------------
 # SECTION: Helpers
 # --------------------------------------------------------------
+# A distance check for shape endpoints and a data-folder copy with no shapes.
 def distance_km(a, b):
     """Haversine distance between two (lat, lon) points."""
     lat1, lon1 = math.radians(a[0]), math.radians(a[1])
@@ -37,6 +45,8 @@ def distance_km(a, b):
 
 
 def copy_data_without_shapes(target_dir):
+    """Copy every data file except corridor_shapes.geojson into `target_dir`,
+    so build_network there must fall back to straight lines."""
     for name in ("nodes.csv", "edges.csv", "config.json", "trucks.csv",
                  "crew_rates.csv", "corridor_fees.csv"):
         shutil.copy(os.path.join(DATA_DIR, name), os.path.join(target_dir, name))
@@ -45,8 +55,11 @@ def copy_data_without_shapes(target_dir):
 # --------------------------------------------------------------
 # SECTION: Loading the shapes file
 # --------------------------------------------------------------
+# The real file (skipped if not fetched yet) and small hand-written files.
 @unittest.skipUnless(os.path.isfile(SHAPES_PATH), "corridor_shapes.geojson not fetched yet")
 class TestRealShapesFile(unittest.TestCase):
+    """The fetched data/corridor_shapes.geojson matches the 22 corridors."""
+
     @classmethod
     def setUpClass(cls):
         cls.shapes = load_corridor_shapes(SHAPES_PATH)
@@ -79,6 +92,8 @@ class TestRealShapesFile(unittest.TestCase):
 
 
 class TestLoadCorridorShapes(unittest.TestCase):
+    """load_corridor_shapes on temp files: missing, good, and malformed."""
+
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.path = os.path.join(self.temp_dir.name, "shapes.geojson")
@@ -87,6 +102,7 @@ class TestLoadCorridorShapes(unittest.TestCase):
         self.temp_dir.cleanup()
 
     def write(self, data):
+        """Write `data` (a str, or a dict saved as JSON) to the temp shapes file."""
         with open(self.path, "w", encoding="utf-8") as handle:
             handle.write(data if isinstance(data, str) else json.dumps(data))
 
@@ -121,7 +137,11 @@ class TestLoadCorridorShapes(unittest.TestCase):
 # --------------------------------------------------------------
 # SECTION: Optional 'via' column
 # --------------------------------------------------------------
+# Waypoints that steer the road fetch tool; costs ignore them.
 class TestViaColumn(unittest.TestCase):
+    """load_edges parses 'lat,lon;lat,lon', allows it empty or absent,
+    and rejects malformed text."""
+
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.path = os.path.join(self.temp_dir.name, "edges.csv")
@@ -154,7 +174,10 @@ class TestViaColumn(unittest.TestCase):
 # --------------------------------------------------------------
 # SECTION: edge_id
 # --------------------------------------------------------------
+# edge_id is how any copied edge finds its road shape again.
 class TestEdgeId(unittest.TestCase):
+    """edge_id equals edge_list() position and survives copy and subgraph."""
+
     def setUp(self):
         self.graph = Graph()
         for name in "ABCD":
@@ -180,7 +203,11 @@ class TestEdgeId(unittest.TestCase):
 # --------------------------------------------------------------
 # SECTION: Network.shape_of and serializers
 # --------------------------------------------------------------
+# What the map actually draws for each edge.
 class TestShapeOf(unittest.TestCase):
+    """shape_of: straight-line fallback, u -> v order, kept by reweighted,
+    and exposed through edge_to_json / network_to_json."""
+
     def test_fallback_is_straight_line_when_file_missing(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             copy_data_without_shapes(temp_dir)

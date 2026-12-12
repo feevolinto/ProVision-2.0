@@ -8,6 +8,19 @@
 #              through its own methods; computes no hashes.
 # Group members: Feevol Into
 # ==============================================================
+"""The "Under the hood" expander: the hash table and the raw data files
+(UI layer).
+
+Called by streamlit_app.py with the current network. The Hash table tab
+shows how network.lookup (the hand-built hash table with chaining in
+src/hash_table.py) stores the hub names: bucket chart, load factor and the
+chain in each bucket, plus how the last search was found
+(lookup_to_json in src/serializers.py). The Data files tab shows the
+loaded CSV/JSON files as tables.
+
+Key idea: every number here is read from the table's own methods
+(bucket_lengths, keys, locate, load_factor); nothing is hashed in the UI.
+"""
 
 import pandas as pd
 import streamlit as st
@@ -23,7 +36,10 @@ from ui.theme import bucket_chart_html, render_html, render_table
 # --------------------------------------------------------------
 # SECTION: Entry point
 # --------------------------------------------------------------
+# One expander with two tabs.
 def render_under_the_hood(network):
+    """Draw the Under the hood expander with its Hash table and Data files
+    tabs."""
     with st.expander("Under the hood — hash table & data files"):
         hash_tab, files_tab = st.tabs(["Hash table", "Data files"])
         with hash_tab:
@@ -35,10 +51,15 @@ def render_under_the_hood(network):
 # --------------------------------------------------------------
 # SECTION: Hash table (chaining, D-022, D-024)
 # --------------------------------------------------------------
+# Summary numbers, the bucket bar chart, how the last search was resolved,
+# and the list of non-empty buckets with their chains.
 def _render_hash_table(network):
+    """Draw the Hash table tab. The bucket of the last successful search
+    (stored by state.run_search) is highlighted in the chart and table."""
     lookup = network.lookup
     summary = bucket_summary(lookup)
     result = st.session_state.get(state.KEY_SEARCH_RESULT)
+    # result = (message, found?, bucket); highlight only a successful search.
     highlight = result[2] if result and result[1] else None
 
     numbers = st.columns(5)
@@ -70,7 +91,10 @@ def _render_hash_table(network):
 # --------------------------------------------------------------
 # SECTION: Data files (as loaded by src/data_loader.py)
 # --------------------------------------------------------------
+# The data files shown as tables, so the instructor can see the input data.
 def _render_data_files(network):
+    """Draw the Data files tab: nodes and edges of `network`, then the
+    settings and rate tables of the base network as loaded from data/."""
     st.markdown("**data/nodes.csv**")
     render_table(node_table_rows(network))
     st.markdown("**data/edges.csv**")

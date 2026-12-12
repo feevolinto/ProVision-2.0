@@ -7,11 +7,20 @@
 #              Standard library only (also used by main.py --selftest).
 # Group members: Feevol Into
 # ==============================================================
+"""Text formatting for everything the dashboard prints (UI layer).
+
+Used by every ui/ module and by main.py --selftest. Each function takes a
+number or a few names and returns a string, e.g. peso(1234.5) ->
+"₱1,234.50". No Streamlit and no imports, so the same text appears in the
+browser, the console self-test and the unit tests
+(tests/test_ui_logic.py). The values themselves always come from the core.
+"""
 
 
 # --------------------------------------------------------------
 # SECTION: Numbers
 # --------------------------------------------------------------
+# Money, distance, percent and weight with thousands separators.
 def peso(value):
     """1234.5 -> '₱1,234.50'."""
     return f"₱{value:,.2f}"
@@ -37,6 +46,7 @@ def tons(value):
 # --------------------------------------------------------------
 # SECTION: Map and step text
 # --------------------------------------------------------------
+# Tooltips and captions for corridors, Kruskal steps and route comparison.
 def corridor_tooltip(name_a, name_b, distance_km, cost_per_ton):
     """'<A> – <B> · <km> km · ₱<cost>/ton' (SPEC §8)."""
     return f"{name_a} – {name_b} · {km(distance_km)} · {peso(cost_per_ton)}/ton"
@@ -57,6 +67,7 @@ def comparison_text(contracted_cost, extra_cost, extra_percent):
 # --------------------------------------------------------------
 # SECTION: Plan panel and search text (D-040, D-042, D-044)
 # --------------------------------------------------------------
+# Short texts next to the Plan panel inputs and the hub-search messages.
 def number_text(value):
     """15.0 -> '15', 3.5 -> '3.5' (no trailing zeros)."""
     return f"{value:,.2f}".rstrip("0").rstrip(".")
@@ -91,16 +102,21 @@ def planning_caption(truck_name):
 
 
 def search_hit_text(name, bucket_index, chain_position):
+    """'Davao Main Supply: found in bucket 7, position 0' (hash table
+    location from network.lookup.locate)."""
     return f"{name}: found in bucket {bucket_index}, position {chain_position}"
 
 
 def search_miss_text(query):
+    """'No hub named "xyz"' when network.find() finds nothing."""
     return f"No hub named \"{query.strip()}\""
 
 
 # --------------------------------------------------------------
 # SECTION: Table columns (same text as the metric tiles)
 # --------------------------------------------------------------
+# Tables keep raw numbers (so sorting stays numeric) and get these
+# formatters for display, chosen by column name.
 KM_COLUMNS = ("km", "distance_km", "Route km")
 PLAIN_NUMBER_COLUMNS = ("stock_capacity_tons",)
 

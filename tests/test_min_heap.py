@@ -4,6 +4,11 @@
 # Description: Unit tests for src/min_heap.py (A4).
 # Group members: Feevol Into
 # ==============================================================
+"""Unit tests for the hand-built binary min-heap (src/min_heap.py).
+
+Checks pop order against sorted(), FIFO order on equal priorities,
+peek/len, mixed push/pop and errors on an empty heap.
+"""
 
 import random
 import unittest
@@ -11,7 +16,13 @@ import unittest
 from src.min_heap import MinHeap
 
 
+# --------------------------------------------------------------
+# SECTION: MinHeap behaviour
+# --------------------------------------------------------------
+# Pops must always come out smallest first (the heap property).
 class TestMinHeap(unittest.TestCase):
+    """Ordering, tie-breaking and error cases of MinHeap."""
+
     def test_matches_sorted_on_random_data(self):
         rng = random.Random(42)
         for _ in range(20):

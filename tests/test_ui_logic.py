@@ -9,6 +9,17 @@
 #              zip of 3 CSVs, recommend rows, 3D chart key (RM10).
 # Group members: Feevol Into
 # ==============================================================
+"""Unit tests for the pure UI helpers (no browser, no Streamlit session).
+
+Each test class covers one ui/ module: text formatters, theme HTML, view
+logic on the real network (ui/logic.py), the folium 2D map builders
+(ui/map_view.py), the pydeck 3D deck (ui/map3d.py), and the rate-table
+helpers (edits, filter, validation, zip of 3 CSVs, recommend rows, 3D
+chart key). The data under test always comes from the real core
+(build_network, kruskal_mst, compare_routes, plan_delivery), so these
+tests also check that the UI shows the core's numbers unchanged. Map
+tests are skipped when folium / pydeck are missing (use .venv/bin/python).
+"""
 
 import csv
 import importlib.util
@@ -25,6 +36,7 @@ from src.routing import cheapest_supplier, compare_routes, compare_routes_via
 from src.serializers import rate_tables_to_json
 from ui import formatters, logic, theme
 
+# The map tests need the UI libraries from the project venv.
 HAS_FOLIUM = importlib.util.find_spec("folium") is not None
 HAS_PYDECK = HAS_FOLIUM and importlib.util.find_spec("pydeck") is not None
 
@@ -33,6 +45,8 @@ HAS_PYDECK = HAS_FOLIUM and importlib.util.find_spec("pydeck") is not None
 # SECTION: Formatters
 # --------------------------------------------------------------
 class FormatterTests(unittest.TestCase):
+    """ui/formatters.py: money, km, percent, tons and the fixed texts."""
+
     def test_numbers(self):
         self.assertEqual(formatters.peso(1234.5), "₱1,234.50")
         self.assertEqual(formatters.peso(0), "₱0.00")
@@ -75,6 +89,8 @@ class FormatterTests(unittest.TestCase):
 # SECTION: Theme (palette, styles, HTML)
 # --------------------------------------------------------------
 class ThemeTests(unittest.TestCase):
+    """ui/theme.py: palette, styles, CSS and the HTML builders."""
+
     def test_palette(self):
         self.assertEqual((theme.BG, theme.PANEL, theme.CARD, theme.BORDER),
                          ("#F4F6F1", "#E3EAE0", "#F7F9F5", "#D6DDD2"))
@@ -182,6 +198,9 @@ class ThemeTests(unittest.TestCase):
 # SECTION: View logic on the real network
 # --------------------------------------------------------------
 class LogicTests(unittest.TestCase):
+    """ui/logic.py on the real network from data/: choices, edges, Kruskal
+    view, table rows, result tiles and the hash table view."""
+
     @classmethod
     def setUpClass(cls):
         cls.network = build_network("data")
@@ -189,6 +208,7 @@ class LogicTests(unittest.TestCase):
         cls.mst = kruskal_mst(cls.graph)
 
     def index(self, name):
+        """Node index of a hub, looked up through the hash table."""
         return self.network.find(name).index
 
     def test_plan_choices(self):
@@ -260,6 +280,8 @@ class LogicTests(unittest.TestCase):
         self.assertAlmostEqual(sum(costs), self.mst.total_cost, places=1)
 
     def default_option(self, truck_name="10-wheeler"):
+        """The page's default plan (Davao Main Supply -> Butuan Branch,
+        20 t) priced by plan_delivery for one truck."""
         return plan_delivery(self.network, self.network.config, self.network.rates,
                              self.index("Davao Main Supply"), None, self.index("Butuan Branch"),
                              20.0, truck_name)
@@ -365,6 +387,8 @@ class LogicTests(unittest.TestCase):
 # --------------------------------------------------------------
 @unittest.skipUnless(HAS_FOLIUM, "folium not installed (use .venv/bin/python)")
 class MapViewTests(unittest.TestCase):
+    """ui/map_view.py: folium maps for each layer, popups, legend, fit."""
+
     @classmethod
     def setUpClass(cls):
         from ui import map_view
@@ -374,6 +398,8 @@ class MapViewTests(unittest.TestCase):
         cls.mst = kruskal_mst(cls.graph)
 
     def plan(self, source, via, target):
+        """A plan dict like the page's: compare_routes_via for the named
+        hubs (via may be None) and the via index."""
         find = self.network.find
         via_index = find(via).index if via else None
         comparison = compare_routes_via(self.graph, self.mst, find(source).index, via_index,
@@ -381,6 +407,7 @@ class MapViewTests(unittest.TestCase):
         return {"comparison": comparison, "via": via_index}
 
     def render(self, fmap):
+        """The folium map's full HTML, to search for drawn elements."""
         return fmap.get_root().render()
 
     def test_corridor_points_start_and_end_at_nodes(self):
@@ -459,6 +486,8 @@ class MapViewTests(unittest.TestCase):
 # --------------------------------------------------------------
 @unittest.skipUnless(HAS_PYDECK, "pydeck not installed (use .venv/bin/python)")
 class Map3DTests(unittest.TestCase):
+    """ui/map3d.py: colours, model sizes, view, layers and click reading."""
+
     @classmethod
     def setUpClass(cls):
         from ui import map3d
@@ -468,6 +497,8 @@ class Map3DTests(unittest.TestCase):
         cls.mst = kruskal_mst(cls.graph)
 
     def plan(self, source, via, target):
+        """A plan dict like the page's: compare_routes_via for the named
+        hubs (via may be None) and the via index."""
         find = self.network.find
         via_index = find(via).index if via else None
         comparison = compare_routes_via(self.graph, self.mst, find(source).index, via_index,
@@ -475,9 +506,11 @@ class Map3DTests(unittest.TestCase):
         return {"comparison": comparison, "via": via_index}
 
     def layers(self, deck):
+        """{layer id: layer} of a pydeck Deck."""
         return {layer.id: layer for layer in deck.layers}
 
     def hub_model_layers(self, deck):
+        """The 3D model layers (one ScenegraphLayer per node type)."""
         return [layer for layer in deck.layers if layer.type == "ScenegraphLayer"]
 
     def test_colours_and_model_scaling(self):
@@ -616,16 +649,20 @@ class Map3DTests(unittest.TestCase):
 # SECTION: Rate tables, recommend and RM10 helpers (D-050..D-053)
 # --------------------------------------------------------------
 class RateTableHelperTests(unittest.TestCase):
+    """Rate-table helpers in ui/logic.py and the newer formatters."""
+
     @classmethod
     def setUpClass(cls):
         cls.network = build_network("data")
         cls.tables = rate_tables_to_json(cls.network.rates)
 
     def rows(self):
+        """Fresh copies of the (truck, crew, fee) rows loaded from data/."""
         return ([dict(r) for r in self.tables["trucks"]], [dict(r) for r in self.tables["crew"]],
                 [dict(r) for r in self.tables["fees"]])
 
     def problems(self, trucks, crew, fees, diesel=60.0, speed=40.0, hours=10.0):
+        """validate_rate_tables with valid default diesel/speed/hours."""
         return logic.validate_rate_tables(trucks, crew, fees, diesel, speed, hours)
 
     def test_new_formatters(self):

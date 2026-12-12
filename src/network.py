@@ -8,6 +8,22 @@
 #              road shapes used only for drawing (D-030).
 # Group members: Feevol Into
 # ==============================================================
+"""Builds the one Network object the whole app works on.
+
+Layer: core (`src/`), standard library only.
+Called by: `main.py --selftest`, the Streamlit UI (cached once per session),
+and the tests. Kruskal, Dijkstra and the route services read its `graph`.
+
+Key idea: build_network() reads every data file through data_loader, then
+1. adds each facility to the Graph (node i == nodes[i]) and stores a
+   NodeInfo for it in the hand-built HashTable;
+2. resolves every edges.csv endpoint name THROUGH the hash table, so a
+   typo in the data is caught as an unknown node;
+3. checks the graph is connected, loads the rate tables, and sets every
+   edge weight to ₱/ton for the planning truck;
+4. adds city names as extra hash-table keys and matches road shapes.
+What-if changes never edit this object: reweighted() returns a new one.
+"""
 
 import os
 
@@ -22,23 +38,46 @@ from src.rates import build_rate_tables
 # --------------------------------------------------------------
 # SECTION: Node info stored in the hash table
 # --------------------------------------------------------------
+# What the hash table returns for a name: where the node sits in the graph
+# and the full NodeRecord (type, city, coordinates, materials).
 class NodeInfo:
     """Value stored under each facility name: graph index + full record."""
 
     def __init__(self, index, record):
+        """Args:
+            index: the node's index in the Graph.
+            record: its NodeRecord from nodes.csv.
+        """
         self.index = index
         self.record = record
 
     def __repr__(self):
+        """Readable text form for debugging, e.g. NodeInfo(0, 'Davao Main Supply')."""
         return f"NodeInfo({self.index}, {self.record.name!r})"
 
 
 # --------------------------------------------------------------
 # SECTION: Network
 # --------------------------------------------------------------
+# The bundle every other module receives: graph, name lookup, raw records,
+# cost settings, rate tables and road shapes, plus small helper methods.
 class Network:
+    """The weighted supply network plus everything needed to explain it.
+
+    Attributes: graph (Graph), lookup (HashTable name -> NodeInfo), nodes
+    (list of NodeRecord), edges (list of EdgeRecord), config (CostConfig),
+    shapes (list indexed by edge_id), rates (RateTables), truck_name (the
+    truck the edge weights were computed for).
+    """
+
     def __init__(self, graph, lookup, nodes, edges, config, shapes=None,
                  rates=None, truck_name=None):
+        """Store the parts. Use build_network() rather than calling this directly.
+
+        Args:
+            shapes: road shapes by edge_id; None = straight lines for all edges.
+            rates: RateTables; truck_name: None = config.planning_truck.
+        """
         self.graph = graph        # Graph, node i == nodes[i]
         self.lookup = lookup      # HashTable: facility name OR city -> NodeInfo
         self.nodes = nodes        # list[NodeRecord]
@@ -55,10 +94,18 @@ class Network:
 
     def find(self, name):
         """Every user-typed or selected name is resolved here (D-010).
-        Accepts a facility name or a city name (D-024)."""
+        Accepts a facility name or a city name (D-024).
+
+        Args:
+            name: e.g. "davao main supply", "Davao City" or "Davao".
+        Returns:
+            NodeInfo, or None if the name is unknown. Time: O(1) average.
+        """
         return self.lookup.get(name)
 
     def indices_of_type(self, node_type):
+        """Return the graph indices of every node whose type is `node_type`
+        (e.g. "Supplier"), in nodes.csv order."""
         return [index for index, record in enumerate(self.nodes)
                 if record.node_type == node_type]
 
@@ -66,7 +113,13 @@ class Network:
         """Return a NEW Network whose graph is a copy with weights for
         `truck_name` from `config` and `rates` (None = keep self's).
         self is never modified (D-018), so a what-if price or truck cannot
-        disturb results already computed from the original."""
+        disturb results already computed from the original.
+
+        Returns:
+            a new Network sharing the (read-only) lookup, records and shapes.
+        Raises:
+            ValueError / DataError from the cost model for bad rates or truck.
+        """
         new_rates = self.rates if rates is None else rates
         new_truck = self.truck_name if truck_name is None else truck_name
         new_graph = self.graph.copy()
@@ -78,7 +131,13 @@ class Network:
     def shape_of(self, edge):
         """(lat, lon) points to draw for `edge`, in the edge's u -> v order.
         Falls back to a straight line between the two nodes when no road
-        shape was loaded for this corridor."""
+        shape was loaded for this corridor.
+
+        Args:
+            edge: any Edge from this network or a copy (matched by edge_id).
+        Returns:
+            list of (lat, lon) tuples, at least two points.
+        """
         edge_id = edge.edge_id
         if 0 <= edge_id < len(self.shapes) and self.shapes[edge_id] is not None:
             return list(self.shapes[edge_id])
@@ -90,9 +149,14 @@ class Network:
 # --------------------------------------------------------------
 # SECTION: Weights for one truck type (D-052)
 # --------------------------------------------------------------
+# Every edge weight is the ₱/ton for one truck type, computed by the cost
+# model from the edge's km and its corridor fee.
 def set_truck_weights(graph, truck_name, rates, config):
     """Set every edge weight of `graph` to the ₱/ton for `truck_name`.
-    Only ever called on a fresh graph or a fresh copy (D-018)."""
+    Only ever called on a fresh graph or a fresh copy (D-018).
+
+    Time: O(E) cost-model calls (each fee lookup is a hash-table lookup).
+    """
     for edge in graph.edge_list():
         weight = edge_cost_per_ton(edge.distance_km, graph.name_of(edge.u),
                                    graph.name_of(edge.v), truck_name, rates, config)
@@ -102,12 +166,18 @@ def set_truck_weights(graph, truck_name, rates, config):
 # --------------------------------------------------------------
 # SECTION: City keys (D-024)
 # --------------------------------------------------------------
+# Users may type a city ("Davao") instead of a facility name; these helpers
+# add the city as a second key pointing at the same NodeInfo.
 CITY_SUFFIX = " city"
 
 
 def city_keys_for(city):
     """The city as written, plus the short form when it ends in " City"
-    ("Davao City" -> also "Davao"), so users can type either."""
+    ("Davao City" -> also "Davao"), so users can type either.
+
+    Returns:
+        list of 1 or 2 key strings.
+    """
     keys = [city]
     normalized = HashTable.normalize_key(city)
     if normalized.endswith(CITY_SUFFIX) and len(normalized) > len(CITY_SUFFIX):
@@ -129,12 +199,17 @@ def add_city_keys(lookup, nodes):
 # --------------------------------------------------------------
 # SECTION: Road shapes (D-030, drawing only)
 # --------------------------------------------------------------
+# Attaches the road polylines from corridor_shapes.geojson to the edges.
+# Shapes never change a weight; weights always come from edges.csv km.
 def match_shapes_to_edges(graph, lookup, corridor_shapes):
     """Return a list indexed by edge_id holding each edge's road shape in
     u -> v order, or None if the shapes file has no matching corridor.
     A shape matches by from_name/to_name in either direction; names go
     through the hash table like every other name. Unknown names are skipped
-    (the corridor just falls back to a straight line)."""
+    (the corridor just falls back to a straight line).
+
+    Time: O(shapes x E); fine for 22 corridors and avoids needing a dict.
+    """
     shapes = [None] * graph.edge_count()
     edges = graph.edge_list()
     for corridor in corridor_shapes:
@@ -154,6 +229,7 @@ def match_shapes_to_edges(graph, lookup, corridor_shapes):
 # --------------------------------------------------------------
 # SECTION: Builder
 # --------------------------------------------------------------
+# The single entry point that turns the data/ folder into a ready Network.
 def build_network(data_dir="data"):
     """Load data/ files and build the Network, weighted for the planning truck.
     Raises DataError for duplicate names, unknown edge endpoints,
