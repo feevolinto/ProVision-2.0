@@ -230,16 +230,19 @@ class SinglePageTests(unittest.TestCase):
         app.toggle(key="map_3d").set_value(True).run()
         self.assertNoException(app)
         self.assertEqual(len(app.get("deck_gl_json_chart")), 1)
-        self.assertIn("ColumnLayer", app.get("deck_gl_json_chart")[0].proto.json)
-        self.assertIn("Column height = stock capacity", all_text(app))
+        deck_json = app.get("deck_gl_json_chart")[0].proto.json
+        self.assertIn("ScenegraphLayer", deck_json)
+        self.assertIn("app/static/models/supplier.glb", deck_json)
+        self.assertNotIn("ColumnLayer", deck_json)
+        self.assertIn("Model size = stock capacity", all_text(app))
         self.generate(app)
         deck_json = app.get("deck_gl_json_chart")[0].proto.json
         self.assertIn("route_cheapest", deck_json)
         self.assertEqual(metric_values(app)["Total cost"], "₱25,285.71")
-        # Clicking a hub column fills the Plan panel through network.find().
+        # Clicking a hub model fills the Plan panel through network.find().
         app.session_state["main_map_3d"] = {
-            "selection": {"indices": {"hubs": [1]},
-                          "objects": {"hubs": [{"name": "Cagayan de Oro Supply Hub"}]}}}
+            "selection": {"indices": {"hubs_supplier": [1]},
+                          "objects": {"hubs_supplier": [{"name": "Cagayan de Oro Supply Hub"}]}}}
         app.run()
         self.assertNoException(app)
         self.assertEqual(app.session_state["plan_source"], "Cagayan de Oro Supply Hub")

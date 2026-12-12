@@ -2,7 +2,8 @@
 # Mindanao Construction Supply Network Mapping System
 # File:        ui/map3d.py
 # Description: 3D view of the network (SP14) with pydeck (deck.gl):
-#              hubs as extruded columns (height = stock capacity),
+#              hubs as small low-poly 3D models (D-049: factory,
+#              warehouse, depot yard, backhoe; size = stock capacity),
 #              corridors as paths along network.shape_of, the cheapest
 #              route floating above the roads. Same layers as the 2D
 #              map (All / Contracted / My route). Draws results only.
@@ -33,9 +34,22 @@ TILE_SIZE_PX = 512            # deck.gl / MapLibre world size at zoom 0
 FIT_MARGIN = 1.05             # the tilt shortens north-south, so fill a little more
 TILT_SHIFT = 0.20             # share of the lat span the centre moves south (tilt)
 
-COLUMN_RADIUS_M = 7000
-MIN_COLUMN_M = 4000           # smallest hub still visibly 3D
-MAX_COLUMN_M = 70000          # tallest hub (largest stock capacity)
+# Hub models (D-049, INTERFACES §11): glTF, Y-up, ~1 x 1 unit footprint,
+# served by Streamlit static serving; the browser fetches them.
+MODEL_URLS = {
+    "supplier": "app/static/models/supplier.glb",
+    "branch": "app/static/models/branch.glb",
+    "depot": "app/static/models/depot.glb",
+    "project_site": "app/static/models/project_site.glb",
+}
+TYPE_KEYS = {"Supplier": "supplier", "Branch": "branch", "Depot": "depot",
+             "Project site": "project_site"}
+MODEL_SIZE_M = 18000          # base footprint of one model unit, in metres
+MIN_SCALE = 0.6               # smallest hub (no stock)
+MAX_SCALE = 1.4               # largest stock capacity
+MODEL_ORIENTATION = [0, 0, 90]  # pitch, yaw, roll: glTF Y-up -> deck.gl Z-up
+MODEL_COLOR = [255, 255, 255, 255]  # colours are baked into the models
+DOT_RADIUS_M = 2500           # flat fallback dot under each model
 FOCUS_RING_M = 16000
 VIA_RING_M = 14000
 
@@ -46,10 +60,16 @@ ROAD_Z_M = 0
 PATH_WIDTHS_PX = {"all": 3, "dimmed": 2, "mst": 6, "route": 8, "contracted": 5}
 
 TOOLTIP_HTML = "<b>{title}</b><br/>{line1}<br/>{line2}"
-LAYER_HUBS = "hubs"           # layer id used by the click selection
+LAYER_HUBS = "hubs"           # prefix of every hub layer id (click selection)
+LAYER_DOTS = "hubs_dots"      # flat fallback markers, also pickable
 
 # pydeck reads a plain string as a data accessor; a quoted string is a literal.
-PIXELS = '"pixels"'
+def literal(text):
+    """'pixels' -> '"pixels"' so deck.gl receives the plain string."""
+    return f'"{text}"'
+
+
+PIXELS = literal("pixels")
 
 
 # --------------------------------------------------------------
@@ -70,13 +90,18 @@ PATH_COLORS = {
 }
 
 
-def column_elevation(capacity, largest_capacity):
-    """Column height in metres, proportional to stock capacity, between
-    MIN_COLUMN_M (empty) and MAX_COLUMN_M (the largest hub)."""
+def model_scale(capacity, largest_capacity):
+    """Model size factor, linear in stock capacity, between MIN_SCALE (empty)
+    and MAX_SCALE (the largest hub)."""
     if largest_capacity <= 0:
-        return float(MIN_COLUMN_M)
+        return float(MIN_SCALE)
     share = max(0.0, min(1.0, float(capacity) / float(largest_capacity)))
-    return MIN_COLUMN_M + share * (MAX_COLUMN_M - MIN_COLUMN_M)
+    return MIN_SCALE + share * (MAX_SCALE - MIN_SCALE)
+
+
+def type_key(node_type):
+    """'Project site' -> 'project_site' (MODEL_URLS key); unknown -> None."""
+    return TYPE_KEYS.get(node_type)
 
 
 def fit_zoom(bounds, width_px=VIEW_WIDTH_PX, height_px=VIEW_HEIGHT_PX):
@@ -121,10 +146,12 @@ def hub_rows(network, focus_name=None):
     rows = []
     for record in records:
         is_focus = focus_name is not None and record.name == focus_name
+        scale = model_scale(record.stock_capacity_tons, largest)
         row = {
             "name": record.name,
+            "type_key": type_key(record.node_type),
             "position": [record.lon, record.lat],
-            "elevation": column_elevation(record.stock_capacity_tons, largest),
+            "scale": [scale, scale, scale],
             "color": hex_to_rgba(node_style(record.node_type)["color"], 255 if is_focus else 230),
         }
         row.update(tooltip_fields(*hub_tooltip(record)))
@@ -181,12 +208,28 @@ def path_layer(layer_id, rows, style):
                      pickable=True)
 
 
-def hub_layer(rows):
-    return pdk.Layer("ColumnLayer", rows, id=LAYER_HUBS, get_position="position",
-                     get_elevation="elevation", elevation_scale=1, radius=COLUMN_RADIUS_M,
-                     disk_resolution=24, extruded=True, get_fill_color="color",
-                     auto_highlight=True, highlight_color=hex_to_rgba(ACCENT, 200),
-                     pickable=True)
+def hub_layers(rows):
+    """One ScenegraphLayer per node type (each has its own model URL), id
+    'hubs_<type>'. Rows of unknown types are only drawn as dots."""
+    layers = []
+    for key, url in MODEL_URLS.items():
+        type_rows = [row for row in rows if row["type_key"] == key]
+        if type_rows:
+            layers.append(pdk.Layer("ScenegraphLayer", type_rows, id=f"{LAYER_HUBS}_{key}",
+                                    scenegraph=literal(url), get_position="position",
+                                    get_orientation=MODEL_ORIENTATION, get_scale="scale",
+                                    size_scale=MODEL_SIZE_M, get_color=MODEL_COLOR,
+                                    _lighting=literal("pbr"), auto_highlight=True,
+                                    highlight_color=hex_to_rgba(ACCENT, 160), pickable=True))
+    return layers
+
+
+def dot_layer(rows):
+    """Flat coloured dot under each hub: still visible (and clickable) if a
+    model fails to load in the browser."""
+    return pdk.Layer("ScatterplotLayer", rows, id=LAYER_DOTS, get_position="position",
+                     get_radius=DOT_RADIUS_M, get_fill_color="color", stroked=False,
+                     filled=True, radius_min_pixels=3, pickable=True)
 
 
 def ring_layer(layer_id, rows, radius_m):
@@ -235,7 +278,9 @@ def build_deck(network, layer, plan, mst, focus=None):
     if focus_record is not None:
         layers.append(ring_layer("focus_ring", ring_rows(network, focus_info.index, INK,
                                                          focus_record.name), FOCUS_RING_M))
-    layers.append(hub_layer(hub_rows(network, focus_record.name if focus_record else None)))
+    rows = hub_rows(network, focus_record.name if focus_record else None)
+    layers.append(dot_layer(rows))
+    layers.extend(hub_layers(rows))
 
     tooltip = {"html": TOOLTIP_HTML,
                "style": {"backgroundColor": WHITE, "color": TEXT, "border": f"1px solid {BORDER}",
@@ -248,17 +293,27 @@ def build_deck(network, layer, plan, mst, focus=None):
 # SECTION: Click selection -> hub name
 # --------------------------------------------------------------
 def selected_hub_name(selection_state):
-    """Hub name from st.pydeck_chart's selection state (or None). The page
-    passes it to state.apply_map_click, which resolves it with network.find."""
+    """Hub name from st.pydeck_chart's selection state (or None). Objects are
+    keyed by layer id; any hub layer ('hubs', 'hubs_<type>', 'hubs_dots')
+    counts. The page passes the name to state.apply_map_click, which
+    resolves it with network.find."""
     if not selection_state:
         return None
     selection = _get(selection_state, "selection")
     objects = _get(selection, "objects") if selection else None
-    hubs = _get(objects, LAYER_HUBS) if objects else None
-    if not hubs:
+    if not objects:
         return None
-    first = hubs[0]
-    return first.get("name") if isinstance(first, dict) else None
+    try:
+        layer_ids = list(objects.keys())
+    except AttributeError:
+        return None
+    for layer_id in layer_ids:
+        if not str(layer_id).startswith(LAYER_HUBS):
+            continue
+        hubs = _get(objects, layer_id)
+        if hubs and isinstance(hubs[0], dict) and hubs[0].get("name"):
+            return hubs[0]["name"]
+    return None
 
 
 def _get(container, key):

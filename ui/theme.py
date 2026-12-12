@@ -319,13 +319,13 @@ def legend_html(layer="all"):
             f'<b style="color:{INK};">Legend</b>' + "".join(rows) + "</div>")
 
 
-LEGEND_3D_NOTE = "Column height = stock capacity (tons)"
+LEGEND_3D_NOTE = "Model size = stock capacity (tons)"
 ROTATE_HINT = "Right-drag / Ctrl-drag to rotate · scroll to zoom"
 
 
 def legend_3d_html(layer="all"):
     """Legend strip under the 3D map (in the page, not inside the chart):
-    the same rows as the 2D legend, the column note and the rotate hint."""
+    the same rows as the 2D legend, the model-size note and the rotate hint."""
     rows = legend_rows(layer, dashed_contracted=False)
     rows.append(f'<div style="color:{MUTED};">{LEGEND_3D_NOTE}</div>')
     return ('<div class="pv-legend3d" style="display:flex;flex-wrap:wrap;gap:4px 16px;'

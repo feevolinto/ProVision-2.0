@@ -9,6 +9,7 @@
 # ==============================================================
 
 import importlib.util
+import json
 import unittest
 
 from src.cost_model import cost_breakdown, leg_breakdowns
@@ -440,20 +441,30 @@ class Map3DTests(unittest.TestCase):
     def layers(self, deck):
         return {layer.id: layer for layer in deck.layers}
 
-    def test_colours_and_elevation_scaling(self):
+    def hub_model_layers(self, deck):
+        return [layer for layer in deck.layers if layer.type == "ScenegraphLayer"]
+
+    def test_colours_and_model_scaling(self):
         self.assertEqual(self.map3d.hex_to_rgba("#2F5D46"), [47, 93, 70, 255])
         self.assertEqual(self.map3d.hex_to_rgba("#C8742F", 100), [200, 116, 47, 100])
-        low, high = self.map3d.MIN_COLUMN_M, self.map3d.MAX_COLUMN_M
-        self.assertEqual(self.map3d.column_elevation(5000, 5000), high)
-        self.assertEqual(self.map3d.column_elevation(0, 5000), low)
-        self.assertAlmostEqual(self.map3d.column_elevation(2500, 5000), (low + high) / 2)
-        self.assertEqual(self.map3d.column_elevation(10, 0), low)
+        low, high = self.map3d.MIN_SCALE, self.map3d.MAX_SCALE
+        self.assertAlmostEqual(low, 0.6)
+        self.assertAlmostEqual(high, 1.4)
+        self.assertEqual(self.map3d.model_scale(5000, 5000), high)
+        self.assertEqual(self.map3d.model_scale(0, 5000), low)
+        self.assertAlmostEqual(self.map3d.model_scale(2500, 5000), (low + high) / 2)
+        self.assertEqual(self.map3d.model_scale(10, 0), low)
         rows = self.map3d.hub_rows(self.network)
         self.assertEqual(len(rows), 15)
-        tallest = max(rows, key=lambda row: row["elevation"])
-        self.assertEqual(tallest["name"], "Davao Main Supply")     # 5,000 t, the largest
-        self.assertEqual(tallest["elevation"], high)
-        self.assertLessEqual(high, 80000)                          # never hides the island
+        for row in rows:
+            self.assertTrue(low <= row["scale"][0] <= high)
+            self.assertEqual(len(set(row["scale"])), 1)            # uniform x/y/z
+        largest = max(rows, key=lambda row: row["scale"][0])
+        self.assertEqual(largest["name"], "Davao Main Supply")     # 5,000 t, the largest
+        self.assertEqual(largest["scale"][0], high)
+        # Footprint of the biggest model stays a few tens of km (never hides the island).
+        self.assertLessEqual(self.map3d.MODEL_SIZE_M * high, 30000)
+        self.assertGreaterEqual(self.map3d.MODEL_SIZE_M * low, 8000)
         supplier = [row for row in rows if row["name"] == "Davao Main Supply"][0]
         self.assertEqual(supplier["color"][:3], self.map3d.hex_to_rgba(theme.SUPPLIER_COLOR)[:3])
         self.assertEqual(supplier["title"], "Davao Main Supply")
@@ -463,10 +474,13 @@ class Map3DTests(unittest.TestCase):
     def test_all_layer(self):
         deck = self.map3d.build_deck(self.network, "all", None, self.mst)
         layers = self.layers(deck)
-        self.assertEqual(list(layers), ["corridors_all", "hubs"])
-        self.assertEqual(layers["hubs"].type, "ColumnLayer")
+        self.assertEqual(list(layers), ["corridors_all", "hubs_dots", "hubs_supplier",
+                                        "hubs_branch", "hubs_depot", "hubs_project_site"])
         self.assertEqual(len(layers["corridors_all"].data), 22)
-        self.assertEqual(len(layers["hubs"].data), 15)
+        self.assertEqual(len(layers["hubs_dots"].data), 15)               # fallback markers
+        models = self.hub_model_layers(deck)
+        self.assertEqual(len(models), 4)                                  # one per node type
+        self.assertEqual(sum(len(layer.data) for layer in models), 15)
         self.assertEqual(deck.map_style, self.map3d.MAP_STYLE)
         self.assertIn("basemaps.cartocdn.com", deck.to_json())
         self.assertNotIn("apikey", deck.to_json().lower())
@@ -475,9 +489,29 @@ class Map3DTests(unittest.TestCase):
         self.assertIn(" – ", corridor["title"])                  # A – B
         self.assertIn(" km · ₱", corridor["line1"])              # km · ₱/ton
 
+    def test_hub_models_per_type(self):
+        deck = self.map3d.build_deck(self.network, "all", None, self.mst)
+        deck_json = json.loads(deck.to_json())
+        by_id = {layer["id"]: layer for layer in deck_json["layers"]}
+        for key, url in self.map3d.MODEL_URLS.items():
+            self.assertEqual(url, f"app/static/models/{key}.glb")
+            layer = by_id[f"hubs_{key}"]
+            self.assertEqual(layer["@@type"], "ScenegraphLayer")
+            self.assertEqual(layer["scenegraph"], url)            # a literal, not an accessor
+            self.assertEqual(layer["getColor"], [255, 255, 255, 255])   # colours are baked in
+            self.assertEqual(layer["getOrientation"], [0, 0, 90])       # Y-up model stands up
+            self.assertEqual(layer["_lighting"], "pbr")
+            self.assertEqual(layer["sizeScale"], self.map3d.MODEL_SIZE_M)
+            self.assertTrue(layer["pickable"])
+            for row in layer["data"]:
+                record = self.network.find(row["name"]).record    # exact name for click-to-fill
+                self.assertEqual(self.map3d.type_key(record.node_type), key)
+        self.assertTrue(by_id["hubs_dots"]["pickable"])
+
     def test_contracted_layer(self):
         layers = self.layers(self.map3d.build_deck(self.network, "contracted", None, self.mst))
-        self.assertEqual(list(layers), ["corridors_other", "corridors_mst", "hubs"])
+        self.assertEqual(list(layers)[:2], ["corridors_other", "corridors_mst"])
+        self.assertIn("hubs_supplier", layers)
         self.assertEqual(len(layers["corridors_mst"].data), len(self.mst.edges))
         self.assertEqual(len(layers["corridors_other"].data) + len(self.mst.edges), 22)
         self.assertEqual(layers["corridors_mst"].data[0]["color"][:3],
@@ -502,7 +536,8 @@ class Map3DTests(unittest.TestCase):
 
     def test_route_layer_without_plan_falls_back(self):
         layers = self.layers(self.map3d.build_deck(self.network, "route", None, self.mst))
-        self.assertEqual(list(layers), ["corridors_all", "hubs"])
+        self.assertEqual(list(layers)[:2], ["corridors_all", "hubs_dots"])
+        self.assertNotIn("route_cheapest", layers)
 
     def test_focus_changes_the_view(self):
         whole = self.map3d.build_deck(self.network, "all", None, self.mst).initial_view_state
@@ -521,9 +556,13 @@ class Map3DTests(unittest.TestCase):
         zoom = self.map3d.fit_zoom(bounds)
         self.assertTrue(5.5 < zoom < 7.5)
         self.assertGreater(self.map3d.fit_zoom([(7.0, 125.0), (7.5, 125.5)]), zoom)
-        state = {"selection": {"indices": {"hubs": [3]},
-                               "objects": {"hubs": [{"name": "Butuan Branch"}]}}}
+        state = {"selection": {"indices": {"hubs_branch": [0]},
+                               "objects": {"hubs_branch": [{"name": "Butuan Branch"}]}}}
         self.assertEqual(self.map3d.selected_hub_name(state), "Butuan Branch")
+        dots = {"selection": {"objects": {"hubs_dots": [{"name": "Mati Project Site"}]}}}
+        self.assertEqual(self.map3d.selected_hub_name(dots), "Mati Project Site")
+        corridor = {"selection": {"objects": {"corridors_all": [{"title": "A – B"}]}}}
+        self.assertIsNone(self.map3d.selected_hub_name(corridor))
         self.assertIsNone(self.map3d.selected_hub_name({"selection": {"objects": {}}}))
         self.assertIsNone(self.map3d.selected_hub_name(None))
 

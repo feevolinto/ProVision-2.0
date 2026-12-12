@@ -302,6 +302,18 @@ def build_deck(network: Network, layer: str, plan: dict | None, mst: MSTResult, 
     # Tooltip text from network.find(name) (hubs) / edge data (corridors). map_style = CARTO Positron vector style  # changed in D-048
     # "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json" (no API key). Click selection -> picked name ->  # changed in D-048
     # network.find() -> same Plan-panel fill helper as 2D.  # changed in D-048
+    # Hubs (D-049): the ColumnLayer is replaced by pydeck ScenegraphLayer(s) (ids start with "hubs"), scenegraph =  # changed in D-049
+    #   "app/static/models/<type>.glb" (MODEL_URLS constant in ui/map3d.py, keyed supplier/branch/depot/project_site);  # changed in D-049
+    #   get_color = node-type palette colour (tints the model's main body); size_scale/get_scale from  # changed in D-049
+    #   stock_capacity_tons, linear within a modest range (min ~0.6x, max ~1.4x base); _lighting="pbr";  # changed in D-049
+    #   pickable, each row still carries the exact node "name". Signature of build_deck unchanged.  # changed in D-049
+# Hub model-file contract (D-049) — tools/build_hub_models.py -> static/models/{supplier,branch,depot,project_site}.glb  # changed in D-049
+#   glTF 2.0 binary (.glb, magic "glTF", version 2), single scene, one embedded buffer, no external URIs/textures;  # changed in D-049
+#   Y-up, units = metres, origin at the base centre (model sits on y = 0), footprint ~1 x 1 unit (x and z in [-0.5, 0.5]),  # changed in D-049
+#   front faces +Z; main body uses a near-white base colour (so get_color tints it to the palette colour), accents  # changed in D-049
+#   (roof, door, windows, bucket) in fixed neutral greys/dark; low-poly (< ~2,000 triangles each); valid accessors  # changed in D-049
+#   (POSITION with min/max, NORMAL), indices UNSIGNED_SHORT or UNSIGNED_INT. Script: stdlib only, deterministic output,  # changed in D-049
+#   run by hand: python3 tools/build_hub_models.py; never imported by the app.  # changed in D-049
 # ui/state.py
 def get_base_network() -> Network                 # @st.cache_resource, build_network("data")
 def get_network(config: CostConfig) -> Network    # base.reweighted(config), cached per config values

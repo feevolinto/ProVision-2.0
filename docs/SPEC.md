@@ -1,6 +1,6 @@
 # SPEC — ProVision 2.0 · Mindanao Construction Supply Network Mapping System
 
-Owner: `project-manager`. Last updated from decisions D-001 to D-048 (ProVision 2.0 pivot: D-028 to D-039; Tkinter-only text removed by D-038; single-page planner: D-040 to D-044; OpenStreetMap tiles: D-045; Clear route: D-046; search dropdown: D-047; 2D/3D map toggle: D-048).
+Owner: `project-manager`. Last updated from decisions D-001 to D-049 (ProVision 2.0 pivot: D-028 to D-039; Tkinter-only text removed by D-038; single-page planner: D-040 to D-044; OpenStreetMap tiles: D-045; Clear route: D-046; search dropdown: D-047; 2D/3D map toggle: D-048; 3D hub models: D-049).
 
 ## 1. Problem statement
 A construction company is setting up a materials distribution network across mainland Mindanao. Hardware **suppliers** send materials to company **branches** (restock) and to **project sites**, sometimes through **depots**. The company must:
@@ -98,7 +98,7 @@ Rates are edited in the Plan panel and applied only on **Generate plan** (D-043)
 - **Click-to-fill (D-044, replaces D-033):** clicking a marker (`returned_objects=["last_object_clicked_tooltip"]`) resolves the tooltip with `network.find()` and fills the Plan panel: supplier → ① From, depot → ② Via, branch / project site → ③ To with the delivery type set.
 - **3D view (D-048):** the **3D view** toggle (top bar, default off) swaps the 2D folium map for a pydeck (deck.gl) map from `ui/map3d.py` `build_deck` in the same card and height; the 2D map is unchanged and remains the default. The toggle state lives in `st.session_state` (constant in `ui/state.py`) and survives Generate / Clear route.
   - View: centre about (7.6, 124.9), zoom ~6.5, **pitch ~45°**, rotatable (drag/right-drag), `map_style` = CARTO Positron vector style `https://basemaps.cartocdn.com/gl/positron-gl-style/style.json` (browser-loaded, no API key).
-  - Hubs: `ColumnLayer`, one column per node, colour = node-type colour (§8 table), height proportional to `stock_capacity_tons` (scaled so the largest hub is clearly tall but no column hides the others; a minimum height so small hubs stay visible), `pickable=True`.
+  - Hubs (D-049, replaces the D-048 columns): `ScenegraphLayer`, one low-poly 3D model per node by type — Supplier = factory (sawtooth roof + chimney), Branch = warehouse/hardware store (gable roof, roll-up door), Depot = depot yard (storage silos + shed), Project site = backhoe — loaded from `app/static/models/<type>.glb` (one layer per type, or one layer per type inside the same `build_deck`). Main body colour = node-type colour (§8 table) so the legend still applies; size scaled by `stock_capacity_tons` within a modest range (e.g. smallest ≈ 0.6×, largest ≈ 1.4× a base size; no model hides its neighbours at zoom ~6.5), `pickable=True`, each row carries the exact node `name`. Models are original, built by `tools/build_hub_models.py` (§7), committed in `static/models/`, served by Streamlit static serving (`enableStaticServing = true`).
   - Corridors: `PathLayer` along `network.shape_of(edge)` ([lon, lat] order). Same layer rules as 2D: *All corridors* grey `#A9B5AA`; *Contracted network* MST `PRIMARY`, others dimmed; *My route* cheapest route as a raised (thicker, elevated / drawn on top) `ACCENT` path and contracted-only route as an `INK` path; via depot highlighted (e.g. ring/halo `ScatterplotLayer` or highlighted column). No plan → no route paths.
   - Tooltips (hover): built from the hash lookup (`network.find(name)`): name, type, city/province, capacity; corridor tooltip `"<A> – <B> · <km> km · ₱<cost>/ton"`.
   - Click-to-fill: `st.pydeck_chart(deck, on_select="rerun", selection_mode="single-object")`; the picked object's name is resolved through `network.find()` and fills the Plan panel exactly as in 2D.
@@ -135,7 +135,7 @@ Removed (D-040): rates are in the Plan panel (§6.3); one fixed tile source, Ope
 `python3 main.py --selftest` (CLI only) builds the network, prints node/edge counts, connectivity, MST total, one sample route, exits 0. Used by the Lead's verification gate.
 ### 6.8 Map drawing (D-029, D-030, D-045)
 Leaflet via folium + streamlit-folium, online OpenStreetMap standard tiles (D-045; loaded by the browser, no API key; attribution "© OpenStreetMap contributors" always visible), softened by a light CSS filter on the tile pane only. CartoDB Positron is dropped (its tiles now require an API key). No tile choice is exposed (D-040). Every corridor is drawn with `network.shape_of(edge)`: the real road shape if `data/corridor_shapes.geojson` is loaded, otherwise a straight line between the two nodes. The app never calls a routing service at runtime. No offline tile fallback (internet is available at the venue).
-**3D (D-048):** pydeck (deck.gl) via `st.pydeck_chart`, base map = CARTO Positron vector style (browser-loaded, no API key; if it ever shows a key watermark, use `map_style=None` instead of adding a key). Corridors use the same `network.shape_of(edge)` geometry. The Kruskal compact map (§6.2) stays 2D.
+**3D (D-048):** pydeck (deck.gl) via `st.pydeck_chart`, base map = CARTO Positron vector style (browser-loaded, no API key; if it ever shows a key watermark, use `map_style=None` instead of adding a key). Corridors use the same `network.shape_of(edge)` geometry. The Kruskal compact map (§6.2) stays 2D. Hub models (D-049) are static glTF 2.0 binary files in `static/models/`, fetched by the browser from the app's own `app/static/...` route (no external host, no Python network call).
 
 ## 7. Architecture
 ```
@@ -164,6 +164,8 @@ src/dijkstra.py             single-source shortest paths
 src/routing.py              route services: cheapest route (optionally via a depot, D-041), contracted-only route, cheapest supplier
 src/metrics.py              stat-strip KPIs (compute_kpis)
 tools/fetch_road_geometry.py  one-off data prep: OSRM shapes → data/corridor_shapes.geojson (never imported by the app)
+tools/build_hub_models.py     one-off data prep, stdlib only: writes original low-poly hub models (D-049)
+static/models/                supplier.glb, branch.glb, depot.glb, project_site.glb (committed; served at app/static/models/)
 data/nodes.csv, data/edges.csv, data/config.json, data/corridor_shapes.geojson
 tests/                      unittest suites + fake_graph.py + Streamlit AppTest page tests (tests/test_app_pages.py)
 scripts/check_restrictions.py
@@ -206,7 +208,7 @@ Data flow: files → `data_loader` → `cost_model` (weights) → `network.build
 | Kruskal current edge | `ACCENT` (accepted) / dashed terracotta `#B5523B` (rejected) |
 | Selected / searched hub | map centred and zoomed, popup open |
 
-3D view (D-048): same colours; hubs are columns (height ∝ `stock_capacity_tons`), cheapest route raised `ACCENT`, contracted-only `INK`, base map CARTO Positron vector style, pitch ~45°.
+3D view (D-048, D-049): same colours; hubs are low-poly 3D models by type (factory / warehouse / depot yard / backhoe) with the main body in the type colour and size scaled by `stock_capacity_tons` within a modest range, cheapest route raised `ACCENT`, contracted-only `INK`, base map CARTO Positron vector style, pitch ~45°.
 
 ## 9. Header comment template (every .py file)
 ```python
@@ -251,9 +253,9 @@ Single page (D-040): work on branch `ui/single-page`; merge to `main` only after
 |---|---|---|
 | `src/*.py`, `main.py` | Python standard library only (as before) | `networkx`, `igraph`, `scipy`, `numpy`, `heapq`, `queue`, `graphlib`, `collections`; no dict/set in data-structure files |
 | UI: `streamlit_app.py`, `ui/*.py` (`app_pages/` removed, D-040) | stdlib + `streamlit`, `folium` (incl. `folium.plugins`), `streamlit_folium`, `branca`, `pandas`, `pydeck` (D-048), `src.*`, `ui.*` | any graph, hashing, shortest-path, MST or routing library; any network call (`networkx`, `igraph`, `scipy`, `heapq`, `queue`, `graphlib`, `osmnx`, `routingpy`, `openrouteservice`, `polyline`, `requests`, `urllib`, `httpx`, `sklearn`, `tools`) |
-| `tools/*.py` | stdlib incl. `urllib` (data prep only) | must never be imported by any other layer |
+| `tools/*.py` | stdlib incl. `urllib` (data prep only); `tools/build_hub_models.py` stdlib only, no third-party 3D/mesh libraries (D-049) | must never be imported by any other layer |
 
 Header comment required in every layer. The instructor allows the UI libraries `streamlit`, `folium`, `streamlit-folium`, `branca`, `pandas` (U8, D-039); `pydeck` (D-048, rendering only, ships with Streamlit) is pending instructor confirmation (U16).
 
 ## 15. Team (D-037)
-Lead, `project-manager`, `dev-core` (+ `tools/fetch_road_geometry.py`, `data/corridor_shapes.geojson`, `tests/test_corridor_shapes.py`), `dev-algorithms` (+ `src/metrics.py`, `tests/test_metrics.py`), `dev-ui` (`streamlit_app.py`, `ui/*.py`, `main.py`, `tests/test_ui_logic.py`, `tests/test_app_pages.py`). `requirements.txt`, `.streamlit/`, `README.md` belong to the Lead.
+Lead, `project-manager`, `dev-core` (+ `tools/fetch_road_geometry.py`, `data/corridor_shapes.geojson`, `tests/test_corridor_shapes.py`, `tools/build_hub_models.py`, `static/models/*.glb`, `tests/test_hub_models.py` — D-049), `dev-algorithms` (+ `src/metrics.py`, `tests/test_metrics.py`), `dev-ui` (`streamlit_app.py`, `ui/*.py`, `main.py`, `tests/test_ui_logic.py`, `tests/test_app_pages.py`). `requirements.txt`, `.streamlit/`, `README.md` belong to the Lead.
