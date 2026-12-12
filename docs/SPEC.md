@@ -1,6 +1,6 @@
 # SPEC — ProVision 2.0 · Mindanao Construction Supply Network Mapping System
 
-Owner: `project-manager`. Last updated 2026-12-13 from decisions D-001 to D-055 (ProVision 2.0 pivot: D-028 to D-039; Tkinter-only text removed by D-038; single-page planner: D-040 to D-044; OpenStreetMap tiles: D-045; Clear route: D-046; search dropdown: D-047; 2D/3D map toggle: D-048; 3D hub models: D-049; rate matrices: D-050 to D-054; intro animation: D-055).
+Owner: `project-manager`. Last updated 2026-12-13 from decisions D-001 to D-055 (ProVision 2.0 pivot: D-028 to D-039; Tkinter-only text removed by D-038; single-page planner: D-040 to D-044; OpenStreetMap tiles: D-045; Clear route: D-046; search dropdown: D-047; 2D/3D map toggle: D-048; 3D hub models: D-049; rate matrices: D-050 to D-054; intro animation: D-055; D-050 implementation notes and demo script after the RI-gate).
 
 ## 1. Problem statement
 A construction company is setting up a materials distribution network across mainland Mindanao. Hardware **suppliers** send materials to company **branches** (restock) and to **project sites**, sometimes through **depots**. The company must:

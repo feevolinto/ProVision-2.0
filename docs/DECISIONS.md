@@ -321,6 +321,7 @@ Entry format:
 - Reason: One flat ₱/km per cost type hides real differences between trucks and corridors; tables are what a dispatcher actually maintains.
 - Course-rule check: OK — `src/` stays standard library only; files are read only by `data_loader.py` (D-018); the UI never writes files.
 - Impact: SPEC §5, §6.3, §6.4, §6.5, §7; INTERFACES §1, §2, §5, §5a, §11, new §14; `data/trucks.csv`, `data/crew_rates.csv`, `data/corridor_fees.csv`, `data/config.json`; tasks RM1–RM8; Needs-the-user U17–U20 (replace U13/U14).
+- Implementation notes (2026-12-13, PM, RI-gate; no decision change): (a) the UI Crew pay tab accepts a meal allowance of 0, following this entry and SPEC §5.1 (meal ≥ 0); (b) **Use this truck** (D-053) and the cheaper-supplier **Use it** re-plan with the rate tables of the last Generate, not with unsaved table edits; (c) `ui/logic.py` builds the "Download rate tables" zip with the standard-library `zipfile`/`io` modules (UI layer; not on the forbidden list).
 
 ## D-051 — Crew pay is per day; converted to ₱/km for corridor weights
 - Date: 2026-12-13 | Status: Accepted | Source: user (docs/RATE_MATRICES_PROMPT.md, Step 1)
