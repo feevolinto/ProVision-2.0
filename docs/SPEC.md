@@ -1,6 +1,6 @@
 # SPEC — ProVision 2.0 · Mindanao Construction Supply Network Mapping System
 
-Owner: `project-manager`. Last updated from decisions D-001 to D-048 (ProVision 2.0 pivot: D-028 to D-039; Tkinter-only text removed by D-038; single-page planner: D-040 to D-044; OpenStreetMap tiles: D-045; Clear route: D-046; search dropdown: D-047; 2D/3D map toggle: D-048).
+Owner: `project-manager`. Last updated from decisions D-001 to D-051 (ProVision 2.0 pivot: D-028 to D-039; Tkinter-only text removed by D-038; single-page planner: D-040 to D-044; OpenStreetMap tiles: D-045; Clear route: D-046; search dropdown: D-047; 2D/3D map toggle: D-048; animated 3D map: D-049; MapLibre + OpenFreeMap: D-050; light and detailed look: D-051).
 
 ## 1. Problem statement
 A construction company is setting up a materials distribution network across mainland Mindanao. Hardware **suppliers** send materials to company **branches** (restock) and to **project sites**, sometimes through **depots**. The company must:
@@ -96,20 +96,28 @@ Rates are edited in the Plan panel and applied only on **Generate plan** (D-043)
 - *All corridors*: every corridor grey. *Contracted network*: MST in `PRIMARY`, others dimmed. *My route* (after Generate; Generate switches to it): cheapest route `ACCENT` AntPath, contracted-only route dashed `INK`, via depot ring marker. With no plan (before Generate or after **Clear route**, D-046) *My route* draws no route lines.
 - **Popups** are built from the hash lookup (`network.find`): name, type, city/province, materials as pills, capacity, plus a one-line hint ("Set as supplier" etc.).
 - **Click-to-fill (D-044, replaces D-033):** clicking a marker (`returned_objects=["last_object_clicked_tooltip"]`) resolves the tooltip with `network.find()` and fills the Plan panel: supplier → ① From, depot → ② Via, branch / project site → ③ To with the delivery type set.
-- **3D view (D-048):** the **3D view** toggle (top bar, default off) swaps the 2D folium map for a pydeck (deck.gl) map from `ui/map3d.py` `build_deck` in the same card and height; the 2D map is unchanged and remains the default. The toggle state lives in `st.session_state` (constant in `ui/state.py`) and survives Generate / Clear route.
-  - View: centre about (7.6, 124.9), zoom ~6.5, **pitch ~45°**, rotatable (drag/right-drag), `map_style` = CARTO Positron vector style `https://basemaps.cartocdn.com/gl/positron-gl-style/style.json` (browser-loaded, no API key).
-  - Hubs: `ColumnLayer`, one column per node, colour = node-type colour (§8 table), height proportional to `stock_capacity_tons` (scaled so the largest hub is clearly tall but no column hides the others; a minimum height so small hubs stay visible), `pickable=True`.
-  - Corridors: `PathLayer` along `network.shape_of(edge)` ([lon, lat] order). Same layer rules as 2D: *All corridors* grey `#A9B5AA`; *Contracted network* MST `PRIMARY`, others dimmed; *My route* cheapest route as a raised (thicker, elevated / drawn on top) `ACCENT` path and contracted-only route as an `INK` path; via depot highlighted (e.g. ring/halo `ScatterplotLayer` or highlighted column). No plan → no route paths.
-  - Tooltips (hover): built from the hash lookup (`network.find(name)`): name, type, city/province, capacity; corridor tooltip `"<A> – <B> · <km> km · ₱<cost>/ton"`.
-  - Click-to-fill: `st.pydeck_chart(deck, on_select="rerun", selection_mode="single-object")`; the picked object's name is resolved through `network.find()` and fills the Plan panel exactly as in 2D.
-  - Search focus: a top-bar search hit sets `focus`; `build_deck` centres the view on that hub (zoom ~9, same pitch) and highlights it.
+- **3D view (D-048 toggle, D-049 map, D-050 MapLibre, D-051 look):** the **3D view** toggle (top bar, default off) swaps the 2D folium map for our own animated 3D map in the same card and height; the 2D map is unchanged and remains the default. The toggle state lives in `st.session_state` (constant in `ui/state.py`) and survives Generate / Clear route. Python (`ui/map3d.py`) builds a plain payload; `ui/map3d.js` only draws it with the vendored MapLibre GL JS. It computes no route, MST, hash or cost.
+  - **Purpose:** the generated route is the star; the network with its contracted corridors is the resting state.
+  - **Scene (D-051):** light and tilted (pitch ~45°, rotatable), matching the page: pale sage land, soft water. Base map: OpenFreeMap vector tiles with a full street network (clear major/minor hierarchy), street and place labels, and soft sage/cream 3D buildings with gentle shading. Basemap roads are always paler than our palest corridor. No satellite, no terrain.
+  - **Offline fallback (D-050, required):** if tiles or the internet are unavailable, when the map opens or later, it switches by itself to the stored land outline (`data/mindanao_outline.geojson`) in the same light colours. Hubs, hub labels, corridors, routes, animation, hover cards, clicks and controls never wait for tiles and keep working; only streets, street/place labels and buildings are missing. Missing outline file as well: plain background, everything else still drawn.
+  - **Hubs:** slim columns in the node-type colour (§8 table), height from `stock_capacity_tons` (a minimum height keeps small hubs visible), each with a round icon badge in the same colour. Columns shrink with zoom so they never tower over the city view. Short city name always shown ("Davao", "Surigao"), full facility name on hover. While a route is shown, the labels of its hubs are bold and the others fade.
+  - **Corridors at rest** (no route shown), along `network.shape_of(edge)`: contracted corridors are `PRIMARY` green layered ribbons (soft wide halo, saturated body, bright core) with a faint slow pulse; the others are plain grey `#A9B5AA` lines in *All corridors*, dimmed in *Contracted network*.
+  - **Route shown** (*My route* with a plan): all corridors muted to grey, no halo, no pulse; the cheapest route is clearly the strongest thing on the map, an `ACCENT` orange layered ribbon with a moving pulse, drawn above all other lines; the contracted-only route is a still, solid `INK` line without halo, drawn only when it differs; via depot ringed. *My route* without a plan looks like *All corridors*.
+  - **City view (D-050):** clicking or searching a hub glides to a closer, more tilted view (about zoom 15) where real OpenStreetMap buildings appear; they exist in the tiles only from zoom 14. Hub positions are city-level and the facilities are invented, so the badge marks the city, not a real building. In the offline fallback the glide stops at a regional zoom.
+  - **Generate plan:** switches to *My route*, the camera glides to frame the route, the route draws once over about 2 s, then the pulse starts. A **₱/ton counter** (small label "full-truck rate") climbs as it draws and ends on exactly `comparison.cheapest.total_cost`. The draw runs once per new plan: changing layer, editing inputs, or switching 2D/3D does not replay it. **Clear route** returns to the resting state and the whole-network view.
+  - **Idle drift:** slow camera drift at rest; stops on hover, drag or click, resumes after about 8 s untouched; no drift while a route is shown.
+  - **Hover cards** (themed): hub = name, type, city/province, stock capacity (from `network.find`); corridor = the two hubs, distance, ₱/ton.
+  - **Click-to-fill:** the clicked hub's name goes back to Python, is resolved through `network.find()` and fills the Plan panel exactly as in 2D; the map also shows a highlight ring and glides to the city view. The rerun this causes does not move the camera.
+  - **Search focus:** a top-bar search hit sets `focus`; the camera glides to that hub's city view and rings it.
+  - **Controls on the map:** **Reset view** (frames the route if one is shown, else the whole island), **Pause motion** (toggles drift and pulses), **Replay** (draws the route and counter again; available only while a route is shown).
+  - **Efficiency and comfort:** animation pauses when the browser tab is hidden or the map is off screen, runs at 30 fps at most, and honours `prefers-reduced-motion` (no drift, pulse, glide or draw: the finished route and final total appear at once).
 ### 6.2 Network plan expander — MST (Kruskal, D-044)
 - Contracted totals: ₱/ton sum, km, savings vs. all corridors; sortable table of contracted corridors (A, B, km, ₱/ton).
 - **Kruskal slider + Play** over `mst.steps` (replaces the D-036 page): compact map (~360 px) with the corridors accepted so far; the current corridor in `ACCENT` (accepted) or dashed terracotta (rejected); caption "Step k: A – B ₱x — added / rejected (would form a cycle)" and the running total. Slider end state equals the full MST.
 ### 6.3 Plan a delivery panel (D-040, D-041, D-042)
 - Cards: **① From** Supplier (Suppliers only) › **② Via (optional)** Depot (default *Direct (no depot)*) › **③ To** delivery type *Branch* / *Project site* + destination filtered by type › **④ Load** tons.
 - **Cost rates:** Fuel: diesel ₱/L, truck type (shows payload · km/L as muted text); Other: driver & helper ₱/km, tolls & fees ₱/km, maintenance ₱/km. **Reset rates** (back to file values) and **Generate plan** (large `PRIMARY` button).
-- Changing an input does nothing until Generate. Generate builds the config (`config_for_truck`), the reweighted network and MST, runs `compare_routes_via(graph, mst, source, via, target)`, stores the plan in `st.session_state`, and redraws the map and results.
+- Changing an input does nothing until Generate. Generate builds the config (`config_for_truck`), the reweighted network and MST, runs `compare_routes_via(graph, mst, source, via, target)`, stores the plan in `st.session_state` with a new `plan_id` (D-049, so the 3D draw animation runs once per plan), and redraws the map and results.
 - Defaults pre-filled: Davao supplier → Butuan branch, Direct, 20 t, 10-wheeler.
 - **Clear route (D-046):** shown next to Generate plan only while a plan exists. It removes the stored plan from `st.session_state`: route lines leave the map, the layer switches to *All corridors*, and Results return to the empty-state card. Plan inputs (supplier, via, destination, delivery type, load, truck, rates) are kept; pressing Generate plan again rebuilds the plan. Only one plan is kept at a time.
 - **Via depot (D-041):** route = cheapest supplier → depot + cheapest depot → destination, both by our Dijkstra (`route_via`); the contracted-only comparison also goes through the depot.
@@ -135,7 +143,7 @@ Removed (D-040): rates are in the Plan panel (§6.3); one fixed tile source, Ope
 `python3 main.py --selftest` (CLI only) builds the network, prints node/edge counts, connectivity, MST total, one sample route, exits 0. Used by the Lead's verification gate.
 ### 6.8 Map drawing (D-029, D-030, D-045)
 Leaflet via folium + streamlit-folium, online OpenStreetMap standard tiles (D-045; loaded by the browser, no API key; attribution "© OpenStreetMap contributors" always visible), softened by a light CSS filter on the tile pane only. CartoDB Positron is dropped (its tiles now require an API key). No tile choice is exposed (D-040). Every corridor is drawn with `network.shape_of(edge)`: the real road shape if `data/corridor_shapes.geojson` is loaded, otherwise a straight line between the two nodes. The app never calls a routing service at runtime. No offline tile fallback (internet is available at the venue).
-**3D (D-048):** pydeck (deck.gl) via `st.pydeck_chart`, base map = CARTO Positron vector style (browser-loaded, no API key; if it ever shows a key watermark, use `map_style=None` instead of adding a key). Corridors use the same `network.shape_of(edge)` geometry. The Kruskal compact map (§6.2) stays 2D.
+**3D (D-049, D-050, D-051):** a custom `st.components.v2` component drawn with MapLibre GL JS 6.22.0 (BSD-3-Clause), vendored in `ui/vendor/` with its licence. Our own light style (written in this project) draws OpenFreeMap vector tiles from `https://tiles.openfreemap.org/`: free, no key, no account. Only the browser loads them, only while the 3D view is open, and only the tiles in view (no prefetching or bulk download). No CDN: the library comes from the repo. Credit always visible on the map: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap"; in the fallback at least "© OpenStreetMap contributors", because the road shapes come from OpenStreetMap too. OpenFreeMap gives no uptime guarantee, so the map falls back to `data/mindanao_outline.geojson` (Natural Earth, public domain, read by `load_land_outline`). Hub labels and badge icons are page elements, not map fonts or downloaded images, so they also work offline; street and place labels use OpenFreeMap's map fonts and appear only online. Corridors use the same `network.shape_of(edge)` geometry. The Kruskal compact map (§6.2) stays 2D.
 
 ## 7. Architecture
 ```
@@ -144,14 +152,16 @@ streamlit_app.py            the single page (D-040): st.set_page_config(page_tit
 ui/theme.py                 palette, inject_global_css(), render_top_bar(), section_label(), card helpers
 ui/state.py                 cached network/MST per rates, plan inputs, generated plan, selected hub, layer
 ui/map_view.py              build_map(network, layer, plan, mst, focus) + legend
-ui/map3d.py                 build_deck(network, layer, plan, mst, focus) -> pydeck.Deck (3D view, D-048)
+ui/map3d.py                 3D view (D-049): build_payload(...) (pure) + render_map3d(...) (mounts the component)
+ui/map3d.js                 3D view drawing and animation only; draws the payload, computes no results (D-049)
+ui/vendor/                  MapLibre GL JS 6.22.0 files + BSD-3-Clause licence (third-party, not edited; D-050)
 ui/plan_panel.py            Plan a delivery panel + cost rates + Generate
 ui/results.py               metric tiles, stacked cost bar, callouts, legs table, downloads
 ui/network_plan.py          Network plan expander (Kruskal slider + compact map)
 ui/under_the_hood.py        hash table + data files expander
 ui/formatters.py            peso(), km(), tons(), percent() — pure
 main.py                     CLI only: --selftest
-src/data_loader.py          read nodes.csv, edges.csv, config.json (rates + truck types), corridor_shapes.geojson
+src/data_loader.py          read nodes.csv, edges.csv, config.json (rates + truck types), corridor_shapes.geojson, mindanao_outline.geojson
 src/cost_model.py           ₱/ton formula + trip-based cost breakdown (D-042)
 src/hash_table.py           HashTable with chaining
 src/graph.py                undirected weighted Graph (adjacency lists), Edge.edge_id
@@ -164,7 +174,7 @@ src/dijkstra.py             single-source shortest paths
 src/routing.py              route services: cheapest route (optionally via a depot, D-041), contracted-only route, cheapest supplier
 src/metrics.py              stat-strip KPIs (compute_kpis)
 tools/fetch_road_geometry.py  one-off data prep: OSRM shapes → data/corridor_shapes.geojson (never imported by the app)
-data/nodes.csv, data/edges.csv, data/config.json, data/corridor_shapes.geojson
+data/nodes.csv, data/edges.csv, data/config.json, data/corridor_shapes.geojson, data/mindanao_outline.geojson
 tests/                      unittest suites + fake_graph.py + Streamlit AppTest page tests (tests/test_app_pages.py)
 scripts/check_restrictions.py
 requirements.txt, .streamlit/config.toml
@@ -206,7 +216,17 @@ Data flow: files → `data_loader` → `cost_model` (weights) → `network.build
 | Kruskal current edge | `ACCENT` (accepted) / dashed terracotta `#B5523B` (rejected) |
 | Selected / searched hub | map centred and zoomed, popup open |
 
-3D view (D-048): same colours; hubs are columns (height ∝ `stock_capacity_tons`), cheapest route raised `ACCENT`, contracted-only `INK`, base map CARTO Positron vector style, pitch ~45°.
+**3D view (D-049, D-051):** the same colours as the table above for hubs, contracted corridors, the cheapest route and the contracted-only route (solid here, not dashed). Land and water keep the light constants already in `ui/theme.py`. The 3D-only colours are named constants in `ui/theme.py`; these starting values may be tuned on screen:
+
+| 3D element | Starting value |
+|---|---|
+| Buildings | `#E9EBDD`, soft cream/sage with gentle shading |
+| Basemap major roads / minor roads | `#FBFAF3` / `#F1F3EA`, major wider than minor |
+| Street and place labels | `MUTED` with a pale outline |
+| Contracted ribbon | halo `#8DB59C` (soft, wide), body `PRIMARY`, core `#CFE6D6` |
+| Cheapest route ribbon | halo `#F2B27A` (soft, wide), body `ACCENT`, core `#FFE3C2` |
+
+Rules whatever the final values: the cheapest route is always the strongest thing on the map; basemap roads are paler than every corridor; hub labels and cards stay readable (contrast at least 4.5:1). Badge icons match the 2D icons in meaning and are simple shapes drawn in the project (no downloaded icon font). Hover cards, counter and map buttons use the card style (white, `BORDER`, 10px radius, `TEXT`). The legend strip under the map stays as it is; in 3D, *All corridors* also lists "Contracted corridor (MST)".
 
 ## 9. Header comment template (every .py file)
 ```python
@@ -223,10 +243,10 @@ Inside files, separate sections like:
 # SECTION: Hash function
 # --------------------------------------------------------------
 ```
-Applies to every layer: `src/`, `main.py`, `streamlit_app.py`, `ui/`, `tools/`.
+Applies to every layer: `src/`, `main.py`, `streamlit_app.py`, `ui/`, `tools/`. `ui/map3d.js` carries the same header and `SECTION` blocks with `//` comments (D-049); the vendored files in `ui/vendor/` are left as published.
 
 ## 10. Out of scope
-Inventory simulation, truck scheduling, time windows, sea/RoRo legs, multi-stop routing beyond one optional depot (D-041), mixed truck types in one order, user accounts, secrets/credentials, runtime calls to routing services, offline map tiles.
+Inventory simulation, truck scheduling, time windows, sea/RoRo legs, multi-stop routing beyond one optional depot (D-041), mixed truck types in one order, user accounts, secrets/credentials, runtime calls to routing services, offline tiles for the 2D map, satellite imagery, terrain in 3D, downloading or self-hosting 3D tiles, any paid, keyed or sign-up map service, Mapbox GL JS (D-049, D-050).
 
 ## 11. Web version (live, D-028)
 The D-018 web-ready rules are now in use: the Streamlit UI calls `build_network`, `network.find`, `network.reweighted`, `config_for_truck`, `kruskal_mst`, `compare_routes_via`, `cheapest_supplier`, `cost_breakdown`, `leg_breakdowns`, `compute_kpis`, and `serializers` (`plan_to_json`, `mst_to_json`) for downloads. No JS/Python graph libraries with built-in algorithms are used (§14). Replacing `data_loader.py` with a database loader would still change nothing else.
@@ -240,6 +260,8 @@ Pivot (D-028): work on branch `pivot/streamlit`; merge to `main` only after the 
 
 Single page (D-040): work on branch `ui/single-page`; merge to `main` only after the SP gate; tag `provision-2.0-single-page`. The multipage version stays at tag `provision-2.0-beta`.
 
+Animated 3D map (D-049, D-050): work on branch `ui/map-3d-motion`; the user sees screenshots and says yes before any merge to `main`.
+
 ## 13. Hosting (D-031)
 - **Graded demo:** runs locally (`streamlit run streamlit_app.py`).
 - **Shareable link:** Streamlit Community Cloud, deployed by the user from the public GitHub repo (branch `main`, main file `streamlit_app.py`). Apps sleep when idle: open the link a few minutes before any presentation.
@@ -250,10 +272,11 @@ Single page (D-040): work on branch `ui/single-page`; merge to `main` only after
 | Layer | Allowed | Forbidden |
 |---|---|---|
 | `src/*.py`, `main.py` | Python standard library only (as before) | `networkx`, `igraph`, `scipy`, `numpy`, `heapq`, `queue`, `graphlib`, `collections`; no dict/set in data-structure files |
-| UI: `streamlit_app.py`, `ui/*.py` (`app_pages/` removed, D-040) | stdlib + `streamlit`, `folium` (incl. `folium.plugins`), `streamlit_folium`, `branca`, `pandas`, `pydeck` (D-048), `src.*`, `ui.*` | any graph, hashing, shortest-path, MST or routing library; any network call (`networkx`, `igraph`, `scipy`, `heapq`, `queue`, `graphlib`, `osmnx`, `routingpy`, `openrouteservice`, `polyline`, `requests`, `urllib`, `httpx`, `sklearn`, `tools`) |
+| UI: `streamlit_app.py`, `ui/*.py` (`app_pages/` removed, D-040) | stdlib + `streamlit`, `folium` (incl. `folium.plugins`), `streamlit_folium`, `branca`, `pandas`, `src.*`, `ui.*` (`pydeck` removed, D-049) | any graph, hashing, shortest-path, MST or routing library; any network call (`networkx`, `igraph`, `scipy`, `heapq`, `queue`, `graphlib`, `osmnx`, `routingpy`, `openrouteservice`, `polyline`, `requests`, `urllib`, `httpx`, `sklearn`, `tools`) |
+| UI drawing: `ui/map3d.js` (the only project JavaScript file, D-049) | plain JavaScript + the vendored MapLibre GL JS in `ui/vendor/`; one remote address, `https://tiles.openfreemap.org/`, given to MapLibre as its tile and map-font source (D-050, D-051) | computing routes, MST, lookups or costs; its own network calls (`fetch`, `XMLHttpRequest`, `WebSocket`), `import(`, any other remote URL; any other JavaScript library (deck.gl only if SP22 proves it is needed) |
 | `tools/*.py` | stdlib incl. `urllib` (data prep only) | must never be imported by any other layer |
 
-Header comment required in every layer. The instructor allows the UI libraries `streamlit`, `folium`, `streamlit-folium`, `branca`, `pandas` (U8, D-039); `pydeck` (D-048, rendering only, ships with Streamlit) is pending instructor confirmation (U16).
+Header comment required in every layer. The instructor allows the UI libraries `streamlit`, `folium`, `streamlit-folium`, `branca`, `pandas` (U8, D-039). MapLibre GL JS (JavaScript, drawing only) and one project JavaScript file (D-049, D-050) are pending instructor confirmation (U16); if refused, the 3D view is dropped and the 2D map alone meets every requirement.
 
 ## 15. Team (D-037)
-Lead, `project-manager`, `dev-core` (+ `tools/fetch_road_geometry.py`, `data/corridor_shapes.geojson`, `tests/test_corridor_shapes.py`), `dev-algorithms` (+ `src/metrics.py`, `tests/test_metrics.py`), `dev-ui` (`streamlit_app.py`, `ui/*.py`, `main.py`, `tests/test_ui_logic.py`, `tests/test_app_pages.py`). `requirements.txt`, `.streamlit/`, `README.md` belong to the Lead.
+Lead, `project-manager`, `dev-core` (+ `tools/fetch_road_geometry.py`, `data/corridor_shapes.geojson`, `data/mindanao_outline.geojson` (D-049), `tests/test_corridor_shapes.py`), `dev-algorithms` (+ `src/metrics.py`, `tests/test_metrics.py`), `dev-ui` (`streamlit_app.py`, `ui/*.py`, `ui/map3d.js` and `ui/vendor/` (D-049), `main.py`, `tests/test_ui_logic.py`, `tests/test_app_pages.py`). `requirements.txt`, `.streamlit/`, `README.md` belong to the Lead.

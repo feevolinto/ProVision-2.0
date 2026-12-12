@@ -2,7 +2,7 @@
 # Mindanao Construction Supply Network Mapping System
 # File:        streamlit_app.py
 # Description: ProVision 2.0 single-page planner (D-040): top bar, stat
-#              strip, big map (2D folium or 3D pydeck, SP14), Plan a
+#              strip, big map (2D folium or 3D deck.gl, D-049), Plan a
 #              delivery panel, results, Network plan and Under the hood
 #              expanders, footer.
 #              Run: streamlit run streamlit_app.py
@@ -63,15 +63,14 @@ map_plan = plan if plan and not plan["error"] else None
 focus = st.session_state.get(state.KEY_FOCUS)
 clicked_name = None
 if st.session_state.get(state.KEY_3D):
-    deck = map3d.build_deck(network, layer, map_plan, mst, focus=focus)
+    payload = map3d.build_payload(network, layer, map_plan, mst, state.get_land_outline(),
+                                  focus=focus)
     with st.container(key="main_map_card"):
-        selection = st.pydeck_chart(deck, height=MAP_HEIGHT, on_select="rerun",
-                                    selection_mode="single-object", key="main_map_3d")
+        clicked_name = map3d.render_map3d(payload, height=MAP_HEIGHT)
     legend_layer = layer if (layer != "route" or map_plan is not None) else "all"
     render_html(legend_3d_html(legend_layer))
-    clicked_name = map3d.selected_hub_name(selection)
-    if clicked_name is None:
-        st.session_state.pop(state.KEY_LAST_CLICK, None)   # re-clicking a hub fills again
+    st.session_state.pop(state.KEY_LAST_CLICK, None)   # every 3D click is a new one
+    st.session_state[state.KEY_3D_USED] = True
 else:
     fmap = map_view.build_map(network, layer, map_plan, mst, focus=focus, height=MAP_HEIGHT)
     with st.container(key="main_map_card"):
@@ -94,3 +93,5 @@ st.write("")
 render_network_plan(network, mst)
 render_under_the_hood(network)
 render_footer()
+if st.session_state.get(state.KEY_3D_USED):
+    map3d.render_library()         # stays on the page so the browser keeps its copy

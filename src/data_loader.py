@@ -3,7 +3,8 @@
 # File:        src/data_loader.py
 # Description: Reads nodes.csv, edges.csv, config.json (rates and
 #              truck types, D-042) and corridor_shapes.geojson into
-#              plain record objects.
+#              plain record objects, and mindanao_outline.geojson
+#              into plain lists of points (D-049).
 #              The only module in src/ that opens files.
 # Group members: Feevol Into
 # ==============================================================
@@ -324,13 +325,11 @@ def config_for_truck(config, truck):
                                truck_name=truck.name)
 
 
-def load_corridor_shapes(path):
-    """Read corridor_shapes.geojson into a list of CorridorShape (D-030).
-    A missing file is NOT an error: it returns [] and the app draws straight
-    lines. GeoJSON stores [lon, lat]; we convert to (lat, lon) like nodes.csv."""
+def _read_feature_collection(path):
+    """Open a GeoJSON file and return its top-level dict (shared by
+    load_corridor_shapes and load_land_outline). The caller has already
+    checked that the file exists, because missing is allowed for both."""
     file_name = os.path.basename(path)
-    if not os.path.isfile(path):
-        return []
     with open(path, encoding="utf-8") as handle:
         try:
             raw = json.load(handle)
@@ -339,6 +338,17 @@ def load_corridor_shapes(path):
                             f"({error.msg})") from None
     if not isinstance(raw, dict) or raw.get("type") != "FeatureCollection":
         raise DataError(f"{file_name}: top level must be a GeoJSON FeatureCollection")
+    return raw
+
+
+def load_corridor_shapes(path):
+    """Read corridor_shapes.geojson into a list of CorridorShape (D-030).
+    A missing file is NOT an error: it returns [] and the app draws straight
+    lines. GeoJSON stores [lon, lat]; we convert to (lat, lon) like nodes.csv."""
+    file_name = os.path.basename(path)
+    if not os.path.isfile(path):
+        return []
+    raw = _read_feature_collection(path)
 
     shapes = []
     for position, feature in enumerate(raw.get("features", []), start=1):
@@ -366,3 +376,78 @@ def load_corridor_shapes(path):
             source_km=None if source_km is None else float(source_km),
         ))
     return shapes
+
+
+# --------------------------------------------------------------
+# SECTION: Land outline for the 3D map (D-049, drawing only)
+# --------------------------------------------------------------
+def _is_number(value):
+    # bool is a subclass of int in Python, so reject it explicitly.
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _parse_outline_ring(raw_ring, where):
+    """Turn one GeoJSON ring of [lon, lat] points into [[lat, lon], ...]."""
+    # A closed ring repeats its first point, so a triangle has 4 points.
+    if not isinstance(raw_ring, list) or len(raw_ring) < 4:
+        raise DataError(f"{where}: a land ring needs at least 4 points")
+    ring = []
+    for point in raw_ring:
+        if (not isinstance(point, list) or len(point) < 2
+                or not _is_number(point[0]) or not _is_number(point[1])):
+            raise DataError(f"{where}: each point must be [lon, lat] numbers")
+        lon, lat = float(point[0]), float(point[1])
+        # In Mindanao lon is about 125, so this also catches swapped points.
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            raise DataError(f"{where}: point {point} is not a valid [lon, lat]")
+        ring.append([lat, lon])
+    if ring[0] != ring[-1]:
+        raise DataError(f"{where}: ring is not closed (first point must equal last)")
+    return ring
+
+
+def _ring_area(ring):
+    """Shoelace area in square degrees. Only used to compare ring sizes,
+    so it does not need converting to square km."""
+    doubled_area = 0.0
+    for position in range(len(ring) - 1):
+        lat_a, lon_a = ring[position]
+        lat_b, lon_b = ring[position + 1]
+        doubled_area += lon_a * lat_b - lon_b * lat_a
+    return abs(doubled_area) / 2
+
+
+def load_land_outline(path):
+    """Read mindanao_outline.geojson into a list of land rings, each a closed
+    [[lat, lon], ...] list, largest first (the Mindanao mainland).
+    A missing file is NOT an error: it returns [] and the 3D map draws no land."""
+    file_name = os.path.basename(path)
+    if not os.path.isfile(path):
+        return []
+    features = _read_feature_collection(path).get("features")
+    if not isinstance(features, list):
+        raise DataError(f"{file_name}: 'features' must be a list")
+
+    rings = []
+    for position, feature in enumerate(features, start=1):
+        where = f"{file_name} feature {position}"
+        geometry = feature.get("geometry") if isinstance(feature, dict) else None
+        if not isinstance(geometry, dict):
+            raise DataError(f"{where}: needs a geometry")
+        coordinates = geometry.get("coordinates")
+        # A Polygon is one list of rings; a MultiPolygon is a list of Polygons.
+        if geometry.get("type") == "Polygon":
+            polygons = [coordinates]
+        elif geometry.get("type") == "MultiPolygon":
+            polygons = coordinates
+        else:
+            raise DataError(f"{where}: geometry must be a Polygon or MultiPolygon")
+        if not isinstance(polygons, list) or not polygons:
+            raise DataError(f"{where}: geometry has no coordinates")
+        for polygon in polygons:
+            if not isinstance(polygon, list) or not polygon:
+                raise DataError(f"{where}: a polygon needs an outer ring")
+            # polygon[0] is the coast; any further rings are holes (lakes).
+            rings.append(_parse_outline_ring(polygon[0], where))
+    rings.sort(key=_ring_area, reverse=True)
+    return rings

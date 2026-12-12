@@ -9,6 +9,8 @@
 # Group members: Feevol Into
 # ==============================================================
 
+import math
+
 from ui.theme import DRIVER_COLOR, FUEL_COLOR, MAINTENANCE_COLOR, TOLLS_COLOR
 from ui.formatters import km, peso, percent
 
@@ -153,6 +155,40 @@ def bounds_of(points):
 
 
 # --------------------------------------------------------------
+# SECTION: 3D map text and timing (D-049; drawing only)
+# --------------------------------------------------------------
+def short_city(city):
+    """'Davao City' -> 'Davao' (label on the 3D map)."""
+    return city[:-len(" City")] if city.endswith(" City") else city
+
+
+def length_shares(points):
+    """For each (lat, lon) point, how far along the line it is: 0.0 at the
+    start, 1.0 at the end. Used to time the moving lights, not for costs."""
+    lengths = [0.0]
+    for number in range(1, len(points)):
+        lat_a, lon_a = points[number - 1]
+        lat_b, lon_b = points[number]
+        # A degree of longitude is shorter than a degree of latitude.
+        east = (lon_b - lon_a) * math.cos(math.radians((lat_a + lat_b) / 2))
+        lengths.append(lengths[-1] + math.hypot(lat_b - lat_a, east))
+    total = lengths[-1]
+    if total <= 0:
+        return [0.0] * (len(points) - 1) + [1.0]
+    shares = [round(length / total, 5) for length in lengths]
+    shares[-1] = 1.0
+    return shares
+
+
+def costs_along(points, start_cost, end_cost):
+    """Cumulative ₱/ton at each point of one leg: start_cost at its first
+    hub, end_cost at its last, spread by length in between."""
+    costs = [start_cost + share * (end_cost - start_cost) for share in length_shares(points)]
+    costs[0], costs[-1] = start_cost, end_cost           # exact at the hubs
+    return costs
+
+
+# --------------------------------------------------------------
 # SECTION: Table rows
 # --------------------------------------------------------------
 def mst_rows(graph, mst):
@@ -242,7 +278,7 @@ def comparison_callout_text(comparison):
                 "every leg is already a contracted corridor.")
     return (f"Contracted corridors only: {peso(contracted.total_cost)}/ton "
             f"(+{peso(comparison.extra_cost)}, +{percent(comparison.extra_percent)}) — "
-            "dashed dark line on the map.")
+            "dark line on the map.")
 
 
 # --------------------------------------------------------------

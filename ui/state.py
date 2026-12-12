@@ -8,9 +8,11 @@
 # Group members: Feevol Into
 # ==============================================================
 
+import os
+
 import streamlit as st
 
-from src.data_loader import CostConfig
+from src.data_loader import CostConfig, load_land_outline
 from src.kruskal import kruskal_mst
 from src.network import build_network
 from src.routing import compare_routes_via
@@ -18,6 +20,7 @@ from ui.formatters import search_hit_text, search_miss_text
 from ui.logic import DELIVERY_TYPES, DIRECT_LABEL, names_of_type, pick_default, plan_field_for, via_name
 
 DATA_DIR = "data"
+OUTLINE_FILE = "mindanao_outline.geojson"
 
 # --------------------------------------------------------------
 # SECTION: Session-state keys (one place, so nothing is misspelled)
@@ -33,9 +36,11 @@ KEY_DRIVER = "rate_driver"
 KEY_TOLLS = "rate_tolls"
 KEY_MAINTENANCE = "rate_maintenance"
 KEY_PLAN = "generated_plan"          # inputs stored by Generate plan (D-043)
+KEY_PLAN_COUNT = "plan_count"        # plans generated so far = the newest plan_id (D-049)
 KEY_ACTIVE_RATES = "active_rates"    # rates the map/stat strip use (last Generate)
 KEY_LAYER = "map_layer"
 KEY_3D = "map_3d"                    # 3D view toggle (SP14)
+KEY_3D_USED = "map_3d_used"          # True once 3D was shown (drawing library sent)
 KEY_FOCUS = "focus_hub"
 KEY_SEARCH = "hub_search"
 KEY_SEARCH_QUERY = "search_query"   # raw text of the last search (before resolving)
@@ -68,6 +73,12 @@ def get_network(config):
 @st.cache_resource(show_spinner=False)
 def get_mst(config):
     return kruskal_mst(get_network(config).graph)
+
+
+@st.cache_resource(show_spinner=False)
+def get_land_outline():
+    """Land rings behind the 3D map (D-049); [] when the file is missing."""
+    return load_land_outline(os.path.join(DATA_DIR, OUTLINE_FILE))
 
 
 # --------------------------------------------------------------
@@ -152,7 +163,9 @@ def generate_plan():
     names = [state.get(KEY_SOURCE), via_name(state.get(KEY_VIA)), state.get(KEY_TARGET)]
     resolved = [network.find(name) if name else None for name in names]
     rates = rates_from_widgets()
+    state[KEY_PLAN_COUNT] = state.get(KEY_PLAN_COUNT, 0) + 1     # never reused
     state[KEY_PLAN] = {
+        "plan_id": state[KEY_PLAN_COUNT],
         "source": resolved[0].record.name if resolved[0] else names[0],
         "via": resolved[1].record.name if resolved[1] else None,
         "target": resolved[2].record.name if resolved[2] else names[2],
@@ -190,8 +203,9 @@ def current_plan():
     config = make_config(stored["rates"])
     network = get_network(config)
     mst = get_mst(config)
-    plan = {"stored": stored, "config": config, "network": network, "mst": mst,
-            "tons": stored["tons"], "via": None, "comparison": None, "error": None}
+    plan = {"stored": stored, "plan_id": stored.get("plan_id", 0), "config": config,
+            "network": network, "mst": mst, "tons": stored["tons"],
+            "via": None, "comparison": None, "error": None}
     source = network.find(stored["source"])
     target = network.find(stored["target"])
     via = network.find(stored["via"]) if stored["via"] else None
