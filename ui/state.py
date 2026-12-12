@@ -5,7 +5,7 @@
 #              network, networks / MST / plans per cost config and
 #              rate tables (D-050..D-053), plan inputs, the editable
 #              rate tables, the generated plan, focused hub (search),
-#              map layer and the 3D chart key (RM10). Cache keys carry a
+#              map layer and the 3D view. Cache keys carry a
 #              data_version so a code/data update rebuilds the network.
 #              Every node name is resolved through network.find().
 # Group members: Feevol Into
@@ -34,7 +34,7 @@ import os
 import streamlit as st
 
 from src.cost_model import crew_cost_per_km
-from src.data_loader import CostConfig, DataError
+from src.data_loader import CostConfig, DataError, load_outline
 from src.kruskal import kruskal_mst
 from src.network import build_network
 from src.planner import plan_delivery, recommend_truck
@@ -43,10 +43,10 @@ from ui.formatters import search_hit_text, search_miss_text
 from ui.logic import (DELIVERY_TYPES, DIRECT_LABEL, crew_from_row, fee_from_row, names_of_type,
                       option_for_truck, pick_default, plan_field_for, rows_from_key, rows_key,
                       truck_from_row, validate_rate_tables, via_name)
-from ui.map3d import chart_key
 
 # Folder the network is loaded from, and the project root used to find it.
 DATA_DIR = "data"
+OUTLINE_FILE = "mindanao_outline.json"
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Files whose changes must rebuild the cached network (see current_data_version).
 VERSIONED_FOLDERS = [("data", (".csv", ".json", ".geojson")), ("src", (".py",))]
@@ -72,11 +72,12 @@ KEY_FEE_ROWS = "table_fees"
 KEY_TABLE_VERSION = "table_version"  # bumped by Reset tables -> fresh editors
 KEY_FEE_FILTER = "fee_filter"
 KEY_PLAN = "generated_plan"          # inputs stored by Generate plan (D-043)
+KEY_PLAN_COUNT = "plan_count"        # plans generated so far = the newest plan_id (D-057)
 KEY_ACTIVE_RATES = "active_rates"    # rates the map/stat strip use (last Generate)
 KEY_GENERATE_ERROR = "generate_error"
 KEY_LAYER = "map_layer"
 KEY_3D = "map_3d"                    # 3D view toggle (SP14)
-KEY_3D_REMOUNT = "map3d_remount"     # RM10: raised after a 3D pick is applied
+KEY_3D_USED = "map_3d_used"          # True once 3D was shown (drawing libraries sent)
 KEY_FOCUS = "focus_hub"
 KEY_SEARCH = "hub_search"
 KEY_SEARCH_QUERY = "search_query"   # raw text of the last search (before resolving)
@@ -249,6 +250,19 @@ def get_mst(config):
     return mst_for(config, active_tables_key())
 
 
+@st.cache_resource(show_spinner=False)
+def land_outline_for_version(data_version):
+    """Mindanao rings from data/, read once per data_version (load_outline)."""
+    return load_outline(os.path.join(DATA_DIR, OUTLINE_FILE))
+
+
+def get_land_outline():
+    """Land rings of (lat, lon) points behind the 3D map when there is no
+    internet (D-057); [] when the file is missing. The intro uses the same
+    file."""
+    return land_outline_for_version(current_data_version())
+
+
 # --------------------------------------------------------------
 # SECTION: Rates <-> CostConfig
 # --------------------------------------------------------------
@@ -368,7 +382,6 @@ def init_state():
     reset_tables(only_missing=True)
     state.setdefault(KEY_LAYER, "all")
     state.setdefault(KEY_3D, False)
-    state.setdefault(KEY_3D_REMOUNT, 0)
 
 
 def reset_tables(only_missing=False):
@@ -407,6 +420,13 @@ def apply_editor_edits(table_key, editor_key, row_indices=None):
 # Button callbacks run before the script reruns, so they can change widget
 # values safely. The plan stores only inputs (names, tons, truck, rates);
 # current_plan() recomputes the results from them through the cache.
+def new_plan_id():
+    """The next plan number (1, 2, 3… per session, never used twice). The 3D
+    map draws a route once for every new number (D-057)."""
+    st.session_state[KEY_PLAN_COUNT] = st.session_state.get(KEY_PLAN_COUNT, 0) + 1
+    return st.session_state[KEY_PLAN_COUNT]
+
+
 def generate_plan():
     """Store the plan inputs (names resolved through the hash table) with a
     snapshot of the edited rates, and switch the map to My route. Does
@@ -425,6 +445,7 @@ def generate_plan():
     names = [state.get(KEY_SOURCE), via_name(state.get(KEY_VIA)), state.get(KEY_TARGET)]
     resolved = [network.find(name) if name else None for name in names]
     state[KEY_PLAN] = {
+        "plan_id": new_plan_id(),
         "source": resolved[0].record.name if resolved[0] else names[0],
         "via": resolved[1].record.name if resolved[1] else None,
         "target": resolved[2].record.name if resolved[2] else names[2],
@@ -456,7 +477,8 @@ def use_supplier(name):
     stored = st.session_state.get(KEY_PLAN)
     if stored is not None:
         info = get_base_network().find(name)
-        st.session_state[KEY_PLAN] = dict(stored, source=info.record.name if info else name)
+        st.session_state[KEY_PLAN] = dict(stored, plan_id=new_plan_id(),
+                                          source=info.record.name if info else name)
 
 
 def use_truck(name):
@@ -465,7 +487,7 @@ def use_truck(name):
     st.session_state[KEY_TRUCK] = name
     stored = st.session_state.get(KEY_PLAN)
     if stored is not None:
-        st.session_state[KEY_PLAN] = dict(stored, truck=name)
+        st.session_state[KEY_PLAN] = dict(stored, plan_id=new_plan_id(), truck=name)
     st.session_state[KEY_LAYER] = "route"
 
 
@@ -481,9 +503,11 @@ def current_plan():
     snapshot = stored["rates"]
     tables = snapshot["tables"]
     config = make_config(snapshot)
-    plan = {"stored": stored, "config": config, "tables": tables, "tons": stored["tons"],
-            "truck": stored["truck"], "via": None, "comparison": None, "option": None,
-            "options": None, "network": None, "mst": None, "rates": None, "error": None}
+    plan = {"stored": stored, "plan_id": stored.get("plan_id", 0),
+            "config": config, "tables": tables,
+            "tons": stored["tons"], "truck": stored["truck"], "via": None, "comparison": None,
+            "option": None, "options": None, "network": None, "mst": None, "rates": None,
+            "error": None}
     try:
         plan["rates"] = rates_for(tables)
         plan["network"] = network_for(config, tables, stored["truck"])
@@ -547,16 +571,9 @@ def run_search():
     st.session_state[KEY_TOAST] = message
 
 
-def map3d_chart_key():
-    """Key for st.pydeck_chart (RM10). Changes after each applied 3D pick,
-    so the chart remounts without Streamlit's selection dimming."""
-    return chart_key(st.session_state.get(KEY_3D_REMOUNT, 0))
-
-
 def apply_map_click(tooltip):
     """Fill the Plan-panel field for a clicked marker. Must run before the
-    plan widgets are drawn. Each click is applied once. In 3D the chart key
-    changes afterwards and the page reruns (RM10)."""
+    plan widgets are drawn. Each click is applied once."""
     if not tooltip or tooltip == st.session_state.get(KEY_LAST_CLICK):
         return
     st.session_state[KEY_LAST_CLICK] = tooltip
@@ -575,11 +592,6 @@ def apply_map_click(tooltip):
         st.session_state[KEY_DELIVERY] = record.node_type
         st.session_state[KEY_TARGET] = record.name
         st.session_state[KEY_TOAST] = f"Destination set to {record.name}"
-    if st.session_state.get(KEY_3D):
-        # A new chart key makes pydeck redraw without the selection, and
-        # st.rerun() redraws the Plan panel with the new value right away.
-        st.session_state[KEY_3D_REMOUNT] = st.session_state.get(KEY_3D_REMOUNT, 0) + 1
-        st.rerun()
 
 
 def show_pending_toast():

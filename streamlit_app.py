@@ -2,7 +2,7 @@
 # Mindanao Construction Supply Network Mapping System
 # File:        streamlit_app.py
 # Description: ProVision 2.0 single-page planner (D-040): top bar, stat
-#              strip, big map (2D folium or 3D pydeck, SP14), Plan a
+#              strip, big map (2D folium or 3D MapLibre, D-058), Plan a
 #              delivery panel, results, Network plan and Under the hood
 #              expanders, footer. Intro splash once per session (D-055,
 #              ?intro=off disables it; footer link replays it).
@@ -21,7 +21,7 @@ therefore the order things happen on screen and in time:
    cost setting, not on every rerun);
 3. the intro splash (first visit only);
 4. top bar and stat strip (numbers from src.metrics.compute_kpis);
-5. the big map (folium 2D or pydeck 3D) and the hub the user clicked;
+5. the big map (folium 2D or our own 3D map) and the hub the user clicked;
 6. the Plan a delivery panel, the results, the two expanders and footer.
 
 This file only wires pieces together. It never computes a path, a
@@ -109,20 +109,19 @@ map_plan = plan if plan and not plan["error"] else None
 focus = st.session_state.get(state.KEY_FOCUS)
 clicked_name = None
 if st.session_state.get(state.KEY_3D):
-    deck = map3d.build_deck(network, layer, map_plan, mst, focus=focus)
+    # The rest state uses the planning truck's network and MST; build_payload
+    # prices a shown route with the network stored in the plan itself (D-060).
+    payload = map3d.build_payload(network, layer, map_plan, mst, state.get_land_outline(),
+                                  focus=focus)
     # The keyed container gives the CSS a stable class to style the map card.
     with st.container(key="main_map_card"):
-        # map3d_chart_key() changes after each applied hub pick, so the chart
-        # remounts; otherwise Streamlit keeps the picked hub highlighted and
-        # dims every other object on the map.
-        selection = st.pydeck_chart(deck, height=MAP_HEIGHT, on_select="rerun",
-                                    selection_mode="single-object", key=state.map3d_chart_key())
+        clicked_name = map3d.render_map3d(payload, height=MAP_HEIGHT)
     # "My route" with no plan yet would show an empty legend, so fall back to "all".
     legend_layer = layer if (layer != "route" or map_plan is not None) else "all"
     render_html(legend_3d_html(legend_layer, planning_truck=network.truck_name))
-    clicked_name = map3d.selected_hub_name(selection)
-    if clicked_name is None:
-        st.session_state.pop(state.KEY_LAST_CLICK, None)   # re-clicking a hub fills again
+    # Our map reports each click exactly once, so clicking a hub again fills again.
+    st.session_state.pop(state.KEY_LAST_CLICK, None)
+    st.session_state[state.KEY_3D_USED] = True
 else:
     fmap = map_view.build_map(network, layer, map_plan, mst, focus=focus, height=MAP_HEIGHT)
     with st.container(key="main_map_card"):
@@ -150,3 +149,7 @@ render_network_plan(network, mst)
 render_under_the_hood(network)
 render_footer()
 intro.render_replay_link()
+# The drawing libraries (MapLibre, deck.gl) are sent once, when 3D is first
+# opened, and then stay on the page (invisible) so the browser keeps them.
+if st.session_state.get(state.KEY_3D_USED):
+    map3d.render_library()

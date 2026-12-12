@@ -3,11 +3,12 @@
 # File:        tests/test_outline.py
 # Description: Checks data/mindanao_outline.json (D-055): closed rings
 #              inside the Mindanao box, every hub on (or within 5 km of)
-#              the mainland ring, and that the outline tool is never
-#              imported by the app.
+#              the mainland ring, nearby islands in and Visayas islands
+#              out, and that the outline tool is never imported by the app.
 # Group members: Feevol Into
 # ==============================================================
-"""Tests for the Mindanao coastline file used by the intro (D-055).
+"""Tests for the Mindanao coastline file used by the intro (D-055) and as
+the 3D map's offline background (D-060).
 
 They check that data/mindanao_outline.json has closed rings inside the
 Mindanao box, that every facility lies on or near the mainland ring, and
@@ -104,6 +105,21 @@ class TestMindanaoOutline(unittest.TestCase):
             gap = distance_to_ring_km(node.lat, node.lon, mainland)
             self.assertTrue(inside or gap <= HUB_TOLERANCE_KM,
                             f"{node.name} is {gap:.1f} km outside the mainland ring")
+
+    def test_mainland_spans_all_of_mindanao(self):
+        lats = [lat for lat, _lon in self.rings[0]]
+        lons = [lon for _lat, lon in self.rings[0]]
+        self.assertTrue(min(lats) <= 5.7 and max(lats) >= 9.7, (min(lats), max(lats)))
+        self.assertTrue(min(lons) <= 122.1 and max(lons) >= 126.4, (min(lons), max(lons)))
+
+    def test_nearby_islands_are_in_and_visayas_islands_are_out(self):
+        cases = [("Samal", 7.05, 125.73, True), ("Basilan", 6.55, 122.05, True),
+                 ("Camiguin", 9.17, 124.72, True), ("Siargao", 9.87, 126.05, True),
+                 ("Dinagat", 10.15, 125.60, True), ("Bohol", 9.85, 124.15, False),
+                 ("Panaon", 10.05, 125.20, False), ("Siquijor", 9.20, 123.58, False)]
+        for name, lat, lon, expected in cases:
+            on_land = any(point_in_ring(lat, lon, ring) for ring in self.rings)
+            self.assertEqual(on_land, expected, name)
 
     def test_helpers_on_a_square(self):
         square = [(0.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)]

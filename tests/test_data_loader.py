@@ -387,9 +387,31 @@ class TestLoadOutline(TempFileMixin, unittest.TestCase):
     def test_bad_file(self):
         for text in ("{oops", json.dumps({"source": "x"}),
                      json.dumps({"rings": [[[7, 125], [7, 126]]]}),
-                     json.dumps({"rings": [[[7], [7, 126], [8, 126], [7]]]})):
-            with self.assertRaises(DataError):
+                     json.dumps({"rings": [[[7], [7, 126], [8, 126], [7]]]}),
+                     json.dumps({"rings": 5}), json.dumps([])):
+            with self.assertRaises(DataError) as context:
                 load_outline(self.write("outline.json", text))
+            self.assertIn("outline.json", str(context.exception))
+
+    def test_invalid_json_names_the_line(self):
+        with self.assertRaises(DataError) as context:
+            load_outline(self.write("outline.json", '{"source": "x",\n oops}'))
+        self.assertIn("outline.json line 2", str(context.exception))
+
+    def test_point_that_is_not_numbers_names_the_ring(self):
+        for bad_point in (["seven", 126], [None, 126]):
+            path = self.write("outline.json", json.dumps(
+                {"rings": [[[7, 125], bad_point, [8, 126], [7, 125]]]}))
+            with self.assertRaises(DataError) as context:
+                load_outline(path)
+            self.assertIn("outline.json: ring 1", str(context.exception))
+
+    def test_ring_that_is_not_closed_is_rejected(self):
+        path = self.write("outline.json", json.dumps(
+            {"rings": [[[7, 125], [7, 126], [8, 126], [8, 125]]]}))
+        with self.assertRaises(DataError) as context:
+            load_outline(path)
+        self.assertIn("not closed", str(context.exception))
 
 
 if __name__ == "__main__":

@@ -14,7 +14,8 @@ page drew. Covered: the page loads with no exception; Generate with the
 defaults; hub search through the hash table (picked, typed, city);
 Clear route; the "Use it" supplier swap; rates apply only on Generate;
 truck and via depot; the Kruskal slider and hash table view; the 2D/3D
-map toggle (SP14) and 3D chart remount after a click (RM10); the rate
+map toggle (SP14); the 3D map (D-057): its data with and without a plan,
+a click on a hub, and which buttons draw the route again; the rate
 tables (D-050..D-053): a fee edit changes the route, validation and
 Reset tables, Recommend truck and Use this truck. The intro overlay
 (D-055) is switched off first ("intro_shown" = True).
@@ -28,6 +29,7 @@ Skipped when Streamlit is not installed (run with .venv/bin/python).
 import importlib.util
 import os
 import unittest
+from unittest import mock
 
 HAS_STREAMLIT = (importlib.util.find_spec("streamlit") is not None
                  and importlib.util.find_spec("streamlit_folium") is not None)
@@ -98,6 +100,22 @@ def type_in_search(app, text):
     search.options.append(text)
     search.set_value(text)
     return app.run()
+
+
+class FakeMap3D:
+    """Stands in for ui.map3d.render_map3d, because AppTest has no browser.
+    It keeps the data the page sent to the 3D map and can "click" a hub."""
+
+    def __init__(self):
+        """Nothing sent yet, and no click waiting."""
+        self.payload = None
+        self.next_click = None
+
+    def __call__(self, payload, **_options):
+        """What the page calls: remember the data, give the click once."""
+        self.payload = payload
+        clicked, self.next_click = self.next_click, None
+        return clicked
 
 
 def metric_values(app):
@@ -291,41 +309,101 @@ class SinglePageTests(unittest.TestCase):
         self.assertEqual(values["Capacity (buckets)"], str(lookup.capacity()))
         self.assertEqual(values["Keys stored"], str(lookup.size()))
 
-    def test_3d_toggle_generate_click_and_back_to_2d(self):
+    # ----------------------------------------------------------
+    # 3D map (D-057 to D-060)
+    # ----------------------------------------------------------
+    def open_3d(self):
+        """A session with the 3D view on and a FakeMap3D in place of the
+        browser part. Returns (app, fake map)."""
+        fake = FakeMap3D()
+        patcher = mock.patch("ui.map3d.render_map3d", fake)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         app = open_app()
-        self.assertFalse(app.toggle(key="map_3d").value)
-        self.assertEqual(len(app.get("deck_gl_json_chart")), 0)
-        self.assertGreater(len(app.get("component_instance")), 0)      # folium map
+        self.assertIsNone(fake.payload)                       # off by default
         app.toggle(key="map_3d").set_value(True).run()
         self.assertNoException(app)
-        self.assertEqual(len(app.get("deck_gl_json_chart")), 1)
-        deck_json = app.get("deck_gl_json_chart")[0].proto.json
-        self.assertIn("ScenegraphLayer", deck_json)
-        self.assertIn("app/static/models/supplier.glb", deck_json)
-        self.assertNotIn("ColumnLayer", deck_json)
-        self.assertIn("Model size = stock capacity", all_text(app))
-        self.generate(app)
-        deck_json = app.get("deck_gl_json_chart")[0].proto.json
-        self.assertIn("route_cheapest", deck_json)
-        self.assertEqual(metric_values(app)["Total cost"], "₱22,885.71")
-        # Clicking a hub model fills the Plan panel through network.find().
-        self.assertEqual(app.session_state["map3d_remount"], 0)
-        app.session_state["main_map_3d"] = {
-            "selection": {"indices": {"hubs_supplier": [1]},
-                          "objects": {"hubs_supplier": [{"name": "Cagayan de Oro Supply Hub"}]}}}
-        app.run()
+        return app, fake
+
+    def test_3d_toggle_and_back_to_2d(self):
+        app = open_app()
+        self.assertFalse(app.toggle(key="map_3d").value)
+        self.assertEqual(len(app.get("bidi_component")), 0)            # nothing 3D is loaded yet
+        folium_maps = len(app.get("component_instance"))               # main map + Kruskal map
+        self.assertGreater(folium_maps, 0)
+        app.toggle(key="map_3d").set_value(True).run()                 # the real component
         self.assertNoException(app)
-        self.assertEqual(app.session_state["plan_source"], "Cagayan de Oro Supply Hub")
-        # RM10: the applied pick remounts the chart under a new key.
-        self.assertEqual(app.session_state["map3d_remount"], 1)
-        from ui.map3d import chart_key
-        self.assertEqual(chart_key(app.session_state["map3d_remount"]), "main_map_3d_1")
+        self.assertEqual(len(app.get("bidi_component")), 2)            # libraries + map
+        self.assertEqual(len(app.get("component_instance")), folium_maps - 1)
+        self.assertIn("Model size = stock capacity", all_text(app))
+        self.assertEqual(self.generate(app)["Total cost"], "₱22,885.71")
         app.toggle(key="map_3d").set_value(False).run()
         self.assertNoException(app)
-        self.assertEqual(len(app.get("deck_gl_json_chart")), 0)
-        self.assertGreater(len(app.get("component_instance")), 0)
-        self.assertEqual(app.session_state["plan_source"], "Cagayan de Oro Supply Hub")
+        self.assertEqual(len(app.get("bidi_component")), 1)            # the libraries stay
+        self.assertEqual(len(app.get("component_instance")), folium_maps)
+        self.assertEqual(metric_values(app)["Total cost"], "₱22,885.71")
 
+    def test_3d_shows_the_plan_until_clear_route(self):
+        app, fake = self.open_3d()
+        self.assertEqual((fake.payload["layer"], fake.payload["plan_id"]), ("all", None))
+        self.assertEqual((len(fake.payload["hubs"]), len(fake.payload["corridors"])), (15, 22))
+        self.assertIsNone(fake.payload["cheapest_route"])
+        self.generate(app)
+        route = fake.payload["cheapest_route"]
+        self.assertEqual(fake.payload["layer"], "route")
+        self.assertEqual([stop["name"] for stop in route["stops"]], route_hubs(app))
+        self.assertEqual(route["rate_note"], "full 10-wheeler, crew pay by km")
+        app.button(key="clear_route").click().run()
+        self.assertNoException(app)
+        self.assertEqual((fake.payload["layer"], fake.payload["plan_id"]), ("all", None))
+        self.assertIsNone(fake.payload["cheapest_route"])
+
+    def test_3d_trailer_plan_keeps_the_resting_network(self):
+        # The plan's truck prices the route; the stat strip and the resting
+        # corridors keep the planning truck (D-052).
+        app, fake = self.open_3d()
+        resting = fake.payload["corridors"]
+        app.selectbox(key="rate_truck").select("Trailer")
+        self.generate(app)
+        self.assertEqual(fake.payload["cheapest_route"]["rate_note"],
+                         "full Trailer, crew pay by km")
+        self.assertIn("Full Trailer", fake.payload["corridors"][0]["card"]["line2"])
+        self.assertIn("₱4,278.61/ton", all_text(app))
+        app.segmented_control(key="map_layer").set_value("contracted").run()
+        self.assertNoException(app)
+        self.assertEqual(fake.payload["corridors"], resting)
+        self.assertIn("Planned for: 10-wheeler (fleet planning truck)", all_text(app))
+
+    def test_3d_click_fills_the_plan_panel(self):
+        app, fake = self.open_3d()
+        for name, key in (("Cagayan de Oro Supply Hub", "plan_source"),
+                          ("Valencia Depot", "plan_via"), ("Tagum Branch", "plan_target"),
+                          ("Mati Project Site", "plan_target")):
+            fake.next_click = name
+            app.run()
+            self.assertNoException(app)
+            self.assertEqual(app.session_state[key], name)
+        fake.next_click = "Atlantis"                          # not in the hash table
+        app.run()
+        self.assertNoException(app)
+        self.assertEqual(app.session_state["plan_target"], "Mati Project Site")
+
+    def test_plan_id_grows_only_when_a_new_route_is_drawn(self):
+        app, fake = self.open_3d()
+        app.toggle(key="rate_recommend").set_value(True)
+        app.selectbox(key="plan_source").select("Cagayan de Oro Supply Hub")
+        app.selectbox(key="plan_target").select("Koronadal Branch")
+        self.generate(app)
+        first = fake.payload["plan_id"]
+        self.assertIsNotNone(first)
+        app.run()                                             # an ordinary rerun
+        app.slider(key="kruskal_step").set_value(2).run()
+        app.number_input(key="plan_tons").set_value(5.0).run()
+        self.assertEqual(fake.payload["plan_id"], first)
+        for step, key in enumerate(("use_truck", "use_supplier", "generate_plan"), start=1):
+            app.button(key=key).click().run()
+            self.assertNoException(app)
+            self.assertEqual(fake.payload["plan_id"], first + step, key)
 
     # ----------------------------------------------------------
     # Rate tables (D-050..D-053)

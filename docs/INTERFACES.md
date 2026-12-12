@@ -49,6 +49,9 @@ def load_corridor_fees(path, truck_types: list[str], corridors: list[EdgeRecord]
     # column or the missing corridor row (either direction matches); fees >= 0  # changed in D-050
 # removed: load_truck_types, config_for_truck  # changed in D-050
 def load_outline(path) -> list[list[tuple[float, float]]]   # rings of (lat, lon); missing file -> []  # changed in D-055
+    # the ONE outline for the intro and the 3D map's offline background; drawing only; mainland ring first  # changed in D-060
+    # DataError naming the file: invalid JSON, no "rings" list, a ring under 4 points, a point that is not two  # changed in D-060
+    # numbers, a ring that is not closed (last point must repeat the first)  # changed in D-060
 
 class CorridorShape:                                                       # changed in D-030
     from_name: str                                                         # changed in D-030
@@ -66,7 +69,7 @@ File formats:
 - `data/trucks.csv` header: `truck_type,payload_tons,km_per_liter,maintenance_php_per_km,drivers,helpers,verified`  # changed in D-050
 - `data/crew_rates.csv` header: `role,daily_rate_php,meal_allowance_php_per_day,verified` (rows Driver, Helper)  # changed in D-050
 - `data/corridor_fees.csv` header: `from_name,to_name,fee_6_wheeler,fee_10_wheeler,fee_trailer,note,verified`; one row per `edges.csv` corridor (22), ₱ per trip; defaults 100 / 150 / 250, note "estimate", verified false  # changed in D-050
-- `data/mindanao_outline.json`: `{"source": "Natural Earth 1:10m, public domain", "rings": [[[lat, lon], ...], ...]}`; written only by `tools/build_mindanao_outline.py`  # changed in D-055
+- `data/mindanao_outline.json`: `{"source": "Natural Earth 1:10m, public domain", "rings": [[[lat, lon], ...], ...]}`; written only by `tools/build_mindanao_outline.py`. Closed rings, mainland first. The only outline file: used by the intro and by the 3D map's offline background; not part of `Network`  # changed in D-055, D-060
 
 ## §2 `src/cost_model.py` (dev-core)
 ```python
@@ -284,7 +287,11 @@ streamlit_app.py        the single page: calls the sections in order
 ui/theme.py             palette, inject_global_css(), render_top_bar(), section_label(), card helpers
 ui/state.py             cached network/MST per rates, plan inputs, generated plan, selected hub, layer
 ui/map_view.py          build_map(network, layer, plan, mst, focus) + legend
-ui/map3d.py             build_deck(network, layer, plan, mst, focus) -> pydeck.Deck (3D view)  # changed in D-048
+ui/map3d.py             build_payload(...) (pure) + render_map3d(...) (mounts the 3D component)  # changed in D-057
+ui/map3d.js             draws the payload with MapLibre GL JS (hub models with deck.gl, D-060); no routes, MST, lookups or costs;
+                        only remote host: OpenFreeMap  # changed in D-058
+ui/vendor/              MapLibre GL JS 6.22.0: maplibre-gl.mjs, maplibre-gl-worker.mjs, maplibre-gl.css; deck.gl 9.4.2:
+                        deck.gl-9.4.2.min.js (hub models); licences; all unmodified  # changed in D-058, D-060
 ui/plan_panel.py        the Plan a delivery panel + cost rates + Generate
 ui/results.py           metric tiles, stacked cost bar, callouts, legs table, downloads
 ui/network_plan.py      Kruskal expander
@@ -307,24 +314,19 @@ def build_map(network: Network, layer: str, plan: dict | None, mst: MSTResult,
     # centre/zoom on with its popup open
     # tiles: folium.Map(tiles="OpenStreetMap") — standard OSM tiles, attribution "© OpenStreetMap contributors"  # changed in D-045
     # kept visible; no CartoDB, no API key; softening is a CSS filter on .leaflet-tile-pane (ui/theme.py), not in Python  # changed in D-045
-# ui/map3d.py  # changed in D-048
-def build_deck(network: Network, layer: str, plan: dict | None, mst: MSTResult,  # changed in D-048
-               focus: str | None = None) -> pydeck.Deck  # changed in D-048
-    # same layer / plan / mst / focus meaning as build_map. Pure builder: no st.* calls (rendered by the caller with  # changed in D-048
-    # st.pydeck_chart(deck, on_select="rerun", selection_mode="single-object", height=<same as 2D>)).  # changed in D-048
-    # ViewState: pitch ~45, bearing 0, centre (7.6, 124.9) zoom ~6.5; focus -> centre on that hub, zoom ~9.  # changed in D-048
-    # Layers: ColumnLayer hubs (id "hubs", colour by type, elevation ∝ stock_capacity_tons, pickable, each row carries  # changed in D-048
-    #   the exact node "name" used for click-to-fill); PathLayer corridors along network.shape_of(edge) as [lon, lat];  # changed in D-048
-    #   route layer: cheapest path ACCENT raised/thicker, contracted-only path INK; via depot highlighted.  # changed in D-048
-    # Tooltip text from network.find(name) (hubs) / edge data (corridors). map_style = CARTO Positron vector style  # changed in D-048
-    # "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json" (no API key). Click selection -> picked name ->  # changed in D-048
-    # network.find() -> same Plan-panel fill helper as 2D.  # changed in D-048
-    # Hubs (D-049): the ColumnLayer is replaced by pydeck ScenegraphLayer(s) (ids start with "hubs"), scenegraph =  # changed in D-049
-    #   "app/static/models/<type>.glb" (MODEL_URLS constant in ui/map3d.py, keyed supplier/branch/depot/project_site);  # changed in D-049
-    #   get_color = white [255, 255, 255, 255] (MODEL_COLOR): colours are BAKED into each .glb (material "main"  # changed in D-049
-    #   baseColorFactor = node-type colour), so pydeck does not tint them; size_scale/get_scale from  # changed in D-049
-    #   stock_capacity_tons, linear within a modest range (min ~0.6x, max ~1.4x base); _lighting="pbr";  # changed in D-049
-    #   pickable, each row still carries the exact node "name". Signature of build_deck unchanged.  # changed in D-049
+# ui/map3d.py  # changed in D-057 (build_deck, selected_hub_name and chart_key removed)
+def build_payload(network: Network, layer: str, plan: dict | None, mst: MSTResult,  # changed in D-057
+                  outline: list, focus: str | None = None) -> dict  # changed in D-057
+    # layer / focus as in build_map. network, mst = the PLANNING-TRUCK ones, the same objects the stat strip uses  # changed in D-060
+    # plan = state.current_plan() or None. It carries its own truck, network, MST and rates (D-052): the routes are  # changed in D-060
+    #   read from plan["network"] and plan["comparison"], never from `network` (use current_plan()'s real key names)  # changed in D-060
+    # outline = state.get_land_outline(). Pure: no st.* calls. json.dumps(payload) must work.
+MODEL_URLS   # constant, keyed supplier / branch / depot / project_site: "app/static/models/<type>.glb"  # changed in D-049, kept by D-060
+def model_scale(capacity, largest_capacity) -> float   # linear in stock_capacity_tons, 0.6 to 1.4 (as in D-049)  # changed in D-060
+def render_map3d(payload: dict, height: int = 540, key: str = "main_map_3d") -> str | None  # changed in D-057
+    # mounts the component; returns the exact facility name of the hub clicked in this rerun, else None.
+    # The caller passes it to state.apply_map_click(), which resolves it with network.find().
+def render_library() -> None   # mounts the drawing libraries; the page keeps calling it once 3D was opened  # changed in D-059
 # Hub model-file contract (D-049) — tools/build_hub_models.py -> static/models/{supplier,branch,depot,project_site}.glb  # changed in D-049
 #   glTF 2.0 binary (.glb, magic "glTF", version 2), single scene, one embedded buffer, no external URIs/textures;  # changed in D-049
 #   Y-up, units = metres, origin at the base centre (model sits on y = 0), footprint ~1 x 1 unit (x and z in [-0.5, 0.5]),  # changed in D-049
@@ -342,8 +344,10 @@ def get_mst(config: CostConfig) -> MSTResult      # kruskal_mst on the planning-
 # (plan_delivery / recommend_truck), never from UI-side cost formulas.  # changed in D-050
 # plan inputs (source, via|None, delivery type, target, tons, diesel, truck, recommend on/off), generated plan,
 # selected hub and layer live in st.session_state under keys defined as constants in ui/state.py  # changed in D-053
-# 3D click (D-048): after a pydeck selection is applied to the Plan panel, the chart is remounted with a new key
-# (counter in session state) so Streamlit's selection dimming does not leave the map washed out.  # bug fix, task RM10 (no signature change)
+def get_land_outline() -> list                    # cached load_outline("data/mindanao_outline.json")  # changed in D-057, D-060
+# "plan_id" (D-057): every newly stored plan gets a new int (1, 2, 3... per session, never reused), also for "Use it"
+# and "Use this truck"; current_plan() returns it as plan["plan_id"]. Other reruns keep it.  # changed in D-057, D-060
+# Removed with pydeck: the 3D chart remount counter of task RM10 (our component has no selection dimming).  # changed in D-060
 
 # ui/intro.py  (dev-ui (intro))  # changed in D-055
 INTRO_SHOWN_KEY = "intro_shown"                                              # session-state flag  # changed in D-055
@@ -359,10 +363,79 @@ def render_replay_link() -> None                                            # fo
 # then the dashboard renders as before. Outline via load_outline("data/mindanao_outline.json") (only data_loader reads files).  # changed in D-055
 ```
 
+**3D payload, Python → JavaScript** (passed as the component's `data`)  # changed in D-057
+
+Plain dict/list/str/int/float/bool/None only. Every point is `[lon, lat]` (GeoJSON and MapLibre order). Every colour is a hex string. All display text is formatted in Python with `ui/formatters.py`; JavaScript inserts it with `textContent`, never as HTML. A **route is shown** exactly when `cheapest_route` is not None. "Plan network" = `plan["network"]` (the plan's truck and rates); "planning network" = the `network` argument (planning truck).  # changed in D-060
+```python
+{
+  "layer": "all" | "contracted" | "route",
+  "plan_id": int | None,              # plan["plan_id"] when a route is shown, else None. JS draws the route once per new id
+  "hubs": [                           # 15, in network.nodes order; records read through network.find()
+    {"name": str,                     # exact facility name; this is what the click event returns
+     "label": str,                    # short city name: record.city without a trailing " City"
+     "type": str, "color": str,       # node type (also picks the badge icon) and its §8 colour  # changed in D-059
+     "position": [lon, lat],
+     "model": str,                    # MODEL_URLS entry of the node type, from the app's own address  # changed in D-060
+     "scale": float,                  # model_scale(stock_capacity_tons, largest), 0.6 to 1.4  # changed in D-060
+     "elevation": float,              # height in metres of the FALLBACK column, from stock_capacity_tons  # changed in D-060
+     "on_route": bool,                # on the cheapest route; False for all when no route is shown
+     "card": CARD}],
+  "corridors": [                      # 22, in edge_id order
+    {"edge_id": int,
+     "contracted": bool,              # True for the planning-truck MST corridors (the `mst` argument; matched by endpoints)  # changed in D-060
+     "path": [[lon, lat], ...],       # network.shape_of(edge); the same in every network
+     "progress": [float, ...],        # same length as path, 0.0 to 1.0 along its length; times the pulse
+     "card": CARD}],                  # ₱/ton: planning network at rest; plan network while a route is shown  # changed in D-060
+  "cheapest_route": None | {          # only when layer == "route" and there is a plan without error
+     "path": [[lon, lat], ...],       # whole route in travel order
+     "costs": [float, ...],           # same length as path: cumulative ₱/ton at each point, from plan-network weights. Equals  # changed in D-060
+                                      # the stop's cumulative_cost at each hub, interpolated by length inside a leg. Never decreases
+     "stops": [{"name": str, "label": str, "point_index": int, "cumulative_cost": float}, ...],
+                                      # one per comparison.cheapest.node_indices entry, in order; first cost 0.0
+     "total_cost": float,             # == comparison.cheapest.total_cost == costs[-1] == stops[-1]["cumulative_cost"]
+     "total_text": str,               # peso(total_cost) + "/ton"; the counter shows exactly this text when it stops
+     "rate_note": str,                # small label of the counter: "full <truck_type>, crew pay by km"  # changed in D-060
+     "card": CARD},
+  "contracted_route": None | {"path": [[lon, lat], ...], "total_cost": float, "card": CARD},
+                                      # comparison.contracted_only: planning-truck MST corridors priced with the plan's truck  # changed in D-060
+                                      # (D-052). None when no route is shown or same_route(cheapest, contracted_only)
+  "via": str | None,                  # facility name of the via depot; None when direct or no route is shown
+  "focus": str | None,                # facility name from the search, resolved with network.find(); None if not found
+  "outline": [[[lon, lat], ...], ...],# land rings from get_land_outline(), the offline background; [] = draw no land
+  "bounds": {"network": [[west, south], [east, north]],
+             "route": [[west, south], [east, north]] | None},   # covers both routes when both are shown
+  "theme": {"land", "land_edge", "sea", "corridor", "contracted", "route", "route_pulse",
+            "contracted_route", "card", "border", "ink", "text", "muted",       # each key -> hex string from ui/theme.py
+            "road_major", "road_minor", "building", "map_label",                # SPEC §8  # changed in D-059
+            "contracted_halo", "contracted_core", "route_halo", "route_core"}   # ribbon = halo + body + core  # changed in D-059
+}
+# CARD = {"title": str, "line1": str, "line2": str}; unused lines are "".
+#   hub: name / "<type> · <city>, <province>" / "Stock capacity: <n> tons"
+#   corridor: "<A> – <B>" / "<km> km · ₱<cost>/ton" / "Full <truck_type>"  (the truck that price is for)  # changed in D-060
+#   cheapest and contracted-only route: title / "₱<total>/ton" / rate_note  # changed in D-060
+```
+- `costs` and `stops` only add up the weights of the edges Dijkstra returned (`comparison.cheapest.edges`, already priced for the plan's truck), in order; the last value is set to `total_cost` itself so the counter ends on the exact Dijkstra total. `costs` can serve directly as the animation clock: the route is drawn up to the point whose cost equals the counter. A corridor's toll (D-050) is inside its weight, so it is spread evenly along that leg; every hub value is exact.  # changed in D-060
+- "full-truck rate" is replaced by `rate_note` (D-060): since D-051 the weight spreads crew pay per km, while the results tile "₱ per ton" is `breakdown.cost_per_ton` (order total ÷ tons; whole trips and crew days). The two may differ even for a full truck. JavaScript shows `rate_note` as given, in the counter and in the screen-reader text.  # changed in D-060
+- The contracted-only route has no costs list because it is never animated.
+
+**3D event, JavaScript → Python**  # changed in D-057
+- One trigger value only: `setTriggerValue("clicked", <hub name>)`, declared with `on_clicked_change`; it is None again on the next rerun. Hover, drag, Reset view, Pause motion and Replay stay in the browser and cause no rerun. Clicking a hub's model, fallback column, badge or label all count as a click on the hub.  # changed in D-060
+
+**3D component rules**  # changed in D-057
+- `st.components.v2.component(...)` is registered once at module level, not on every rerun. Streamlit 1.68 accepts file paths for `js=` only from installed packages, so `ui/map3d.py` reads `ui/map3d.js` and the vendored files as text and passes strings. These are code assets, not data files, so "only `data_loader.py` reads data files" still holds.
+- **Library delivery:** two components: one constant library component (`render_library`), and one small map component that carries `ui/map3d.js` and the data. The library message never changes, so it is not sent again on reruns. deck.gl for the hub models belongs in the library component too.  # changed in D-059, D-060
+- **MapLibre files (M3D7):** MapLibre 6.22 ships only as ES modules: `maplibre-gl.mjs` (1.1 MB), `maplibre-gl-worker.mjs` (0.5 MB), `maplibre-gl.css` (71 KB), and it needs the URL of its worker file. Method in the code: the vendored text is sent as strings, and the loader in `ui/map3d.py` turns library and worker into `blob:` URLs in the browser (`import()` of the library, then `setWorkerUrl`). Loader code stays in `ui/map3d.py` beside the library component, not in `ui/map3d.js`. Never a CDN.  # changed in D-058, D-060
+- **Hub models (M3D13; method proven by dev-ui):** deck.gl 9.4.2 `deck.MapLibreOverlay` added to the MapLibre map, with one `ScenegraphLayer` per model URL. The round badges stay above the models. No tint (the colours are baked in, D-049), models stand upright (glTF is Y-up, deck.gl is Z-up) and get smaller with the zoom like the columns did. The four models load once per page. A model that fails to load, or a missing deck.gl, switches its hubs to the column (`elevation`) without an error on the page. deck.gl contains loader addresses on `unpkg.com` for compressed models; ours are uncompressed, so no request may go there.  # changed in D-060
+- **Remote addresses in `ui/map3d.js`:** every `http://` or `https://` must start with `https://tiles.openfreemap.org/`. Still banned: `fetch(`, `XMLHttpRequest`, `WebSocket`, `import(`, `innerHTML`. MapLibre does the tile loading and deck.gl loads the models from the relative addresses in the payload. Credit links live in the HTML in `ui/map3d.py`.  # changed in D-058, D-060
+- **Tiles:** requested only while the 3D component is mounted; no prefetching. The style is written in `ui/map3d.js` (no remote style file or icon sheet). Map fonts (glyphs) from the same host are used for street and place labels only. Hub labels and badges are page elements, so they survive offline.  # changed in D-059
+- **Fallback:** drawing our own layers never waits for tiles. The outline is drawn first and gives way when tiles arrive; if the tile source fails or nothing arrives in about 5 s, it stays (or comes back) without a reload.  # changed in D-058
+- A rerun updates the existing map (new data, same camera and motion state); it does not rebuild it. Unmounting frees the WebGL contexts, timers and observers.
+- The last drawn `plan_id` is kept on `window`, so switching 2D/3D or layer does not replay the draw.
+
 **Behaviour summary**  # changed in D-040, D-043, D-044
 - Top bar: `⬢ ProVision 2.0` + subtitle, search box (→ `network.find()`; hit = focus map + toast "Found in bucket b, position p" from `lookup.locate(query)`; miss = "No hub named …"), layer selector (`st.segmented_control`, else horizontal `st.radio`). Stat strip below: hubs · corridors · contracted ₱/ton (saves %) · diesel ₱/L · km verified (from `compute_kpis` + `network.edges`).
   - Search is a type-ahead dropdown of the 15 hubs ("<name> · <Type>", from `network.nodes`, display only) that also accepts free text; the type label is stripped and the name/text goes to `network.find()` + `lookup.locate()` unchanged.  # changed in D-047
-- 3D view toggle beside the layer selector (default off = 2D `build_map`; on = `build_deck` in the same card/height); state key constant in `ui/state.py`; kept across Generate / Clear route; click-to-fill and search focus work in both modes.  # changed in D-048
+- 3D view toggle beside the layer selector (default off = 2D `build_map`; on = `build_payload` + `render_map3d` in the same card/height); state key constant in `ui/state.py`; kept across Generate / Clear route; click-to-fill and search focus work in both modes. 3D motion, controls and looks: SPEC §6.1 and §8.  # changed in D-048, D-057, D-058, D-059, D-060
 - Clear route (shown only while a plan exists): deletes the plan key from `st.session_state`, sets layer to All corridors; inputs kept; Results show the empty-state card; My route with no plan draws no route lines.  # changed in D-046
 - Map (~540 px; ~460 px under 1200 px wide): layers All / Contracted network / My route (cheapest = `ACCENT` AntPath, contracted-only = dashed `INK`, via depot = ring marker; Generate switches to My route). Popups built from the hash lookup; click (`returned_objects=["last_object_clicked_tooltip"]`) → `network.find()` → fills From (supplier) / Via (depot) / To + delivery type (branch, project site).
 - Plan panel: ① From, ② Via (default "Direct (no depot)"), ③ To filtered by delivery type, ④ Load tons; **Cost rates** row: diesel ₱/L, truck type select + **Recommend truck** toggle; **Rate tables** (pill tabs Trucks / Crew pay / Tolls & fees / Maintenance, `st.data_editor`, edits in session state, validation disables Generate, **Reset tables**, **Download rate tables** zip of 3 CSVs from `rate_tables_to_json`; the app never writes `data/`); Generate plan. Nothing recomputes until Generate (D-043). Defaults: Davao supplier → Butuan branch, 20 t, 10-wheeler.  # changed in D-050, D-053
@@ -370,7 +443,7 @@ def render_replay_link() -> None                                            # fo
 - Network plan expander: contracted totals + savings, Kruskal slider + Play over `mst.steps`, step caption, compact map (~360 px) with the current edge `ACCENT` (accepted) or dashed terracotta (rejected), sortable contracted-corridors table.
 - Under the hood expander: bucket chart (collided buckets `ACCENT`), load factor, non-empty buckets with chains, the three data files as tables.
 
-**Map styles**  # changed in D-040
+**Map styles** (2D; 3D uses the same colours, its extra ones are in SPEC §8)  # changed in D-040, D-059
 | Element | Style |
 |---|---|
 | Supplier | marker `#1F4D36`, Font Awesome `industry` |
@@ -384,7 +457,7 @@ def render_replay_link() -> None                                            # fo
 | Via depot | ring marker |
 Every corridor is drawn with `network.shape_of(edge)` (D-030). Node tooltip = the exact node name (resolved through `network.find`). Corridor tooltip: `"<A> – <B> · <km> km · ₱<cost>/ton"`.
 
-**UI rules (D-035):** the UI never computes paths, spanning trees, hashes or cost formulas; it calls `build_network`, `network.find`, `network.reweighted`, `RateTables.with_overrides`, `kruskal_mst`, `plan_delivery`, `recommend_truck`, `compare_routes_via`, `cheapest_supplier`, `trip_breakdown`, `leg_breakdowns`, `crew_cost_per_km` (Crew pay caption), `compute_kpis`, `load_outline`, `serializers` and draws the results (`config_for_truck` and `cost_breakdown` removed).  # changed in D-050 Every typed, selected or clicked node name goes through `network.find()`. Allowed imports: streamlit, folium, folium.plugins, streamlit_folium, branca, pandas, pydeck, json, math, src.*, ui.*. No network calls from Python (web fonts, tiles and the 3D map style are loaded by the browser).  # changed in D-040, D-048
+**UI rules (D-035):** the UI never computes paths, spanning trees, hashes or cost formulas; it calls `build_network`, `network.find`, `network.reweighted`, `RateTables.with_overrides`, `kruskal_mst`, `plan_delivery`, `recommend_truck`, `compare_routes_via`, `cheapest_supplier`, `trip_breakdown`, `leg_breakdowns`, `crew_cost_per_km` (Crew pay caption), `compute_kpis`, `load_outline`, `serializers` and draws the results (`config_for_truck` and `cost_breakdown` removed).  # changed in D-050 Every typed, selected or clicked node name goes through `network.find()`. Allowed imports: streamlit, folium, folium.plugins, streamlit_folium, branca, pandas, json, math, os, zipfile, io, src.*, ui.* (`pydeck` removed, D-057). No network calls from Python (web fonts, 2D tiles, 3D tiles and the hub models are loaded by the browser).  # changed in D-040, D-057, D-058, D-060
 
 ## §12 Fake graph for parallel work (dev-algorithms)
 `tests/fake_graph.py` provides `FakeGraph` and `FakeEdge` with exactly the `Graph`/`Edge` methods algorithms use: `node_count`, `neighbors`, `edge_list`, `name_of`, `is_connected`, `subgraph_from_edges`. Once `src/graph.py` exists, the same tests also run against the real `Graph`. `FakeEdge` also gets `edge_id` (task R4).  # changed in D-030

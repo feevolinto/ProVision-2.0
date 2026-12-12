@@ -14,7 +14,7 @@ Layer: core (`src/`), standard library only. This is the ONLY module in
 src/ that opens files (D-018), so every path problem shows up here.
 Called by: `src/network.py` (nodes, edges, config, shapes), `src/rates.py`
 (trucks, crew, fees and the shared validators) and the UI (the outline
-for the intro animation).
+for the intro animation and the 3D map's offline background).
 
 Key idea: each loader turns rows of text into small record objects
 (NodeRecord, EdgeRecord, TruckType, ...) and checks every value on the way.
@@ -674,14 +674,16 @@ def load_corridor_shapes(path):
 
 
 # --------------------------------------------------------------
-# SECTION: Mindanao outline for the intro (D-055)
+# SECTION: Mindanao outline for the intro and the 3D map (D-055, D-060)
 # --------------------------------------------------------------
-# The island's coastline, used only by the intro animation.
+# The island's coastline: drawn by the intro animation, and the land behind
+# the 3D map when its online tiles are missing. For drawing only.
 def load_outline(path):
     """Read mindanao_outline.json into rings of (lat, lon) tuples.
-    A missing file is NOT an error: it returns [] and the intro skips the
-    outline. The first ring is the mainland (written that way by
-    tools/build_mindanao_outline.py)."""
+    A missing file is NOT an error: it returns [] and the intro and the 3D
+    map skip the outline. The first ring is the mainland (written that way
+    by tools/build_mindanao_outline.py). A malformed file, a point that is
+    not two numbers, or a ring that is not closed raises DataError."""
     file_name = os.path.basename(path)
     if not os.path.isfile(path):
         return []
@@ -701,6 +703,14 @@ def load_outline(path):
         for point in ring:
             if not isinstance(point, list) or len(point) != 2:
                 raise DataError(f"{file_name}: ring {ring_number}: each point must be [lat, lon]")
-            points.append((float(point[0]), float(point[1])))
+            try:
+                points.append((float(point[0]), float(point[1])))
+            except (TypeError, ValueError):
+                raise DataError(f"{file_name}: ring {ring_number}: point {point!r} "
+                                f"must hold two numbers") from None
+        # The maps fill each ring as land, so it must end where it starts.
+        if points[0] != points[-1]:
+            raise DataError(f"{file_name}: ring {ring_number} is not closed "
+                            f"(its last point must repeat the first)")
         rings.append(points)
     return rings

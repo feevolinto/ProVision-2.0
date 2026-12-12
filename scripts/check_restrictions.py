@@ -3,7 +3,8 @@
 # File:        scripts/check_restrictions.py
 # Description: Checks project code against the course restrictions,
 #              layer by layer: core (src/, main.py), UI (streamlit_app.py,
-#              ui/) and data-prep tools (tools/).
+#              ui/), the one project JavaScript file (ui/map3d.js,
+#              drawing only) and data-prep tools (tools/).
 # Group members: Feevol Into
 # ==============================================================
 """Restriction checker (Lead tool, run in every verification gate).
@@ -21,6 +22,7 @@ Exit code 0 means every rule passed; 1 means at least one problem.
 
 import ast
 import os
+import re
 import sys
 
 # --------------------------------------------------------------
@@ -41,8 +43,15 @@ CORE_FORBIDDEN = [
 UI_FORBIDDEN = [
     "networkx", "igraph", "scipy", "heapq", "queue", "graphlib",
     "osmnx", "routingpy", "openrouteservice", "polyline",
-    "requests", "urllib", "httpx", "sklearn", "tools", "tkinter",
+    "requests", "urllib", "httpx", "sklearn", "tools", "tkinter", "pydeck",
 ]
+
+# Project JavaScript (D-049, D-050): drawing only. It may not load anything by
+# itself, and the only web address allowed in it is the free map tile service.
+# ui/vendor/ holds third-party files as published and is not checked.
+JS_FILES = [os.path.join("ui", "map3d.js")]
+JS_FORBIDDEN = ["fetch(", "XMLHttpRequest", "WebSocket", "import(", "innerHTML"]
+JS_ALLOWED_ADDRESS = "https://tiles.openfreemap.org/"
 
 # Tools layer: data-prep scripts. Free to use urllib; checked for header only.
 TOOLS_FORBIDDEN = [
@@ -140,6 +149,31 @@ def check_no_dict_set(tree):
     return problems
 
 
+def check_javascript(source_text):
+    """Header, banned loading calls and web addresses, line by line."""
+    problems = check_header(source_text)
+    for line_number, line in enumerate(source_text.splitlines(), start=1):
+        for word in JS_FORBIDDEN:
+            if word in line:
+                problems.append(f"line {line_number}: '{word}' not allowed here")
+        for found in re.finditer(r"https?://", line):
+            if not line.startswith(JS_ALLOWED_ADDRESS, found.start()):
+                problems.append(f"line {line_number}: web address other than "
+                                f"{JS_ALLOWED_ADDRESS}")
+    return problems
+
+
+def report(layer_name, relative, problems):
+    """Prints the result for one file and returns how many problems it has."""
+    if problems:
+        print(f"FAIL [{layer_name}] {relative}")
+        for problem in problems:
+            print(f"     - {problem}")
+    else:
+        print(f"ok   [{layer_name}] {relative}")
+    return len(problems)
+
+
 # --------------------------------------------------------------
 # SECTION: Main
 # --------------------------------------------------------------
@@ -172,13 +206,12 @@ def main():
             if layer_name == "core" and os.path.basename(path) in NO_DICT_SET_FILES:
                 problems += check_no_dict_set(tree)
 
-            if problems:
-                total_problems += len(problems)
-                print(f"FAIL [{layer_name}] {relative}")
-                for problem in problems:
-                    print(f"     - {problem}")
-            else:
-                print(f"ok   [{layer_name}] {relative}")
+            total_problems += report(layer_name, relative, problems)
+
+    for path in existing_files(JS_FILES):
+        with open(path, encoding="utf-8") as handle:
+            problems = check_javascript(handle.read())
+        total_problems += report("ui js", os.path.relpath(path, PROJECT_ROOT), problems)
 
     print()
     if total_problems:

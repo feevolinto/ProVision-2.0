@@ -108,6 +108,32 @@ ROUTE_STYLES = {
 }
 
 
+# 3D map colours (D-057, D-059), used only by the 3D view. They reach
+# ui/map3d.js inside the payload, so no colour is written there.
+LAND_COLOR = "#DDE6D6"                  # pale sage land
+LAND_EDGE_COLOR = "#A7B8A3"             # subtle coast line
+SEA_COLOR = "#D3E3E4"                   # soft water
+ROUTE_PULSE_COLOR = "#FFFFFF"           # light that runs along the route
+BUILDING_COLOR = "#F6F3E6"              # soft cream blocks
+ROAD_MAJOR_COLOR = "#FFFDF6"            # streets: paler than every corridor
+ROAD_MINOR_COLOR = "#F6F7F0"
+CONTRACTED_HALO_COLOR = "#8DB59C"       # ribbon = halo + body + core
+CONTRACTED_CORE_COLOR = "#CFE6D6"
+ROUTE_HALO_COLOR = "#F2B27A"
+ROUTE_CORE_COLOR = "#FFE3C2"
+
+MAP3D_COLORS = {
+    "land": LAND_COLOR, "land_edge": LAND_EDGE_COLOR, "sea": SEA_COLOR,
+    "corridor": CORRIDOR_COLOR, "contracted": PRIMARY, "route": ACCENT,
+    "route_pulse": ROUTE_PULSE_COLOR, "contracted_route": INK, "card": WHITE,
+    "border": BORDER, "ink": INK, "text": TEXT, "muted": MUTED,
+    "road_major": ROAD_MAJOR_COLOR, "road_minor": ROAD_MINOR_COLOR, "building": BUILDING_COLOR,
+    "map_label": MUTED,
+    "contracted_halo": CONTRACTED_HALO_COLOR, "contracted_core": CONTRACTED_CORE_COLOR,
+    "route_halo": ROUTE_HALO_COLOR, "route_core": ROUTE_CORE_COLOR,
+}
+
+
 def corridor_style(style):
     """Style dict for corridors; raises ValueError for an unknown name."""
     if style not in CORRIDOR_STYLES:
@@ -204,6 +230,8 @@ header[data-testid="stHeader"] * {{ pointer-events: auto; }}
 .st-key-main_map_card, .st-key-kruskal_map_card {{ border: 1px solid {BORDER}; border-radius: 14px;
   overflow: hidden; background: {WHITE}; }}
 .st-key-main_map_card iframe, .st-key-kruskal_map_card iframe {{ border-radius: 14px; }}
+/* The 3D drawing library is code only: it must not take any space */
+.st-key-map3d_library {{ display: none; }}
 
 /* Results */
 .pv-callout {{ background: {PANEL}; border-left: 5px solid {ACCENT}; border-radius: 10px;
@@ -242,7 +270,7 @@ header[data-testid="stHeader"] * {{ pointer-events: auto; }}
 .pv-rec-head {{ color: {MUTED}; font-size: 0.85rem; font-weight: 700; }}
 
 /* Laptop fit (1366x768): plan cards two per row, arrows hidden, shorter map (2D
-   iframe and 3D chart both forced to 460 px), layer buttons allowed to wrap */
+   iframe and 3D map both forced to 460 px), layer buttons allowed to wrap */
 @media (max-width: 1200px) {{
   .st-key-plan_cards [data-testid="stHorizontalBlock"] {{ flex-wrap: wrap; row-gap: 0.6rem; }}
   .st-key-plan_cards [data-testid="stColumn"] {{ flex: 1 1 calc(50% - 1rem) !important;
@@ -253,15 +281,114 @@ header[data-testid="stHeader"] * {{ pointer-events: auto; }}
   .st-key-main_map_card [data-testid="stCustomComponentV1"] {{ height: 460px !important; }}
   .st-key-map_layer [data-testid="stButtonGroup"] > div {{ flex-wrap: wrap; row-gap: 4px; }}
   .st-key-map_layer button {{ padding-left: 8px; padding-right: 8px; font-size: 0.88rem; }}
-  .st-key-main_map_card [class*="st-key-main_map_3d"] {{ flex: 0 0 460px !important; }}
-  .st-key-main_map_card [class*="st-key-main_map_3d"],
-  .st-key-main_map_card [class*="st-key-main_map_3d"] [data-testid="stFullScreenFrame"],
-  .st-key-main_map_card [data-testid="stDeckGlJsonChart"] {{ height: 460px !important; }}
+  .st-key-main_map_card .st-key-main_map_3d {{ flex: 0 0 460px !important; height: 460px !important; }}
 }}
 """
     # Remove blank lines (see the docstring) before wrapping in <style>.
     lines = [line for line in css.splitlines() if line.strip()]
     return "<style>\n" + "\n".join(lines) + "\n</style>"
+
+
+# --------------------------------------------------------------
+# SECTION: CSS of the 3D map (lives inside the component, D-057)
+# --------------------------------------------------------------
+# The 3D component has its own closed-off page part (a shadow root), so the
+# global CSS above does not reach it and this CSS does not leak out.
+def map3d_css():
+    """Styles for the boxes in ui/map3d.py MAP_HTML: city labels, counter,
+    buttons, hover card and credit in the same white-card look as the page."""
+    return f"""
+:host {{ display: block; width: 100%; height: 100%; }}
+.map3d {{ position: absolute; inset: 0; overflow: hidden; color: {TEXT}; background: {SEA_COLOR};
+  font: 400 13px/1.35 "Source Sans 3", "Source Sans Pro", system-ui, sans-serif; }}
+.map3d [hidden] {{ display: none; }}
+/* ".map3d .stage" so it wins over the MapLibre style sheet */
+.map3d .stage {{ position: absolute; inset: 0; isolation: isolate; }}
+.stage canvas:focus-visible {{ outline: 3px solid {PRIMARY}; outline-offset: -3px; }}
+.icons {{ display: none; }}
+
+/* Far-away houses fade into a light haze */
+.haze {{ position: absolute; inset: 0 0 auto 0; height: 34%; pointer-events: none;
+  background: linear-gradient(rgba(221, 230, 214, 0.85), rgba(221, 230, 214, 0.35) 45%, rgba(221, 230, 214, 0)); }}
+
+/* Hubs: each .hub is moved to its spot on the ground; --tall and --half are the
+   height and half the width of what stands there */
+.lights, .hubs, .hub, .label, .ring, .tip {{ position: absolute; left: 0; top: 0; }}
+.lights {{ pointer-events: none; }}
+.hubs {{ font-family: "Source Sans 3", "Source Sans Pro", system-ui, sans-serif; }}
+.hub, .ring, .tip {{ width: 0; height: 0; }}
+.hub {{ cursor: pointer; transition: opacity 0.35s; }}
+.hub.faded {{ opacity: 0.5; }}
+.column {{ position: absolute; left: -5px; bottom: -3px; width: 10px; height: calc(var(--tall) + 3px);
+  border-radius: 5px / 3px; box-shadow: 0 0 0 1.2px rgba(255, 255, 255, 0.85);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.05) 45%,
+  rgba(0, 0, 0, 0.26)), var(--hub); }}
+.column-shadow {{ position: absolute; left: -4px; top: -6px; width: calc(var(--tall) * 0.8 + 14px); height: 10px;
+  transform: rotate(-16deg); transform-origin: 4px 5px; border-radius: 6px;
+  background: linear-gradient(90deg, rgba(30, 51, 38, 0.34), rgba(30, 51, 38, 0)); filter: blur(1.5px); }}
+/* A hub drawn as a 3D model: the column goes away, a clear area catches the pointer */
+.model-area, .as-model .column, .as-model .column-shadow {{ display: none; }}
+.as-model .model-area {{ display: block; position: absolute; left: calc(var(--half) * -1); bottom: -4px;
+  width: calc(var(--half) * 2); height: var(--tall); }}
+.badge {{ position: absolute; left: -12px; bottom: calc(var(--tall) - 3px); width: 24px; height: 24px;
+  box-sizing: border-box; border: 2px solid {WHITE}; border-radius: 50%; background: var(--hub);
+  box-shadow: 0 1px 4px rgba(30, 51, 38, 0.4); display: grid; place-items: center;
+  transition: transform 0.15s; }}
+.badge svg {{ width: 13px; height: 13px; fill: {WHITE}; }}
+.hub:hover .badge {{ transform: scale(1.18); }}
+.ring::before {{ content: ""; position: absolute; --wide: max(21px, var(--half) * 1.7); left: calc(var(--wide) * -1);
+  top: calc(var(--wide) * -1); width: calc(var(--wide) * 2); height: calc(var(--wide) * 2);
+  box-sizing: border-box; border-radius: 50%; }}
+.ring.via::before {{ border: 3.5px solid {ACCENT}; }}
+.ring.chosen::before {{ border: 3.5px solid {INK}; }}
+.tip::before {{ content: ""; position: absolute; left: -8px; top: -8px; width: 16px; height: 16px;
+  box-sizing: border-box; border: 4px solid {ACCENT}; border-radius: 50%; background: {WHITE};
+  box-shadow: 0 0 0 5px rgba(200, 116, 47, 0.25); }}
+.label {{ z-index: 6000; white-space: nowrap; font-size: 13px; font-weight: 700; color: {INK};
+  cursor: pointer; transition: opacity 0.35s;
+  text-shadow: 0 0 3px {WHITE}, 0 0 3px {WHITE}, 0 0 4px {WHITE}, 0 1px 2px {WHITE}, 0 -1px 2px {WHITE}; }}
+.label.on-route {{ font-size: 14.5px; }}
+.label.faded {{ opacity: 0.75; font-weight: 400; color: {TEXT}; }}
+.label.no-room {{ opacity: 0; pointer-events: none; }}
+
+.credit {{ position: absolute; right: 8px; bottom: 6px; padding: 1px 7px; border-radius: 8px; font-size: 11px;
+  color: {MUTED}; background: rgba(255, 255, 255, 0.78); }}
+.credit a {{ color: inherit; text-decoration: none; }}
+.credit a:hover, .credit a:focus-visible {{ text-decoration: underline; }}
+
+.counter, .hover-card, .buttons button {{ background: {WHITE}; border: 1px solid {BORDER};
+  border-radius: 10px; box-shadow: 0 2px 8px rgba(30, 51, 38, 0.10); }}
+.counter {{ position: absolute; left: 14px; top: 14px; padding: 10px 14px; max-width: 250px; }}
+.counter-title {{ font-weight: 600; color: {TEXT}; }}
+.counter-value {{ font: 700 25px/1.15 "Inter Tight", "Source Sans 3", sans-serif;
+  letter-spacing: -0.02em; color: {INK}; font-variant-numeric: tabular-nums; }}
+.counter-note {{ color: {MUTED}; font-size: 12px; }}
+.counter-stops {{ margin-top: 6px; padding-top: 6px; border-top: 1px solid {BORDER}; font-size: 12.5px; }}
+.counter-stops span {{ white-space: nowrap; color: {MUTED}; transition: color 0.3s; }}
+.counter-stops .reached {{ color: {INK}; font-weight: 600; }}
+
+.buttons {{ position: absolute; right: 14px; top: 14px; display: flex; gap: 6px; }}
+.buttons button {{ min-height: 36px; padding: 0 12px; font: inherit; font-weight: 600;
+  color: {TEXT}; cursor: pointer; }}
+.buttons button:hover {{ border-color: {PRIMARY}; color: {PRIMARY}; }}
+.buttons button:focus-visible {{ outline: 3px solid {PRIMARY}; outline-offset: 2px; }}
+.buttons button[aria-pressed="true"] {{ background: {PRIMARY}; border-color: {PRIMARY}; color: {WHITE}; }}
+
+.hover-card {{ position: absolute; left: 0; top: 0; padding: 7px 11px; max-width: 280px;
+  pointer-events: none; }}
+.hover-title {{ font-weight: 700; color: {INK}; }}
+.hover-line2 {{ color: {MUTED}; }}
+
+.message {{ position: absolute; inset: 0; display: flex; align-items: center;
+  justify-content: center; padding: 24px; text-align: center; font-size: 15px; color: {MUTED}; }}
+.spoken {{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }}
+
+@media (max-width: 640px) {{
+  .buttons {{ top: auto; bottom: 30px; right: 10px; }}
+  .counter {{ left: 10px; top: 10px; padding: 8px 10px; max-width: 170px; }}
+  .counter-value {{ font-size: 20px; }}
+}}
+"""
 
 
 # --------------------------------------------------------------
@@ -422,8 +549,11 @@ ROTATE_HINT = "Right-drag / Ctrl-drag to rotate · scroll to zoom"
 
 def legend_3d_html(layer="all", planning_truck=None):
     """Legend strip under the 3D map (in the page, not inside the chart):
-    the same rows as the 2D legend, the model-size note and the rotate hint."""
-    rows = legend_rows(layer, dashed_contracted=False, planning_truck=planning_truck)
+    the same rows as the 2D legend, the model-size note and the rotate hint.
+    At rest the 3D map shows the contracted corridors in green on "All
+    corridors" too, so that layer gets the contracted legend rows."""
+    rows = legend_rows("contracted" if layer == "all" else layer, dashed_contracted=False,
+                       planning_truck=planning_truck)
     rows.append(f'<div style="color:{MUTED};">{LEGEND_3D_NOTE}</div>')
     return ('<div class="pv-legend3d" style="display:flex;flex-wrap:wrap;gap:4px 16px;'
             f'align-items:center;background:{WHITE};border:1px solid {BORDER};'

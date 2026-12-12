@@ -3,32 +3,35 @@
 # File:        tests/test_ui_logic.py
 # Description: Unit tests for the pure UI helpers of the single page:
 #              formatters, theme HTML, view logic (ui/logic.py) and the
-#              folium map builders and the 3D pydeck deck (SP14)
-#              (map tests skipped without the UI venv), plus the rate
-#              table helpers (D-050..D-053): edits, filter, validation,
-#              zip of 3 CSVs, recommend rows, 3D chart key (RM10).
+#              folium map builders, the 3D map payload and its files
+#              (D-057 to D-060; map tests skipped without the UI venv),
+#              plus the rate table helpers (D-050..D-053): edits,
+#              filter, validation, zip of 3 CSVs, recommend rows.
 # Group members: Feevol Into
 # ==============================================================
 """Unit tests for the pure UI helpers (no browser, no Streamlit session).
 
 Each test class covers one ui/ module: text formatters, theme HTML, view
 logic on the real network (ui/logic.py), the folium 2D map builders
-(ui/map_view.py), the pydeck 3D deck (ui/map3d.py), and the rate-table
-helpers (edits, filter, validation, zip of 3 CSVs, recommend rows, 3D
-chart key). The data under test always comes from the real core
-(build_network, kruskal_mst, compare_routes, plan_delivery), so these
-tests also check that the UI shows the core's numbers unchanged. Map
-tests are skipped when folium / pydeck are missing (use .venv/bin/python).
+(ui/map_view.py), the data sent to the 3D map and the rules for its code
+files (ui/map3d.py, ui/map3d.js), and the rate-table helpers (edits,
+filter, validation, zip of 3 CSVs, recommend rows). The data under test
+always comes from the real core (build_network, kruskal_mst,
+compare_routes, plan_delivery), so these tests also check that the UI
+shows the core's numbers unchanged. Map tests are skipped when
+folium / Streamlit are missing (use .venv/bin/python).
 """
 
 import csv
 import importlib.util
 import io
 import json
+import os
 import unittest
 import zipfile
 
 from src.cost_model import leg_breakdowns, trip_breakdown
+from src.data_loader import load_outline
 from src.kruskal import kruskal_mst
 from src.network import build_network
 from src.planner import plan_delivery, recommend_truck
@@ -38,7 +41,7 @@ from ui import formatters, logic, theme
 
 # The map tests need the UI libraries from the project venv.
 HAS_FOLIUM = importlib.util.find_spec("folium") is not None
-HAS_PYDECK = HAS_FOLIUM and importlib.util.find_spec("pydeck") is not None
+HAS_COMPONENTS_V2 = HAS_FOLIUM and importlib.util.find_spec("streamlit") is not None
 
 
 # --------------------------------------------------------------
@@ -482,171 +485,298 @@ class MapViewTests(unittest.TestCase):
 
 
 # --------------------------------------------------------------
-# SECTION: 3D map (pydeck, SP14; skipped without the UI venv)
+# SECTION: 3D map payload (D-057 to D-060; needs the UI venv)
 # --------------------------------------------------------------
-@unittest.skipUnless(HAS_PYDECK, "pydeck not installed (use .venv/bin/python)")
-class Map3DTests(unittest.TestCase):
-    """ui/map3d.py: colours, model sizes, view, layers and click reading."""
+# build_payload is pure, so the data the browser draws can be checked here:
+# it must be plain, complete, and show exactly the core's peso amounts.
+PAYLOAD_KEYS = ["layer", "plan_id", "hubs", "corridors", "cheapest_route", "contracted_route",
+                "via", "focus", "outline", "bounds", "theme"]
+THEME_KEYS = ["land", "land_edge", "sea", "corridor", "contracted", "route", "route_pulse",
+              "contracted_route", "card", "border", "ink", "text", "muted", "road_major",
+              "road_minor", "building", "map_label", "contracted_halo", "contracted_core",
+              "route_halo", "route_core"]
+HUB_KEYS = ["name", "label", "type", "color", "position", "model", "scale", "elevation",
+            "on_route", "card"]
+ROUTE_KEYS = ["path", "costs", "stops", "total_cost", "total_text", "rate_note", "card"]
+
+
+@unittest.skipUnless(HAS_COMPONENTS_V2, "streamlit not installed (use .venv/bin/python)")
+class Map3DPayloadTests(unittest.TestCase):
+    """ui/map3d.py build_payload: the dict the browser draws."""
 
     @classmethod
     def setUpClass(cls):
         from ui import map3d
         cls.map3d = map3d
-        cls.network = build_network("data")
+        cls.network = build_network("data")                # weights of the planning truck
         cls.graph = cls.network.graph
         cls.mst = kruskal_mst(cls.graph)
+        cls.outline = load_outline("data/mindanao_outline.json")
 
-    def plan(self, source, via, target):
-        """A plan dict like the page's: compare_routes_via for the named
-        hubs (via may be None) and the via index."""
-        find = self.network.find
+    def plan(self, source, via, target, truck="10-wheeler", plan_id=1):
+        """A plan like state.current_plan()'s: priced for one truck by the
+        core (plan_delivery), with that truck's own network."""
+        base, find = self.network, self.network.find
         via_index = find(via).index if via else None
-        comparison = compare_routes_via(self.graph, self.mst, find(source).index, via_index,
-                                        find(target).index)
-        return {"comparison": comparison, "via": via_index}
+        option = plan_delivery(base, base.config, base.rates, find(source).index, via_index,
+                               find(target).index, 20.0, truck)
+        return {"comparison": option.comparison, "via": via_index, "plan_id": plan_id,
+                "network": base.reweighted(base.config, base.rates, truck)}
 
-    def layers(self, deck):
-        """{layer id: layer} of a pydeck Deck."""
-        return {layer.id: layer for layer in deck.layers}
+    def payload(self, layer="all", plan=None, focus=None, outline=None):
+        """build_payload on the planning-truck network and its MST."""
+        return self.map3d.build_payload(self.network, layer, plan, self.mst,
+                                        self.outline if outline is None else outline, focus=focus)
 
-    def hub_model_layers(self, deck):
-        """The 3D model layers (one ScenegraphLayer per node type)."""
-        return [layer for layer in deck.layers if layer.type == "ScenegraphLayer"]
-
-    def test_colours_and_model_scaling(self):
-        self.assertEqual(self.map3d.hex_to_rgba("#2F5D46"), [47, 93, 70, 255])
-        self.assertEqual(self.map3d.hex_to_rgba("#C8742F", 100), [200, 116, 47, 100])
-        low, high = self.map3d.MIN_SCALE, self.map3d.MAX_SCALE
-        self.assertAlmostEqual(low, 0.6)
-        self.assertAlmostEqual(high, 1.4)
-        self.assertEqual(self.map3d.model_scale(5000, 5000), high)
-        self.assertEqual(self.map3d.model_scale(0, 5000), low)
-        self.assertAlmostEqual(self.map3d.model_scale(2500, 5000), (low + high) / 2)
-        self.assertEqual(self.map3d.model_scale(10, 0), low)
-        rows = self.map3d.hub_rows(self.network)
-        self.assertEqual(len(rows), 15)
-        for row in rows:
-            self.assertTrue(low <= row["scale"][0] <= high)
-            self.assertEqual(len(set(row["scale"])), 1)            # uniform x/y/z
-        largest = max(rows, key=lambda row: row["scale"][0])
-        self.assertEqual(largest["name"], "Davao Main Supply")     # 5,000 t, the largest
-        self.assertEqual(largest["scale"][0], high)
-        # Footprint of the biggest model stays a few tens of km (never hides the island).
-        self.assertLessEqual(self.map3d.MODEL_SIZE_M * high, 30000)
-        self.assertGreaterEqual(self.map3d.MODEL_SIZE_M * low, 8000)
-        supplier = [row for row in rows if row["name"] == "Davao Main Supply"][0]
-        self.assertEqual(supplier["color"][:3], self.map3d.hex_to_rgba(theme.SUPPLIER_COLOR)[:3])
-        self.assertEqual(supplier["title"], "Davao Main Supply")
-        self.assertIn("Stock capacity: 5,000 tons", supplier["line2"])
-        self.assertNotIn("<", supplier["line1"] + supplier["line2"])     # plain text only
-
-    def test_all_layer(self):
-        deck = self.map3d.build_deck(self.network, "all", None, self.mst)
-        layers = self.layers(deck)
-        self.assertEqual(list(layers), ["corridors_all", "hubs_dots", "hubs_supplier",
-                                        "hubs_branch", "hubs_depot", "hubs_project_site"])
-        self.assertEqual(len(layers["corridors_all"].data), 22)
-        self.assertEqual(len(layers["hubs_dots"].data), 15)               # fallback markers
-        models = self.hub_model_layers(deck)
-        self.assertEqual(len(models), 4)                                  # one per node type
-        self.assertEqual(sum(len(layer.data) for layer in models), 15)
-        self.assertEqual(deck.map_style, self.map3d.MAP_STYLE)
-        self.assertIn("basemaps.cartocdn.com", deck.to_json())
-        self.assertNotIn("apikey", deck.to_json().lower())
-        self.assertEqual(deck.initial_view_state.pitch, self.map3d.PITCH)
-        corridor = layers["corridors_all"].data[0]
-        self.assertIn(" – ", corridor["title"])                  # A – B
-        self.assertIn(" km · ₱", corridor["line1"])              # km · ₱/ton
-
-    def test_hub_models_per_type(self):
-        deck = self.map3d.build_deck(self.network, "all", None, self.mst)
-        deck_json = json.loads(deck.to_json())
-        by_id = {layer["id"]: layer for layer in deck_json["layers"]}
-        for key, url in self.map3d.MODEL_URLS.items():
-            self.assertEqual(url, f"app/static/models/{key}.glb")
-            layer = by_id[f"hubs_{key}"]
-            self.assertEqual(layer["@@type"], "ScenegraphLayer")
-            self.assertEqual(layer["scenegraph"], url)            # a literal, not an accessor
-            self.assertEqual(layer["getColor"], [255, 255, 255, 255])   # colours are baked in
-            self.assertEqual(layer["getOrientation"], [0, 0, 90])       # Y-up model stands up
-            self.assertEqual(layer["_lighting"], "pbr")
-            self.assertEqual(layer["sizeScale"], self.map3d.MODEL_SIZE_M)
-            self.assertTrue(layer["pickable"])
-            for row in layer["data"]:
-                record = self.network.find(row["name"]).record    # exact name for click-to-fill
-                self.assertEqual(self.map3d.type_key(record.node_type), key)
-        self.assertTrue(by_id["hubs_dots"]["pickable"])
-
-    def test_contracted_layer(self):
-        layers = self.layers(self.map3d.build_deck(self.network, "contracted", None, self.mst))
-        self.assertEqual(list(layers)[:2], ["corridors_other", "corridors_mst"])
-        self.assertIn("hubs_supplier", layers)
-        self.assertEqual(len(layers["corridors_mst"].data), len(self.mst.edges))
-        self.assertEqual(len(layers["corridors_other"].data) + len(self.mst.edges), 22)
-        self.assertEqual(layers["corridors_mst"].data[0]["color"][:3],
-                         self.map3d.hex_to_rgba(theme.PRIMARY)[:3])
-
-    def test_route_layer_floats_above_roads(self):
-        plan = self.plan("Cagayan de Oro Supply Hub", "Cotabato Depot", "Koronadal Branch")
-        layers = self.layers(self.map3d.build_deck(self.network, "route", plan, self.mst))
-        self.assertIn("route_cheapest", layers)
-        self.assertIn("via_ring", layers)
-        route = layers["route_cheapest"].data[0]
-        self.assertEqual(route["color"][:3], self.map3d.hex_to_rgba(theme.ACCENT)[:3])
-        heights = [point[2] for point in route["path"]]
-        self.assertEqual(set(heights), {float(self.map3d.ROUTE_Z_M)})
-        self.assertTrue(all(len(point) == 3 for point in route["path"]))
-        road_heights = [point[2] for row in layers["corridors_other"].data for point in row["path"]]
-        self.assertTrue(max(road_heights) < self.map3d.ROUTE_Z_M)
+    def test_payload_is_plain_data_with_the_agreed_keys(self):
         plan = self.plan("Cagayan de Oro Supply Hub", None, "Koronadal Branch")
-        layers = self.layers(self.map3d.build_deck(self.network, "route", plan, self.mst))
-        self.assertIn("route_contracted", layers)                # differs from the cheapest
-        self.assertNotIn("via_ring", layers)
+        for payload in (self.payload(), self.payload("route", plan)):
+            self.assertEqual(json.loads(json.dumps(payload)), payload)
+            self.assertEqual(sorted(payload), sorted(PAYLOAD_KEYS))
+            self.assertEqual(sorted(payload["hubs"][0]), sorted(HUB_KEYS))
+        self.assertEqual(sorted(payload["cheapest_route"]), sorted(ROUTE_KEYS))
+        self.assertEqual(sorted(payload["theme"]), sorted(THEME_KEYS))
+        for color in payload["theme"].values():
+            self.assertRegex(color, "^#[0-9A-Fa-f]{6}$")
+        self.assertEqual(payload["theme"]["route"], theme.ACCENT)
+        self.assertEqual(payload["theme"]["contracted"], theme.PRIMARY)
 
-    def test_route_layer_without_plan_falls_back(self):
-        layers = self.layers(self.map3d.build_deck(self.network, "route", None, self.mst))
-        self.assertEqual(list(layers)[:2], ["corridors_all", "hubs_dots"])
-        self.assertNotIn("route_cheapest", layers)
+    def test_hubs(self):
+        hubs = self.payload()["hubs"]
+        self.assertEqual([hub["name"] for hub in hubs], [r.name for r in self.network.nodes])
+        self.assertEqual(len(hubs), 15)
+        by_name = {hub["name"]: hub for hub in hubs}
+        davao = by_name["Davao Main Supply"]
+        self.assertEqual(davao["label"], "Davao")
+        self.assertEqual(by_name["Surigao Project Site"]["label"], "Surigao")
+        self.assertEqual(by_name["Cagayan de Oro Supply Hub"]["label"], "Cagayan de Oro")
+        self.assertEqual(davao["color"], theme.SUPPLIER_COLOR)
+        self.assertEqual(davao["position"], [125.6128, 7.0731])      # [lon, lat]
+        self.assertEqual(davao["card"], {"title": "Davao Main Supply",
+                                         "line1": "Supplier · Davao City, Davao del Sur",
+                                         "line2": "Stock capacity: 5,000 tons"})
+        self.assertFalse(any(hub["on_route"] for hub in hubs))
 
-    def test_focus_changes_the_view(self):
-        whole = self.map3d.build_deck(self.network, "all", None, self.mst).initial_view_state
-        focused = self.map3d.build_deck(self.network, "all", None, self.mst,
-                                        focus="  davao MAIN supply ")
-        view = focused.initial_view_state
-        record = self.network.find("Davao Main Supply").record
-        self.assertEqual((view.latitude, view.longitude), (record.lat, record.lon))
-        self.assertGreater(view.zoom, whole.zoom)
-        self.assertIn("focus_ring", self.layers(focused))
-        missing = self.map3d.build_deck(self.network, "all", None, self.mst, focus="Atlantis")
-        self.assertEqual(missing.initial_view_state.zoom, whole.zoom)
+    def test_every_hub_has_the_model_of_its_type(self):
+        files = {"Supplier": "supplier", "Branch": "branch", "Depot": "depot",
+                 "Project site": "project_site"}
+        for hub in self.payload()["hubs"]:
+            self.assertEqual(hub["model"], f"app/static/models/{files[hub['type']]}.glb")
+            path = hub["model"].replace("app/static/", "static/")     # Streamlit's own address
+            self.assertTrue(os.path.isfile(path), path)
 
-    def test_fit_zoom_and_selected_hub(self):
-        bounds = logic.bounds_of(self.map3d.network_points(self.network))
-        zoom = self.map3d.fit_zoom(bounds)
-        self.assertTrue(5.5 < zoom < 7.5)
-        self.assertGreater(self.map3d.fit_zoom([(7.0, 125.0), (7.5, 125.5)]), zoom)
-        state = {"selection": {"indices": {"hubs_branch": [0]},
-                               "objects": {"hubs_branch": [{"name": "Butuan Branch"}]}}}
-        self.assertEqual(self.map3d.selected_hub_name(state), "Butuan Branch")
-        dots = {"selection": {"objects": {"hubs_dots": [{"name": "Mati Project Site"}]}}}
-        self.assertEqual(self.map3d.selected_hub_name(dots), "Mati Project Site")
-        corridor = {"selection": {"objects": {"corridors_all": [{"title": "A – B"}]}}}
-        self.assertIsNone(self.map3d.selected_hub_name(corridor))
-        self.assertIsNone(self.map3d.selected_hub_name({"selection": {"objects": {}}}))
-        self.assertIsNone(self.map3d.selected_hub_name(None))
+    def test_model_and_column_sizes_follow_stock_capacity(self):
+        self.assertAlmostEqual(self.map3d.model_scale(5000, 5000), 1.4)
+        self.assertAlmostEqual(self.map3d.model_scale(0, 5000), 0.6)
+        self.assertAlmostEqual(self.map3d.model_scale(2500, 5000), 1.0)
+        self.assertAlmostEqual(self.map3d.model_scale(10, 0), 0.6)
+        low, high = self.map3d.MIN_COLUMN_M, self.map3d.MAX_COLUMN_M
+        self.assertEqual(self.map3d.column_elevation(5000, 5000), high)
+        self.assertEqual(self.map3d.column_elevation(0, 5000), low)
+        self.assertAlmostEqual(self.map3d.column_elevation(2500, 5000), (low + high) / 2)
+        hubs = self.payload()["hubs"]
+        for size in ("scale", "elevation"):
+            self.assertEqual(max(hubs, key=lambda hub: hub[size])["name"], "Davao Main Supply")
+        self.assertTrue(all(0.6 <= hub["scale"] <= 1.4 for hub in hubs))
+
+    def test_corridors_at_rest_use_the_planning_truck(self):
+        corridors = self.payload("contracted")["corridors"]
+        self.assertEqual([row["edge_id"] for row in corridors], list(range(22)))
+        contracted = [row["edge_id"] for row in corridors if row["contracted"]]
+        self.assertEqual(contracted, sorted(edge.edge_id for edge in self.mst.edges))
+        edge = self.graph.edge_list()[0]
+        self.assertEqual(corridors[0]["card"], {
+            "title": "Davao Main Supply – Tagum Branch",
+            "line1": f"55.0 km · {formatters.peso(edge.weight)}/ton", "line2": "Full 10-wheeler"})
+        for row in corridors:
+            self.assertEqual(len(row["progress"]), len(row["path"]))
+            self.assertEqual((row["progress"][0], row["progress"][-1]), (0.0, 1.0))
+            self.assertEqual(row["progress"], sorted(row["progress"]))
+
+    def check_route(self, plan):
+        """The peso amounts in the payload are Dijkstra's, leg by leg."""
+        payload = self.payload("route", plan)
+        route, cheapest = payload["cheapest_route"], plan["comparison"].cheapest
+        self.assertEqual(route["total_cost"], cheapest.total_cost)
+        self.assertEqual(route["costs"][-1], cheapest.total_cost)
+        self.assertEqual(route["stops"][-1]["cumulative_cost"], cheapest.total_cost)
+        self.assertEqual(route["total_text"], formatters.peso(cheapest.total_cost) + "/ton")
+        self.assertEqual(len(route["costs"]), len(route["path"]))
+        self.assertEqual(route["costs"], sorted(route["costs"]))     # never decreases
+        self.assertEqual([stop["name"] for stop in route["stops"]],
+                         [self.graph.name_of(index) for index in cheapest.node_indices])
+        spent = 0.0
+        for number, stop in enumerate(route["stops"]):
+            if number > 0:
+                spent += cheapest.edges[number - 1].weight
+            self.assertAlmostEqual(stop["cumulative_cost"], spent)
+            self.assertEqual(route["costs"][stop["point_index"]], stop["cumulative_cost"])
+            hub = self.network.find(stop["name"]).record
+            lon, lat = route["path"][stop["point_index"]]
+            self.assertLess(abs(lon - hub.lon) + abs(lat - hub.lat), 0.02)
+        on_route = [hub["name"] for hub in payload["hubs"] if hub["on_route"]]
+        self.assertEqual(sorted(on_route), sorted({stop["name"] for stop in route["stops"]}))
+        return payload
+
+    def test_direct_route(self):
+        plan = self.plan("Cagayan de Oro Supply Hub", None, "Koronadal Branch", plan_id=7)
+        payload = self.check_route(plan)
+        self.assertEqual(payload["plan_id"], 7)
+        self.assertIsNone(payload["via"])
+        contracted = payload["contracted_route"]                     # a different road here
+        self.assertEqual(contracted["total_cost"], plan["comparison"].contracted_only.total_cost)
+        (west, south), (east, north) = payload["bounds"]["route"]    # covers both routes
+        for lon, lat in payload["cheapest_route"]["path"] + contracted["path"]:
+            self.assertTrue(west <= lon <= east and south <= lat <= north)
+
+    def test_route_via_a_depot(self):
+        plan = self.plan("Cagayan de Oro Supply Hub", "Cotabato Depot", "Koronadal Branch")
+        payload = self.check_route(plan)
+        self.assertEqual(payload["via"], "Cotabato Depot")
+        self.assertIn("Cotabato Depot", [s["name"] for s in payload["cheapest_route"]["stops"]])
+
+    def test_a_trailer_plan_uses_its_own_prices(self):
+        # Since D-052 the plan's truck can differ from the planning truck.
+        plan = self.plan("Cagayan de Oro Supply Hub", None, "Koronadal Branch", truck="Trailer")
+        payload = self.check_route(plan)
+        route, contracted = payload["cheapest_route"], payload["contracted_route"]
+        ten_wheeler = self.plan("Cagayan de Oro Supply Hub", None, "Koronadal Branch")
+        self.assertLess(route["total_cost"], ten_wheeler["comparison"].cheapest.total_cost)
+        self.assertEqual(route["rate_note"], "full Trailer, crew pay by km")
+        self.assertEqual(route["card"], {"title": "Cheapest route", "line1": route["total_text"],
+                                         "line2": route["rate_note"]})
+        self.assertEqual(contracted["card"]["line2"], route["rate_note"])
+        # The corridor cards use the same truck, so they add up to the counter.
+        trailer_edges = plan["network"].graph.edge_list()
+        for row in payload["corridors"]:
+            weight = trailer_edges[row["edge_id"]].weight
+            self.assertIn(f"{formatters.peso(weight)}/ton", row["card"]["line1"])
+            self.assertEqual(row["card"]["line2"], "Full Trailer")
+        # Contracted corridors stay the planning truck's MST.
+        self.assertEqual([row["edge_id"] for row in payload["corridors"] if row["contracted"]],
+                         sorted(edge.edge_id for edge in self.mst.edges))
+        # On another layer the plan is not shown: planning-truck prices again.
+        self.assertEqual(self.payload("all", plan)["corridors"], self.payload()["corridors"])
+
+    def test_contracted_route_is_left_out_when_it_is_the_same(self):
+        plan = self.plan("Davao Main Supply", None, "Tagum Branch")
+        self.assertTrue(logic.same_route(plan["comparison"].cheapest,
+                                         plan["comparison"].contracted_only))
+        payload = self.check_route(plan)
+        self.assertIsNone(payload["contracted_route"])
+
+    def test_no_route_without_a_plan_or_on_another_layer(self):
+        plan = self.plan("Davao Main Supply", "Valencia Depot", "Butuan Branch")
+        for layer, given in (("route", None), ("all", plan), ("contracted", plan)):
+            payload = self.payload(layer, given)
+            for key in ("cheapest_route", "contracted_route", "plan_id", "via"):
+                self.assertIsNone(payload[key], (layer, key))
+            self.assertIsNone(payload["bounds"]["route"])
+            self.assertFalse(any(hub["on_route"] for hub in payload["hubs"]))
+
+    def test_focus_goes_through_the_hash_table(self):
+        self.assertEqual(self.payload(focus="  davao MAIN supply ")["focus"], "Davao Main Supply")
+        self.assertIsNone(self.payload(focus="Atlantis")["focus"])
+        self.assertIsNone(self.payload()["focus"])
+
+    def test_outline_and_bounds(self):
+        payload = self.payload()
+        self.assertEqual(len(payload["outline"]), len(self.outline))
+        lat, lon = self.outline[0][0]
+        self.assertAlmostEqual(payload["outline"][0][0][0], lon, places=4)
+        self.assertAlmostEqual(payload["outline"][0][0][1], lat, places=4)
+        (west, south), (east, north) = payload["bounds"]["network"]
+        for hub in payload["hubs"]:
+            self.assertTrue(west <= hub["position"][0] <= east)
+            self.assertTrue(south <= hub["position"][1] <= north)
+        self.assertGreater(west, 121.9)            # hubs and roads only, not the outer islands
+        self.assertEqual(self.payload(outline=[])["outline"], [])
+
+    def test_length_shares_and_costs_along(self):
+        points = [(0.0, 0.0), (0.0, 1.0), (0.0, 4.0)]
+        self.assertEqual(logic.length_shares(points), [0.0, 0.25, 1.0])
+        self.assertEqual(logic.costs_along(points, 100.0, 200.0), [100.0, 125.0, 200.0])
+        self.assertEqual(logic.length_shares([(1.0, 1.0), (1.0, 1.0)]), [0.0, 1.0])
+        self.assertEqual(logic.short_city("Davao City"), "Davao")
+        self.assertEqual(logic.short_city("Cagayan de Oro"), "Cagayan de Oro")
+
+
+# --------------------------------------------------------------
+# SECTION: 3D map code files, legend and CSS
+# --------------------------------------------------------------
+# Rules for the browser side that Python can check by reading the files:
+# only drawing, no downloads of its own, libraries kept apart from the map.
+class Map3DFileTests(unittest.TestCase):
+    """ui/map3d.js, the vendored libraries, and the 3D parts of ui/theme.py."""
+
+    def read(self, *parts):
+        """The text of a file in ui/."""
+        with open(os.path.join("ui", *parts), encoding="utf-8") as file:
+            return file.read()
+
+    def test_javascript_only_draws(self):
+        code = self.read("map3d.js")
+        self.assertIn("Mindanao Construction Supply Network Mapping System", code[:800])
+        self.assertIn("Group members:", code[:1000])
+        self.assertGreaterEqual(code.count("// SECTION:"), 8)
+        for banned in ("fetch(", "XMLHttpRequest", "WebSocket", "import(", "http://", "innerHTML"):
+            self.assertNotIn(banned, code)
+        # The only outside address is the free map-tile server (D-058).
+        self.assertGreater(code.count("https://"), 0)
+        self.assertEqual(code.count("https://"), code.count("https://tiles.openfreemap.org/"))
+
+    def test_libraries_are_kept_apart_from_the_map(self):
+        # Together, every rerun with new data would send megabytes again.
+        code = self.read("map3d.py")
+        self.assertIn('component("provision_drawing_library", js=library_js())', code)
+        self.assertIn("js=read_text(DRAWING_FILE))", code)
+        self.assertIn('"provision-library-ready"', code)
+        self.assertIn('"provision-library-ready"', self.read("map3d.js"))
+        for name in ("maplibre-gl.mjs", "maplibre-gl-worker.mjs", "maplibre-gl.css",
+                     "deck.gl-9.4.2.min.js"):
+            self.assertIn(name, code)
+            self.assertTrue(os.path.isfile(os.path.join("ui", "vendor", name)), name)
+
+    def test_library_licences_are_included(self):
+        self.assertIn("Permission is hereby granted", self.read("vendor", "deck.gl-LICENSE.txt"))
+        self.assertIn("Redistribution and use", self.read("vendor", "maplibre-gl-LICENSE.txt"))
+
+    def test_pydeck_is_gone(self):
+        names = [os.path.join("ui", name) for name in os.listdir("ui") if name.endswith(".py")]
+        for name in names + ["streamlit_app.py"]:
+            with open(name, encoding="utf-8") as file:
+                self.assertNotIn("pydeck", file.read(), name)
+
+    def test_map_credit_names_every_source(self):
+        code = self.read("map3d.py")
+        for address in ("https://openfreemap.org", "https://www.openmaptiles.org/",
+                        "https://www.openstreetmap.org/copyright"):
+            self.assertIn(address, code)
 
     def test_legend_3d(self):
         html = theme.legend_3d_html("route")
         self.assertIn("Cheapest route", html)
-        self.assertIn(theme.LEGEND_3D_NOTE, html)
+        self.assertIn("Model size = stock capacity", html)
         self.assertIn("rotate", html)
         self.assertNotIn("position:fixed", html)
         self.assertNotIn("\n\n", html)
+        self.assertNotIn("dashed", html)                              # solid line in 3D
+        self.assertIn("Contracted corridor (MST)", theme.legend_3d_html("all"))
+        self.assertNotIn("Contracted corridor (MST)", theme.legend_html("all"))   # 2D unchanged
+        for layer in ("all", "contracted"):
+            self.assertIn("Planned for: Trailer (fleet planning truck)",
+                          theme.legend_3d_html(layer, planning_truck="Trailer"))
 
+    def test_css_of_the_3d_map(self):
+        css = theme.map3d_css()
+        for name in (".label.on-route", ".counter-value", ".hover-card", ":focus-visible",
+                     ".as-model .model-area", ".credit"):
+            self.assertIn(name, css)
+        self.assertIn(".st-key-map3d_library { display: none; }", theme.global_css())
 
 
 # --------------------------------------------------------------
-# SECTION: Rate tables, recommend and RM10 helpers (D-050..D-053)
+# SECTION: Rate table and recommend helpers (D-050..D-053)
 # --------------------------------------------------------------
 class RateTableHelperTests(unittest.TestCase):
     """Rate-table helpers in ui/logic.py and the newer formatters."""
@@ -792,14 +922,6 @@ class RateTableHelperTests(unittest.TestCase):
         self.assertIn(caption, theme.legend_3d_html("contracted", "10-wheeler"))
         self.assertNotIn("Planned for", theme.legend_html("route", "10-wheeler"))
         self.assertNotIn("Planned for", theme.legend_html("contracted"))
-
-    @unittest.skipUnless(HAS_PYDECK, "pydeck not installed (use .venv/bin/python)")
-    def test_3d_chart_key_changes_per_remount(self):
-        from ui import map3d
-        self.assertEqual(map3d.chart_key(0), "main_map_3d")
-        self.assertEqual(map3d.chart_key(None), "main_map_3d")
-        self.assertEqual(map3d.chart_key(2), "main_map_3d_2")
-        self.assertNotEqual(map3d.chart_key(1), map3d.chart_key(2))
 
 
 if __name__ == "__main__":
