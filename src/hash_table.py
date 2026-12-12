@@ -2,12 +2,16 @@
 # Mindanao Construction Supply Network Mapping System
 # File:        src/hash_table.py
 # Description: Hash table with separate chaining (own linked list),
-#              polynomial rolling hash, prime capacity, auto-resize.
+#              polynomial rolling hash (base 37), prime capacity that is
+#              never equal to the base, auto-resize.
 # Group members: Feevol Into
 # ==============================================================
 
 MAX_LOAD_FACTOR = 0.75
-HASH_BASE = 31
+# Base 37 (D-022). The old base 31 equalled the default capacity 31, so
+# base % capacity == 0 and only the LAST character decided the bucket.
+# A capacity equal to the base has the same flaw, so it is always skipped.
+HASH_BASE = 37
 
 
 # --------------------------------------------------------------
@@ -33,6 +37,16 @@ def next_prime(number):
     return candidate
 
 
+def pick_capacity(number):
+    """Smallest prime >= number that is not equal to HASH_BASE.
+    If capacity == base, then base % capacity == 0 and every character except
+    the last is multiplied away, so the table would cluster badly (D-022)."""
+    capacity = next_prime(number)
+    if capacity == HASH_BASE:
+        capacity = next_prime(capacity + 1)
+    return capacity
+
+
 # --------------------------------------------------------------
 # SECTION: Chain node (singly linked list)
 # --------------------------------------------------------------
@@ -53,7 +67,7 @@ class ChainNode:
 # --------------------------------------------------------------
 class HashTable:
     def __init__(self, capacity=31):
-        self._capacity = next_prime(capacity)
+        self._capacity = pick_capacity(capacity)
         self._buckets = [None] * self._capacity   # each slot: head ChainNode or None
         self._size = 0
 
@@ -65,7 +79,7 @@ class HashTable:
         return " ".join(name.split()).lower()
 
     def hash_key(self, key):
-        """Polynomial rolling hash, base 31, on the normalized key.
+        """Polynomial rolling hash, base 37 (HASH_BASE), on the normalized key.
         Reducing mod capacity at every step keeps the numbers small."""
         normalized = self.normalize_key(key)
         hash_value = 0
@@ -95,7 +109,7 @@ class HashTable:
         self._size += 1
 
         if self.load_factor() > MAX_LOAD_FACTOR:
-            self._resize(next_prime(2 * self._capacity))
+            self._resize(pick_capacity(2 * self._capacity))
 
     def get(self, name):
         node = self._find_node(name)

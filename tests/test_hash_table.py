@@ -1,13 +1,18 @@
 # ==============================================================
 # Mindanao Construction Supply Network Mapping System
 # File:        tests/test_hash_table.py
-# Description: Unit tests for src/hash_table.py (chaining, collisions, resize, locate).
+# Description: Unit tests for src/hash_table.py (chaining, collisions, resize,
+#              locate, base 37 and capacity never equal to the base).
 # Group members: Feevol Into
 # ==============================================================
 
+import os
 import unittest
 
-from src.hash_table import HashTable, is_prime, next_prime
+from src.data_loader import load_nodes
+from src.hash_table import HASH_BASE, HashTable, is_prime, next_prime, pick_capacity
+
+DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 
 
 class TestPrimes(unittest.TestCase):
@@ -49,8 +54,9 @@ class TestBasicOperations(unittest.TestCase):
         self.assertEqual(sorted(self.table.keys()), ["Iligan Branch", "Mati Project Site"])
 
     def test_hash_matches_hand_computation(self):
-        # "ab" -> ((0*31 + 97) * 31 + 98) mod 31 = 98 mod 31 = 5
-        self.assertEqual(self.table.hash_key("ab"), 5)
+        # "ab", base 37, capacity 31, reduced at each step:
+        # (0*37 + 97) mod 31 = 4;  (4*37 + 98) mod 31 = 246 mod 31 = 29
+        self.assertEqual(self.table.hash_key("ab"), 29)
 
 
 class TestCollisionsAndResize(unittest.TestCase):
@@ -106,6 +112,44 @@ class TestCollisionsAndResize(unittest.TestCase):
             self.assertEqual(table.get(name), number)
         self.assertEqual(sum(table.bucket_lengths()), 100)
         self.assertEqual(len(table.bucket_lengths()), table.capacity())
+
+
+# --------------------------------------------------------------
+# SECTION: Base 37 and capacity choice (D-022)
+# --------------------------------------------------------------
+class TestBaseAndCapacity(unittest.TestCase):
+    def test_base_is_37(self):
+        self.assertEqual(HASH_BASE, 37)
+
+    def test_constructor_skips_capacity_equal_to_base(self):
+        self.assertNotEqual(HashTable(37).capacity(), 37)
+        self.assertEqual(HashTable(37).capacity(), 41)
+        self.assertEqual(HashTable(32).capacity(), 41)   # next prime >= 32 is 37 -> skipped
+        self.assertEqual(pick_capacity(30), 31)
+
+    def test_resize_skips_capacity_equal_to_base(self):
+        # From 17, the next prime >= 34 would be 37, which must be skipped.
+        table = HashTable(17)
+        self.assertEqual(table.capacity(), 17)
+        number = 0
+        while table.capacity() == 17:
+            table.put(f"key{number}", number)
+            number += 1
+        self.assertNotEqual(table.capacity(), 37)
+        self.assertEqual(table.capacity(), 41)
+        for value in range(number):
+            self.assertEqual(table.get(f"key{value}"), value)
+
+    def test_real_facility_names_spread_out(self):
+        # Base 31 at capacity 31 gave 6 buckets with a longest chain of 5.
+        table = HashTable(31)
+        for record in load_nodes(os.path.join(DATA_DIR, "nodes.csv")):
+            table.put(record.name, record)
+        self.assertEqual(table.size(), 15)
+        self.assertEqual(table.capacity(), 31)
+        lengths = table.bucket_lengths()
+        self.assertGreater(len([length for length in lengths if length > 0]), 6)
+        self.assertLess(max(lengths), 5)
 
 
 if __name__ == "__main__":

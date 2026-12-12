@@ -18,7 +18,7 @@ Owner: `project-manager`. Status: `todo` · `doing` · `done` · `blocked`. Dev 
 | C3 | `data/config.json` with D-016 defaults + `_notes` | Loads | done |
 | C4 | `src/data_loader.py` | `tests/test_data_loader.py`: good files, bad number, missing column → `DataError` with line | done |
 | C5 | `src/cost_model.py` | `tests/test_cost_model.py`: hand-computed example matches | done |
-| C6 | `src/hash_table.py` | `tests/test_hash_table.py`: put/get/overwrite/remove, case/space-insensitive, forced collisions (capacity 2), resize keeps all keys, `locate` | done (hash base under review, D-021 Open) |
+| C6 | `src/hash_table.py` | `tests/test_hash_table.py`: put/get/overwrite/remove, case/space-insensitive, forced collisions (capacity 2), resize keeps all keys, `locate` | done (base change follows in C10, D-022) |
 | C7 | `src/graph.py` + `src/network.py` | `tests/test_graph.py`, `tests/test_network.py`: duplicates rejected, connectivity, subgraph, `copy`, build_network on real data = 15/22, `reweighted` changes weights on the copy and leaves the original unchanged | done |
 
 ### dev-algorithms
@@ -55,8 +55,11 @@ Gate passed: 140 tests OK, `check_restrictions` OK, `python3 main.py --selftest`
 ## Phase 3 — Demo polish
 | ID | Owner | Task | Status |
 |---|---|---|---|
+| C10 | dev-core | D-022: `src/hash_table.py` base 31 → 37 (named constant, e.g. `HASH_BASE = 37`); capacity selection (constructor + resize) skips a prime equal to the base. Update header/section comments. Acceptance in `tests/test_hash_table.py`: (a) `HashTable(37).capacity() != 37`; (b) resizing from 17 (next prime ≥ 34 would be 37) gives a capacity ≠ 37; (c) the 15 real facility names from `data/nodes.csv` put into `HashTable(31)` occupy **more than 6** non-empty buckets and the longest chain is **< 5** (base 31 gave 6 buckets, longest 5) — test reads names via `load_nodes`; (d) all existing C6 tests still pass. Report the new bucket count and longest chain to the Lead | todo |
+| C11 | dev-core | D-024: in `build_network` (`src/network.py`), after the 15 facility `put`s, add each node's `city`, and the short form of cities ending in " City", via `put` **only if** `not lookup.contains(key)`; value = the same `NodeInfo`. Acceptance in `tests/test_network.py`: `find("Davao City")`, `find("davao")`, `find(" CAGAYAN de oro ")` return the same `NodeInfo` object as the facility; `find("Valencia")` → "Valencia Depot"; `lookup.size() == 34` (update the old `== 15` assertion); a fixture/unit case where a city equals an existing facility name keeps the facility (facility wins) and two nodes sharing a city map to the first; `lookup.locate("Davao City") != lookup.locate("Davao Main Supply")`; `reweighted()` network still finds city keys. Also `src/serializers.py` `lookup_to_json`: add `matched_key_kind` ("facility"/"city"), bucket/position of the typed query; test in `tests/test_serializers.py` | todo |
+| G11 | dev-gui | D-024 lookup tweaks in `src/gui.py`: `on_lookup_clicked` calls `lookup.locate(name)` with the **typed** text (not `info.record.name`); `format_lookup` gets a `matched_key` argument and adds a line like `Matched key: "Davao" (city) -> Davao Main Supply` when the normalized query differs from the normalized facility name, otherwise `Matched key: facility name`. Click-on-node keeps using the facility name. Fixtures mode (`--fixtures`) must still work without city keys. Acceptance: `tests/test_gui_logic.py` cases for a facility query and a city query (bucket/position equal `lookup.locate(query)`); `python3 main.py --selftest` exit 0 | todo |
 | G8 | dev-gui | Kruskal step-through (D-015a) | todo |
-| G9 | dev-gui | Hash bucket view (D-015c). (Order quantity/order total is core per SPEC §6.3 — built in G4 + A6 `order_total`). Bucket distribution depends on D-021 (Open) | todo |
+| G9 | dev-gui | Hash bucket view (D-015c). (Order quantity/order total is core per SPEC §6.3 — built in G4 + A6 `order_total`). Start after C10 + C11: view must show capacity 67 and all 34 keys (facility + city) on real data; use `lookup.bucket_lengths()`/`keys()`, never `network.nodes` for the counts | todo |
 | G10 | dev-gui | Diesel price recompute end-to-end via `network.reweighted()` (D-014b, D-018). Wiring already in place from G7; verify end-to-end | todo |
 | P1 | project-manager | `docs/DEMO_SCRIPT.md`: 5-min walkthrough + per-file "explain this" notes | todo |
 | L2 | lead | Final gate; list `verified=false` edges for the user | todo |
@@ -67,7 +70,7 @@ Gate passed: 140 tests OK, `check_restrictions` OK, `python3 main.py --selftest`
 | U1 | Provide your name for header comments ("Feevol Into") | done |
 | U2 | Verify each corridor distance in Google Maps, set `verified=true` | todo |
 | U3 | Set the current diesel price in `data/config.json` | todo |
-| U4 | Ask instructor about `sorted()` (D-012) | todo |
-| U5 | Should city names (e.g. "Davao") also work as lookup keys, or only facility names? | todo |
-| U6 | Should `cost_per_ton` allow `other_cost_php_per_km = 0` (currently rejected as non-positive)? | todo |
-| U7 | Approve D-021: change hash base from 31 to 37 (capacity stays 31, resize never picks capacity = base)? | todo |
+| U4 | Ask instructor about `sorted()` (D-012) — allowed (D-023) | done |
+| U5 | Should city names (e.g. "Davao") also work as lookup keys, or only facility names? — yes (D-024; tasks C11, G11) | done |
+| U6 | Should `cost_per_ton` allow `other_cost_php_per_km = 0` (currently rejected as non-positive)? — no, stays rejected (D-025) | done |
+| U7 | Approve D-021: change hash base from 31 to 37 (capacity stays 31, resize never picks capacity = base)? — yes (D-022; task C10) | done |

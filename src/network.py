@@ -2,7 +2,8 @@
 # Mindanao Construction Supply Network Mapping System
 # File:        src/network.py
 # Description: Builds the Network: loads the data, fills the hash
-#              table, builds the weighted graph, checks connectivity.
+#              table (facility names + city keys), builds the weighted
+#              graph, checks connectivity.
 # Group members: Feevol Into
 # ==============================================================
 
@@ -34,13 +35,14 @@ class NodeInfo:
 class Network:
     def __init__(self, graph, lookup, nodes, edges, config):
         self.graph = graph        # Graph, node i == nodes[i]
-        self.lookup = lookup      # HashTable: name -> NodeInfo
+        self.lookup = lookup      # HashTable: facility name OR city -> NodeInfo
         self.nodes = nodes        # list[NodeRecord]
         self.edges = edges        # list[EdgeRecord]
         self.config = config      # CostConfig used for the weights
 
     def find(self, name):
-        """Every user-typed or selected name is resolved here (D-010)."""
+        """Every user-typed or selected name is resolved here (D-010).
+        Accepts a facility name or a city name (D-024)."""
         return self.lookup.get(name)
 
     def indices_of_type(self, node_type):
@@ -55,6 +57,33 @@ class Network:
         for edge in new_graph.edge_list():
             new_graph.set_weight(edge, cost_per_ton(edge.distance_km, config))
         return Network(new_graph, self.lookup, self.nodes, self.edges, config)
+
+
+# --------------------------------------------------------------
+# SECTION: City keys (D-024)
+# --------------------------------------------------------------
+CITY_SUFFIX = " city"
+
+
+def city_keys_for(city):
+    """The city as written, plus the short form when it ends in " City"
+    ("Davao City" -> also "Davao"), so users can type either."""
+    keys = [city]
+    normalized = HashTable.normalize_key(city)
+    if normalized.endswith(CITY_SUFFIX) and len(normalized) > len(CITY_SUFFIX):
+        keys.append(" ".join(city.split())[:-len(CITY_SUFFIX)])
+    return keys
+
+
+def add_city_keys(lookup, nodes):
+    """Put each node's city into the SAME hash table, pointing to the SAME
+    NodeInfo as its facility. A key already present is skipped, so a facility
+    name always wins over a city and the first node with a city wins."""
+    for record in nodes:
+        info = lookup.get(record.name)
+        for key in city_keys_for(record.city):
+            if key.strip() and not lookup.contains(key):
+                lookup.put(key, info)
 
 
 # --------------------------------------------------------------
@@ -93,5 +122,9 @@ def build_network(data_dir="data"):
 
     if not graph.is_connected():
         raise DataError("edges.csv: the network is not connected")
+
+    # City keys are added only after the edges are resolved, so edges.csv
+    # must still use facility names (a city there is an unknown node).
+    add_city_keys(lookup, nodes)
 
     return Network(graph, lookup, nodes, edges, config)

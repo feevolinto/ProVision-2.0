@@ -3,7 +3,9 @@
 # File:        src/gui.py
 # Description: Tkinter window: control panels (Network, Contracted,
 #              Route, Lookup, Settings), results box and the event
-#              handlers that call the network and the algorithms.
+#              handlers that call the network and the algorithms;
+#              Kruskal step-through, hash bucket view, matched lookup
+#              key and diesel recompute (AppSession, no Tkinter).
 # Group members: Feevol Into
 # ==============================================================
 
@@ -230,11 +232,29 @@ def format_supplier_ranking(graph, destination_index, ranking, tons, order_total
     return lines
 
 
-def format_lookup(info, location):
-    """Lookup result. `location` = lookup.locate(name) -> (bucket, position)."""
+def normalize_name(text):
+    """Same rule as HashTable.normalize_key: trim, collapse spaces, lower."""
+    return " ".join(text.split()).lower()
+
+
+def matched_key_kind(typed, info):
+    """'facility name' if the typed text is the facility's own name
+    (ignoring case/spacing), else 'city' (D-024 city keys)."""
+    if normalize_name(typed) == normalize_name(info.record.name):
+        return "facility name"
+    return "city"
+
+
+def format_lookup(info, location, matched_key=None):
+    """Lookup result. `location` = lookup.locate(typed text) -> (bucket,
+    position) of the key that was actually typed; `matched_key` = the
+    typed text (None = do not show the matched-key line)."""
     record = info.record
-    lines = [
-        "NODE LOOKUP (hash table)",
+    lines = ["NODE LOOKUP (hash table)"]
+    if matched_key is not None:
+        lines.append(f'Matched key: "{" ".join(matched_key.split())}"'
+                     f" ({matched_key_kind(matched_key, info)}) → {record.name}")
+    lines += [
         f"Name:       {record.name}",
         f"Type:       {record.node_type}",
         f"Location:   {record.city}, {record.province}",
@@ -247,16 +267,150 @@ def format_lookup(info, location):
     return lines
 
 
+def bucket_chains(lookup):
+    """chains[b] = keys stored in bucket b, in chain order. Built only
+    from the table's own methods (bucket_lengths, keys, locate)."""
+    lengths = lookup.bucket_lengths()
+    chains = [[None] * length for length in lengths]
+    for key in lookup.keys():
+        bucket, position = lookup.locate(key)
+        chains[bucket][position] = key
+    return chains
+
+
+HIGHLIGHT_MARK = ">>"
+
+
+def format_bucket_view(lookup, highlight_key=None):
+    """Every bucket with its chain length and keys, plus capacity, size
+    and load factor. The bucket of `highlight_key` (last lookup) is
+    marked with '>>'."""
+    chains = bucket_chains(lookup)
+    used = 0
+    longest = 0
+    for chain in chains:
+        if chain:
+            used += 1
+        if len(chain) > longest:
+            longest = len(chain)
+    located = lookup.locate(highlight_key) if highlight_key else None
+    lines = [
+        "HASH TABLE BUCKETS (separate chaining)",
+        f"Capacity:    {lookup.capacity()} buckets",
+        f"Keys stored: {lookup.size()}",
+        f"Load factor: {lookup.load_factor():.2f} (keys ÷ buckets)",
+        f"Used buckets: {used}, empty: {len(chains) - used}, longest chain: {longest}",
+    ]
+    if located is not None:
+        lines.append(f'Last lookup "{" ".join(highlight_key.split())}": '
+                     f"bucket {located[0]}, position {located[1]}")
+    lines.append("")
+    for index in range(len(chains)):
+        chain = chains[index]
+        marker = HIGHLIGHT_MARK if located is not None and located[0] == index else "  "
+        keys_text = " → ".join(chain) if chain else "-"
+        lines.append(f"{marker}[{index:>2}] ({len(chain)}) {keys_text}")
+    return lines
+
+
+def format_kruskal_step(graph, step, number):
+    """Two lines for one Kruskal step (number counts from 1)."""
+    edge = step.edge
+    if step.accepted:
+        verdict = "added"
+    else:
+        verdict = f"rejected ({step.reason})"
+    return [f"{number:>2}. considered {graph.name_of(edge.u)} – {graph.name_of(edge.v)},"
+            f" {format_php(edge.weight)}/ton",
+            f"    → {verdict}; running total {format_php(step.running_total)}/ton"]
+
+
+def format_kruskal_log(graph, mst, step_index):
+    """Log of steps 0..step_index (step_index = -1: intro only)."""
+    total_steps = len(mst.steps)
+    lines = [f"KRUSKAL STEP-THROUGH: step {step_index + 1} of {total_steps}",
+             "Kruskal checks corridors cheapest first; a corridor is",
+             "rejected if both ends are already connected (cycle).", ""]
+    for index in range(step_index + 1):
+        lines += format_kruskal_step(graph, mst.steps[index], index + 1)
+    if step_index == total_steps - 1:
+        rejected = total_steps - len(mst.edges)
+        lines.append("")
+        lines.append(f"Done: {len(mst.edges)} corridors added, {rejected} rejected.")
+        lines.append(f"Total network cost: {format_php(mst.total_cost)}/ton")
+    return lines
+
+
 # --------------------------------------------------------------
-# SECTION: Application window
+# SECTION: Session state (no Tkinter; tested headless, web-portable)
 # --------------------------------------------------------------
-class SupplyNetworkApp:
-    def __init__(self, root, backend):
-        self.root = root
+class AppSession:
+    """The current network, its MST and the last route. The window
+    only draws what this returns, so the logic is testable without a
+    display and a web front end could reuse it."""
+
+    def __init__(self, backend):
         self.backend = backend
         self.network = backend.network
         self.mst = None
         self.last_route = None          # (supplier name, destination name, tons)
+
+    def resolve(self, name, role):
+        """Every selected/typed name goes through the hash table."""
+        info = self.network.find(name)
+        if info is None:
+            raise ValueError(f"{role} '{name}' not found.")
+        return info
+
+    def ensure_mst(self):
+        if self.mst is None:
+            self.mst = self.backend.kruskal_mst(self.network.graph)
+        return self.mst
+
+    def run_route(self, supplier_name, destination_name, tons):
+        """-> (comparison, result lines). Remembers it as the last route."""
+        source = self.resolve(supplier_name, "Supplier").index
+        target = self.resolve(destination_name, "Destination").index
+        if source == target:
+            raise ValueError("Supplier and destination are the same.")
+        comparison = self.backend.compare_routes(self.network.graph, self.ensure_mst(),
+                                                 source, target)
+        total = self.backend.order_total(comparison.cheapest, tons)
+        self.last_route = (supplier_name, destination_name, tons)
+        return comparison, format_route_result(self.network.graph, comparison, tons, total)
+
+    def recompute_diesel(self, price):
+        """D-018: build a NEW re-weighted network (the old one is never
+        edited), recompute the MST and the last route.
+        -> (result lines, comparison of the last route or None)."""
+        new_config = config_with_diesel(self.network.config, price)
+        self.network = self.network.reweighted(new_config)
+        self.mst = None
+        mst = self.ensure_mst()
+        lines = [f"Diesel price set to {format_php(price)}/L. Weights recomputed.", "",
+                 f"New contracted network cost: {format_php(mst.total_cost)}/ton"]
+        comparison = None
+        if self.last_route is not None:
+            comparison, route_lines = self.run_route(*self.last_route)
+            lines.append("")
+            lines += route_lines
+        return lines, comparison
+
+
+# --------------------------------------------------------------
+# SECTION: Application window
+# --------------------------------------------------------------
+KRUSKAL_PLAY_DELAY_MS = 1200    # pause between steps when playing
+LOOKUP_TAB_INDEX = 3
+
+class SupplyNetworkApp:
+    def __init__(self, root, backend):
+        self.root = root
+        self.backend = backend
+        self.session = AppSession(backend)
+        self.kruskal_index = -1         # last Kruskal step shown (-1 = none)
+        self.play_job = None            # pending root.after id while playing
+        self.last_lookup_key = None     # typed text of the last lookup
 
         root.title(f"{WINDOW_TITLE}  [{backend.source_label}]")
         root.geometry(WINDOW_SIZE)
@@ -266,6 +420,11 @@ class SupplyNetworkApp:
         self.view = CanvasView(self.canvas, self.network)
         self.view.draw_network()
         self.show_results(format_network_summary(self.network, backend.source_label))
+
+    @property
+    def network(self):
+        """The current network (replaced on every diesel recompute)."""
+        return self.session.network
 
     # ---- layout -----------------------------------------------
     def _build_layout(self):
@@ -290,6 +449,7 @@ class SupplyNetworkApp:
         scrollbar.config(command=self.results_text.yview)
         scrollbar.pack(side="right", fill="y")
         self.results_text.pack(side="left", fill="both", expand=True)
+        self.results_text.tag_configure("highlight", background="#ffe08a")
         self.results_text.config(state="disabled")
 
         self.canvas = tk.Canvas(self.root, background="white", highlightthickness=0,
@@ -331,6 +491,14 @@ class SupplyNetworkApp:
                    command=self.on_compute_mst_clicked).pack(side="left")
         ttk.Button(buttons, text="Clear",
                    command=self.on_clear_clicked).pack(side="left", padx=(6, 0))
+        ttk.Label(tab, text="Watch Kruskal step by step:").pack(anchor="w", pady=(8, 0))
+        steps = ttk.Frame(tab)
+        steps.pack(anchor="w", pady=(2, 0))
+        ttk.Button(steps, text="Step", command=self.on_step_clicked).pack(side="left")
+        self.play_button = ttk.Button(steps, text="Play", command=self.on_play_clicked)
+        self.play_button.pack(side="left", padx=(6, 0))
+        ttk.Button(steps, text="Reset",
+                   command=self.on_reset_steps_clicked).pack(side="left", padx=(6, 0))
 
     def _build_route_tab(self):
         tab = self._new_tab("Route")
@@ -371,7 +539,7 @@ class SupplyNetworkApp:
 
     def _build_lookup_tab(self):
         tab = self._new_tab("Lookup")
-        ttk.Label(tab, text="Type a facility name (any case/spacing),\n"
+        ttk.Label(tab, text="Type a facility or city name (any case/spacing),\n"
                             "or click a node on the map.").pack(anchor="w")
         row = ttk.Frame(tab)
         row.pack(fill="x", pady=(8, 0))
@@ -381,6 +549,8 @@ class SupplyNetworkApp:
         entry.bind("<Return>", self.on_lookup_clicked)
         ttk.Button(row, text="Look up", command=self.on_lookup_clicked).pack(side="left",
                                                                              padx=(6, 0))
+        ttk.Button(tab, text="Show hash buckets",
+                   command=self.on_show_buckets_clicked).pack(anchor="w", pady=(8, 0))
 
     def _build_settings_tab(self):
         tab = self._new_tab("Settings")
@@ -397,11 +567,23 @@ class SupplyNetworkApp:
         self._refresh_settings_info()
 
     # ---- helpers ----------------------------------------------
-    def show_results(self, lines):
+    def show_results(self, lines, scroll_to_end=False):
+        """Lines starting with HIGHLIGHT_MARK get a yellow background
+        and are scrolled into view."""
         self.results_text.config(state="normal")
         self.results_text.delete("1.0", "end")
         self.results_text.insert("end", "\n".join(lines))
+        highlighted = None
+        for number in range(len(lines)):
+            if lines[number].startswith(HIGHLIGHT_MARK):
+                start = f"{number + 1}.0"
+                self.results_text.tag_add("highlight", start, f"{start} lineend")
+                highlighted = start
         self.results_text.config(state="disabled")
+        if highlighted is not None:
+            self.results_text.see(highlighted)
+        elif scroll_to_end:
+            self.results_text.see("end")
 
     def show_error(self, message):
         self.show_results([f"Error: {message}"])
@@ -428,32 +610,35 @@ class SupplyNetworkApp:
             "Recompute builds a new re-weighted network,\n"
             "then recomputes the MST and the last route."))
 
-    def _resolve(self, name, role):
-        """Every selected/typed name goes through the hash table."""
-        info = self.network.find(name)
-        if info is None:
-            raise ValueError(f"{role} '{name}' not found.")
-        return info
-
-    def _ensure_mst(self):
-        if self.mst is None:
-            self.mst = self.backend.kruskal_mst(self.network.graph)
-        return self.mst
-
-    def _run_route(self, supplier_name, destination_name, tons):
-        source = self._resolve(supplier_name, "Supplier").index
-        target = self._resolve(destination_name, "Destination").index
-        if source == target:
-            raise ValueError("Supplier and destination are the same.")
-        comparison = self.backend.compare_routes(self.network.graph, self._ensure_mst(),
-                                                 source, target)
-        total = self.backend.order_total(comparison.cheapest, tons)
+    def _draw_route(self, comparison):
         self.view.clear_highlights()
         self.view.highlight_path(comparison.cheapest, "route")
         if not same_route(comparison.cheapest, comparison.contracted_only):
             self.view.highlight_path(comparison.contracted_only, "contracted")
-        self.last_route = (supplier_name, destination_name, tons)
-        return format_route_result(self.network.graph, comparison, tons, total)
+
+    def _stop_playing(self):
+        if self.play_job is not None:
+            self.root.after_cancel(self.play_job)
+            self.play_job = None
+        self.play_button.config(text="Play")
+
+    def _show_kruskal_step(self, step_index):
+        mst = self.session.ensure_mst()
+        self.kruskal_index = step_index
+        if step_index < 0:
+            self.view.clear_highlights()
+        else:
+            self.view.show_kruskal_step(step_index, mst)
+        self.show_results(format_kruskal_log(self.network.graph, mst, step_index),
+                          scroll_to_end=True)
+
+    def _advance_kruskal(self):
+        """Show the next step. Returns False when there is none left."""
+        mst = self.session.ensure_mst()
+        if self.kruskal_index >= len(mst.steps) - 1:
+            return False
+        self._show_kruskal_step(self.kruskal_index + 1)
+        return True
 
     # ---- event handlers ---------------------------------------
     def on_canvas_resized(self, event):
@@ -466,35 +651,85 @@ class SupplyNetworkApp:
         self.show_results(format_network_summary(self.network, self.backend.source_label))
 
     def on_clear_clicked(self):
+        self._stop_playing()
+        self.kruskal_index = -1
         self.view.clear_highlights()
         self.show_results(format_network_summary(self.network, self.backend.source_label))
 
     def on_compute_mst_clicked(self):
+        self._stop_playing()
         try:
-            mst = self._ensure_mst()
+            mst = self.session.ensure_mst()
         except Exception as error:
             self.show_error(error)
             return
+        self.kruskal_index = -1
         self.view.clear_highlights()
         self.view.highlight_mst(mst)
         self.show_results(format_mst(self.network.graph, mst))
+
+    def on_step_clicked(self):
+        self._stop_playing()
+        try:
+            if not self._advance_kruskal():
+                self._show_kruskal_step(self.kruskal_index)     # already at the end
+        except Exception as error:
+            self.show_error(error)
+
+    def on_play_clicked(self):
+        if self.play_job is not None:                           # Pause
+            self._stop_playing()
+            return
+        try:
+            mst = self.session.ensure_mst()
+            if self.kruskal_index >= len(mst.steps) - 1:
+                self.kruskal_index = -1                         # replay from the start
+        except Exception as error:
+            self.show_error(error)
+            return
+        self.play_button.config(text="Pause")
+        self.on_play_tick()
+
+    def on_play_tick(self):
+        self.play_job = None
+        try:
+            advanced = self._advance_kruskal()
+        except Exception as error:
+            self._stop_playing()
+            self.show_error(error)
+            return
+        if advanced:
+            self.play_job = self.root.after(KRUSKAL_PLAY_DELAY_MS, self.on_play_tick)
+        else:
+            self._stop_playing()
+
+    def on_reset_steps_clicked(self):
+        self._stop_playing()
+        try:
+            self._show_kruskal_step(-1)
+        except Exception as error:
+            self.show_error(error)
 
     def on_delivery_type_changed(self):
         self._refresh_destinations()
 
     def on_find_route_clicked(self):
+        self._stop_playing()
         try:
             tons = parse_tons(self.tons_var.get())
-            lines = self._run_route(self.supplier_var.get(), self.destination_var.get(), tons)
+            comparison, lines = self.session.run_route(self.supplier_var.get(),
+                                                       self.destination_var.get(), tons)
         except Exception as error:
             self.show_error(error)
             return
+        self._draw_route(comparison)
         self.show_results(lines)
 
     def on_find_supplier_clicked(self):
+        self._stop_playing()
         try:
             tons = parse_tons(self.tons_var.get())
-            destination = self._resolve(self.destination_var.get(), "Destination").index
+            destination = self.session.resolve(self.destination_var.get(), "Destination").index
             suppliers = self.network.indices_of_type("Supplier")
             ranking = self.backend.cheapest_supplier(self.network.graph, destination, suppliers)
         except Exception as error:
@@ -508,42 +743,44 @@ class SupplyNetworkApp:
                                                   tons, self.backend.order_total))
 
     def on_lookup_clicked(self, event=None):
-        name = self.lookup_var.get()
-        info = self.network.find(name)
+        typed = self.lookup_var.get()
+        info = self.network.find(typed)
         if info is None:
-            self.show_results([f"'{name.strip()}' is not in the hash table.",
+            self.show_results([f"'{typed.strip()}' is not in the hash table.",
                                "Check the spelling (case and extra spaces are ignored)."])
             return
+        self.last_lookup_key = typed
         self.view.select_node(info.index)
-        self.show_results(format_lookup(info, self.network.lookup.locate(info.record.name)))
+        # D-024: locate the key that was typed (a city key has its own bucket).
+        location = self.network.lookup.locate(typed)
+        self.show_results(format_lookup(info, location, matched_key=typed))
+
+    def on_show_buckets_clicked(self):
+        self.show_results(format_bucket_view(self.network.lookup, self.last_lookup_key))
 
     def on_canvas_clicked(self, event):
         index = self.view.node_at(event.x, event.y)
         if index is None:
             return
-        self.lookup_var.set(self.network.nodes[index].name)
-        self.notebook.select(3)           # Lookup tab
+        self.lookup_var.set(self.network.nodes[index].name)    # facility name
+        self.notebook.select(LOOKUP_TAB_INDEX)
         self.on_lookup_clicked()
 
     def on_recompute_clicked(self, event=None):
+        self._stop_playing()
         try:
             price = parse_positive_number(self.diesel_var.get(), "Diesel price")
-            new_config = config_with_diesel(self.network.config, price)
-            self.network = self.network.reweighted(new_config)    # D-018: new network
-            self.mst = None
-            self.view.set_network(self.network)
-            self.view.clear_highlights()
-            lines = [f"Diesel price set to {format_php(price)}/L. Weights recomputed.", ""]
-            mst = self._ensure_mst()
-            lines.append(f"New contracted network cost: {format_php(mst.total_cost)}/ton")
-            if self.last_route is not None:
-                lines.append("")
-                lines += self._run_route(*self.last_route)
-            else:
-                self.view.highlight_mst(mst)
+            lines, comparison = self.session.recompute_diesel(price)   # D-018: new network
         except Exception as error:
             self.show_error(error)
             return
+        self.kruskal_index = -1
+        self.view.set_network(self.network)
+        if comparison is not None:
+            self._draw_route(comparison)
+        else:
+            self.view.clear_highlights()
+            self.view.highlight_mst(self.session.mst)
         self._refresh_settings_info()
         self.show_results(lines)
 

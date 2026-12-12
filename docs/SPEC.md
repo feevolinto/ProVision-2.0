@@ -1,6 +1,6 @@
 # SPEC — Mindanao Construction Supply Network Mapping System
 
-Owner: `project-manager`. Last updated from decisions D-001 to D-020.
+Owner: `project-manager`. Last updated from decisions D-001 to D-025.
 
 ## 1. Problem statement
 A construction company is setting up a materials distribution network across mainland Mindanao. Hardware **suppliers** send materials to company **branches** (restock) and to **project sites**, sometimes through **depots**. The company must:
@@ -16,9 +16,9 @@ A construction company is setting up a materials distribution network across mai
 | Shortest path: user inputs 2 nodes | Supplier dropdown + destination dropdown (filtered by delivery type) |
 | Shortest path: visual + total weight | Route highlighted on map; total ₱/ton, total km, order total ₱ shown |
 | Shortest path serves a purpose | Day-to-day order routing; compared with contracted-only route |
-| MST via Prim/Kruskal | Kruskal with hand-built union-find |
+| MST via Prim/Kruskal | Kruskal with hand-built union-find; edges ordered with built-in `sorted()` (instructor-approved, D-023) |
 | MST visual + purpose | Contracted corridors highlighted; total network cost shown; step-through |
-| Hash table: name + ≥3 fields | Name → type, location, materials, stock capacity (+ graph index) |
+| Hash table: name + ≥3 fields | Facility or city name → type, location, materials, stock capacity (+ graph index) |
 | Collision handling | Separate chaining with own linked list; bucket view shows chains |
 | Header comments, sections, names | Template in §9; checked by `scripts/check_restrictions.py` |
 | No built-in graph/hash/SP/MST | Forbidden-import + no-dict/set checks in `scripts/check_restrictions.py` |
@@ -56,7 +56,7 @@ Distances: real road km from Google Maps (D-004). Until the user verifies a row,
 ```
 cost_per_ton = distance_km × (diesel_price_php_per_liter ÷ truck_km_per_liter + other_cost_php_per_km) ÷ payload_tons
 ```
-Rounded to 2 decimals. Parameters live in `data/config.json`. Defaults are placeholders (D-016):
+Rounded to 2 decimals. All inputs must be strictly positive (`ValueError` otherwise, including other ₱/km = 0; D-025). Parameters live in `data/config.json`. Defaults are placeholders (D-016):
 - `diesel_price_php_per_liter`: placeholder — **update to current DOE Mindanao price before demo**
 - `truck_km_per_liter`: 3.5 (10-wheeler, estimate)
 - `other_cost_php_per_km`: 25.0 (driver, tolls, wear, estimate)
@@ -78,8 +78,10 @@ All nodes and corridors drawn. Node colour/shape by type; legend. Edge labels sh
 Pick a destination only → runs Dijkstra from the destination, lists every supplier with its cost, highlights the cheapest route.
 ### 6.5 Node lookup (hash table)
 - Search box (case- and space-insensitive) and click-on-node both trigger lookup.
-- Shows: name, type, city/province, materials, stock capacity, **bucket index and chain position** (to demonstrate hashing).
-- **Hash table view** (stretch): bucket list showing chain lengths so collisions are visible.
+- **Keys (D-024):** facility names *and* city names both work (e.g. "Davao Main Supply", "Davao City", "Davao", "cagayan de oro"). `build_network` puts the 15 facility names first, then each node's city, plus the short form of any city ending in " City" — all into the same `HashTable`, pointing to the same `NodeInfo`. A city key is skipped if the key already exists, so facility names always win and the first node with a city wins. Real data: 34 keys; the table grows from 31 to 67 buckets.
+- Shows: name, type, city/province, materials, stock capacity, which key matched (facility name or city), **bucket index and chain position of the typed key** (to demonstrate hashing).
+- **Hash function (D-022):** polynomial rolling hash, base 37, on the normalized key, reduced mod capacity at each step. Capacity is a prime and never equal to the base (with base 31 and capacity 31 only the last character mattered).
+- **Hash table view** (stretch): bucket list showing chain lengths so collisions are visible (facility and city keys both appear).
 ### 6.6 Cost settings
 Diesel price field + **Recompute** button (D-014).
 ### 6.7 Headless self-test

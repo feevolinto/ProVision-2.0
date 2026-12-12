@@ -49,11 +49,11 @@ def cost_per_ton(distance_km: float, config: CostConfig) -> float   # rounded to
 ```python
 class ChainNode:          # singly linked list node: key, value, next
 class HashTable:
-    def __init__(self, capacity: int = 31)        # capacity is rounded up to a prime
+    def __init__(self, capacity: int = 31)        # capacity is rounded up to a prime, skipping 37 (= base)  # changed in D-022
     @staticmethod
     def normalize_key(name: str) -> str           # strip, collapse inner whitespace, lowercase
-    def hash_key(self, key: str) -> int           # polynomial rolling hash (base 31) mod capacity, on normalized key
-    def put(self, name: str, value) -> None       # insert or overwrite; resizes to next prime ≥ 2×capacity when load factor > 0.75
+    def hash_key(self, key: str) -> int           # polynomial rolling hash (base 37) mod capacity, on normalized key  # changed in D-022
+    def put(self, name: str, value) -> None       # insert or overwrite; resizes to next prime ≥ 2×capacity (never 37) when load factor > 0.75  # changed in D-022
     def get(self, name: str)                      # value or None
     def contains(self, name: str) -> bool
     def remove(self, name: str) -> bool
@@ -94,17 +94,19 @@ class NodeInfo:                        # value stored in the HashTable
 
 class Network:
     graph: Graph
-    lookup: HashTable                  # normalized name -> NodeInfo
+    lookup: HashTable                  # normalized facility name OR city -> NodeInfo (city keys share the  # changed in D-024
+                                       # facility's NodeInfo; facility names win; "X City" also as "X")  # changed in D-024
     nodes: list[NodeRecord]            # nodes[i] is graph node i
     edges: list[EdgeRecord]
     config: CostConfig
-    def find(self, name: str) -> NodeInfo | None                 # goes through lookup
+    def find(self, name: str) -> NodeInfo | None                 # goes through lookup; accepts facility or city name  # changed in D-024
     def indices_of_type(self, node_type: str) -> list[int]
     def reweighted(self, config: CostConfig) -> "Network"         # NEW Network: same nodes/lookup, copied graph with
                                                                  # weights from cost_model; self is unchanged  # changed in D-018
 
 def build_network(data_dir: str = "data") -> Network             # raises DataError if unknown node in edges or graph not connected
 ```
+Note (D-024, no signature change): `lookup.size()`, `keys()` and `bucket_lengths()` count facility **and** city keys (34 on real data). Code that needs the 15 nodes must use `network.nodes` / `graph.node_count()`, never `lookup.keys()`. To show where a typed name lives, call `lookup.locate(query)` with the typed text, not `info.record.name`. `edges.csv` still references facility names only (§1).
 
 ## §5a `src/serializers.py` (dev-core) — added in D-018
 Converts results to JSON-ready plain data (dicts/lists allowed here; this file is not a data-structure file).
@@ -123,6 +125,7 @@ Note (Phase 2, no signature change): the implemented functions return these extr
 - `path_to_json` adds `node_indices` (list of int, same order as the node names).
 - `mst_to_json` adds `steps` (the Kruskal step records, for the D-015a step-through).
 - `lookup_to_json` adds `query` (the name as typed), `normalized_key` (output of `HashTable.normalize_key`) and `capacity` (table capacity, for the D-015c bucket view).
+- D-024: `lookup_to_json` also adds `matched_key_kind`: `"facility"` if the normalized query equals the normalized facility name, else `"city"`. `bucket_index`/`chain_position` are for the typed key.  # changed in D-024
 
 ## §6 `src/union_find.py` (dev-algorithms)
 ```python
@@ -148,7 +151,7 @@ class MSTResult:
 
 def kruskal_mst(graph: Graph) -> MSTResult        # raises ValueError if graph not connected
 ```
-Edge ordering: by weight, tie-break by (u, v). See D-012 about `sorted()`.
+Edge ordering: by weight, tie-break by (u, v), using built-in `sorted()` (allowed by the instructor, D-023).  # changed in D-023
 
 ## §8 `src/min_heap.py` (dev-algorithms) — NO heapq, NO dict/set
 ```python

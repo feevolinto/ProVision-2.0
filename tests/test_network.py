@@ -37,7 +37,29 @@ class TestBuildNetworkRealData(unittest.TestCase):
         self.assertEqual(info.record.node_type, "Supplier")
         self.assertIs(self.network.lookup.get("Davao Main Supply"), info)
         self.assertIsNone(self.network.find("Nowhere"))
-        self.assertEqual(self.network.lookup.size(), 15)
+        # 15 facility names + 15 cities + 4 short forms without " City" (D-024).
+        self.assertEqual(self.network.lookup.size(), 34)
+
+    def test_city_keys_share_the_facility_nodeinfo(self):
+        davao = self.network.find("Davao Main Supply")
+        self.assertIs(self.network.find("Davao City"), davao)
+        self.assertIs(self.network.find("davao"), davao)
+        cdo = self.network.find("Cagayan de Oro Supply Hub")
+        self.assertIs(self.network.find(" CAGAYAN de oro "), cdo)
+        self.assertEqual(self.network.find("Valencia").record.name, "Valencia Depot")
+        self.assertIs(self.network.find("Zamboanga"), self.network.find("Zamboanga Branch"))
+        self.assertIsNotNone(self.network.lookup.locate("Davao City"))
+        self.assertNotEqual(self.network.lookup.locate("Davao City"),
+                            self.network.lookup.locate("Davao Main Supply"))
+
+    def test_reweighted_network_still_finds_city_keys(self):
+        old = self.network.config
+        dearer = CostConfig(old.diesel_price_php_per_liter + 5.0, old.truck_km_per_liter,
+                            old.other_cost_php_per_km, old.payload_tons)
+        new_network = self.network.reweighted(dearer)
+        self.assertIs(new_network.find("davao").record,
+                      self.network.find("Davao Main Supply").record)
+        self.assertEqual(new_network.find("Valencia").record.name, "Valencia Depot")
 
     def test_indices_of_type(self):
         self.assertEqual(len(self.network.indices_of_type("Supplier")), 3)
@@ -92,6 +114,27 @@ class TestBuildNetworkBadData(unittest.TestCase):
         self.append_edge("Davao City,Mati Project Site,10,false\n")
         with self.assertRaises(DataError):
             build_network(self.temp_dir)
+
+    def test_facility_name_wins_over_city_and_first_city_wins(self):
+        # Extra nodes: one whose city equals an existing facility name, and one
+        # sharing "Tagum" with Tagum Branch. Both are joined so the graph stays connected.
+        nodes_path = os.path.join(self.temp_dir, "nodes.csv")
+        with open(nodes_path, encoding="utf-8") as handle:
+            header = handle.readline().rstrip("\n").split(",")
+        def row(name, city):
+            values = {"name": name, "node_type": "Depot", "city": city,
+                      "province": "Davao del Norte", "lat": "7.4", "lon": "125.8",
+                      "materials": "cement", "stock_capacity_tons": "100"}
+            return ",".join(values.get(column, "") for column in header) + "\n"
+        with open(nodes_path, "a", encoding="utf-8") as handle:
+            handle.write(row("Panabo Depot", "Butuan Branch"))
+            handle.write(row("Tagum North Depot", "Tagum"))
+        self.append_edge("Panabo Depot,Tagum Branch,20,false\n")
+        self.append_edge("Tagum North Depot,Tagum Branch,5,false\n")
+        network = build_network(self.temp_dir)
+        self.assertEqual(network.find("Butuan Branch").record.name, "Butuan Branch")
+        self.assertEqual(network.find("Tagum").record.name, "Tagum Branch")
+        self.assertEqual(network.find("Panabo Depot").record.name, "Panabo Depot")
 
     def test_duplicate_corridor(self):
         self.append_edge("Tagum Branch,Davao Main Supply,55,false\n")

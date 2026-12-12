@@ -80,7 +80,7 @@ Entry format:
 - Impact: `canvas_view.py`.
 
 ## D-012 — Built-in `sorted()` for Kruskal edge ordering
-- Date: 2026-12-12 | Status: Open | Source: lead
+- Date: 2026-12-12 | Status: Superseded by D-023 | Source: lead
 - Decision: Use `sorted()` with a key to order edges. Sorting is not one of the restricted categories. **Confirm with instructor**; fallback is a hand-written merge sort in `kruskal.py`.
 - Reason: Saves time; low risk.
 - Impact: `kruskal.py`.
@@ -134,7 +134,31 @@ Entry format:
 - Impact: SPEC §12; TASKS S3; CLAUDE.md §4.4/§5.1 commands (Lead-owned) should read `python3`.
 
 ## D-021 — Hash table clustering with base 31 and capacity 31
-- Date: 2026-12-12 | Status: Open | Source: agent
+- Date: 2026-12-12 | Status: Superseded by D-022 | Source: agent
 - Decision (proposed, needs the user's yes): Keep default capacity 31 but change the polynomial hash base from 31 to 37 (or another prime base that is not equal to the capacity), and make `HashTable` never pick a capacity equal to the base when it resizes.
 - Reason: dev-gui found that with the D-010 / INTERFACES §3 hash (polynomial base 31, reduced mod capacity each step) and default capacity 31, base ≡ 0 (mod capacity), so only the last character of the normalized name decides the bucket. On real data the 15 names fall into only 6 buckets (chain lengths 5, 4, 3, 1, 1, 1). This would show heavy clustering in the bucket-view demo and is hard to defend as a good hash design.
 - Impact: INTERFACES §3 (`hash_key` comment), SPEC §6.5, `src/hash_table.py`, `tests/test_hash_table.py`, bucket-view demo (D-015c, task G9). Refines D-010 (base value only) if accepted. No dispatch until the user answers.
+
+## D-022 — Hash base 37; capacity never equal to the base
+- Date: 2026-12-12 | Status: Accepted | Source: user ("go as recommended")
+- Decision: Supersedes D-021 (accepts its proposal). The polynomial rolling hash in `HashTable.hash_key` uses base **37** (was 31). Default capacity stays 31. Whenever `HashTable` picks a capacity (constructor rounding or resize to the next prime ≥ 2×capacity), if that prime equals the base (37) it takes the next prime instead. Refines D-010 (base value only; everything else in D-010 stands).
+- Reason: With base 31 and capacity 31, base ≡ 0 (mod capacity), so only the last character decided the bucket (15 real names → 6 buckets, chains 5/4/3/1/1/1). A base that is not a multiple of the capacity uses every character.
+- Impact: INTERFACES §3; SPEC §6.5; `src/hash_table.py`, `tests/test_hash_table.py` (task C10); bucket view G9.
+
+## D-023 — Built-in `sorted()` allowed for Kruskal
+- Date: 2026-12-12 | Status: Accepted | Source: user ("yes allowed" — instructor confirmed)
+- Decision: Supersedes D-012. Kruskal orders edges with built-in `sorted()` (key = weight, tie-break (u, v)). No hand-written merge sort is needed.
+- Reason: The instructor allows it; sorting is not a restricted category.
+- Impact: INTERFACES §7 note; `src/kruskal.py` (no change, already uses `sorted()`); task U4 closed.
+
+## D-024 — City names are also lookup keys
+- Date: 2026-12-12 | Status: Accepted | Source: user ("yes", to U5)
+- Decision: City names (e.g. "Davao", "Cagayan de Oro") also work as lookup keys. In `build_network`, after all 15 facility names are `put` into `Network.lookup`, each node's `city` (as written in `nodes.csv`) is also `put` into the **same** `HashTable`, pointing to the **same** `NodeInfo`. If a city ends in " City" (e.g. "Davao City"), the short form without " City" ("Davao") is also added. A city key is only added if the table does not already contain it (`contains`), so a facility name always wins over a city, and the first node with a given city wins. `network.find` therefore works for both, and `lookup.locate(query)` reports the bucket/position of the key that was actually typed (for a city, the city entry's bucket).
+- Reason: Users naturally search by city; reusing the same table keeps one lookup path and gives the bucket view more keys, so collisions are easier to show.
+- Impact: INTERFACES §5 (`Network.lookup` comment), §5a note; SPEC §6.5; `src/network.py`, `tests/test_network.py` (task C11); `src/gui.py` lookup result (task G11); `lookup.size()`/`keys()`/`bucket_lengths()` now include city keys (real data: 15 facility + 15 city + 4 short-form = 34 keys, so the table resizes from 31 to 67). Refines D-010 ("maps name → graph index").
+
+## D-025 — Cost parameters stay strictly positive
+- Date: 2026-12-12 | Status: Accepted | Source: user ("no", to U6)
+- Decision: `cost_per_ton` keeps raising `ValueError` on any non-positive input, including `other_cost_php_per_km = 0`. No code change.
+- Reason: A real truck always has non-fuel costs; rejecting 0 keeps validation simple and catches typos.
+- Impact: none (confirms INTERFACES §2 as is); task U6 closed.

@@ -4,7 +4,9 @@
 # Description: Headless tests for the GUI's pure logic: projection,
 #              hit-testing, destination filtering, input parsing,
 #              result formatting, and CanvasView on a fake canvas;
-#              both on the fixtures and on the real backend (data/).
+#              both on the fixtures and on the real backend (data/);
+#              Kruskal step log, hash bucket view, matched lookup key
+#              and the diesel recompute session (G8-G11).
 # Group members: Feevol Into
 # ==============================================================
 
@@ -17,11 +19,12 @@ import main
 from src import gui_fixtures
 from src.canvas_view import (CanvasView, compute_bounds, edge_key, edge_label_text,
                              nearest_node, project_point, shorten_segment)
-from src.gui import (config_with_diesel, destination_names, destination_type_for,
-                     format_lookup, format_mst, format_network_summary,
-                     format_route_result, format_supplier_ranking, load_backend,
-                     parse_positive_number, parse_tons, pick_sample_route, same_route,
-                     supplier_names)
+from src.gui import (HIGHLIGHT_MARK, AppSession, bucket_chains, config_with_diesel,
+                     destination_names, destination_type_for, format_bucket_view,
+                     format_kruskal_log, format_kruskal_step, format_lookup, format_mst,
+                     format_network_summary, format_route_result, format_supplier_ranking,
+                     load_backend, matched_key_kind, parse_positive_number, parse_tons,
+                     pick_sample_route, same_route, supplier_names)
 
 
 # --------------------------------------------------------------
@@ -396,6 +399,217 @@ class RealBackendTests(unittest.TestCase):
         # Original network and its MST are untouched.
         self.assertEqual(self.backend.kruskal_mst(self.graph).total_cost, self.mst.total_cost)
         self.assertIsNotNone(dearer.find("Davao Main Supply"))
+
+
+# --------------------------------------------------------------
+# SECTION: Kruskal step-through text (G8)
+# --------------------------------------------------------------
+class KruskalStepTests(unittest.TestCase):
+    def setUp(self):
+        self.backend = load_backend(use_fixtures=True)
+        self.graph = self.backend.network.graph
+        self.mst = self.backend.kruskal_mst(self.graph)
+
+    def _first_step(self, accepted):
+        for index in range(len(self.mst.steps)):
+            if self.mst.steps[index].accepted == accepted:
+                return index, self.mst.steps[index]
+        self.fail("no such step in the fixtures MST")
+
+    def test_added_step(self):
+        index, step = self._first_step(True)
+        lines = format_kruskal_step(self.graph, step, index + 1)
+        name_u = self.graph.name_of(step.edge.u)
+        name_v = self.graph.name_of(step.edge.v)
+        self.assertIn(f"considered {name_u} – {name_v}", lines[0])
+        self.assertIn(f"₱{step.edge.weight:,.2f}/ton", lines[0])
+        self.assertIn("→ added", lines[1])
+        self.assertIn(f"running total ₱{step.running_total:,.2f}/ton", lines[1])
+
+    def test_rejected_step(self):
+        index, step = self._first_step(False)
+        lines = format_kruskal_step(self.graph, step, index + 1)
+        self.assertIn("rejected (would form a cycle)", lines[1])
+
+    def test_log_grows_one_step_at_a_time(self):
+        intro = format_kruskal_log(self.graph, self.mst, -1)
+        self.assertIn(f"step 0 of {len(self.mst.steps)}", intro[0])
+        self.assertNotIn("considered", "\n".join(intro))
+        partial = "\n".join(format_kruskal_log(self.graph, self.mst, 2))
+        self.assertEqual(partial.count("considered"), 3)
+        self.assertNotIn("Done:", partial)
+
+    def test_last_step_shows_total(self):
+        last = len(self.mst.steps) - 1
+        text = "\n".join(format_kruskal_log(self.graph, self.mst, last))
+        self.assertEqual(text.count("considered"), len(self.mst.steps))
+        rejected = len(self.mst.steps) - len(self.mst.edges)
+        self.assertIn(f"Done: {len(self.mst.edges)} corridors added, {rejected} rejected.", text)
+        self.assertIn(f"Total network cost: ₱{self.mst.total_cost:,.2f}/ton", text)
+
+
+# --------------------------------------------------------------
+# SECTION: Hash bucket view (G9)
+# --------------------------------------------------------------
+class BucketViewTests(unittest.TestCase):
+    def setUp(self):
+        self.table = gui_fixtures.FakeHashTable(5)
+        for name in ("Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf"):
+            self.table.put(name, name.lower())
+
+    def _bucket_lines(self, lines):
+        return [line for line in lines if line[2:3] == "["]
+
+    def test_chains_match_the_table(self):
+        chains = bucket_chains(self.table)
+        self.assertEqual([len(chain) for chain in chains], self.table.bucket_lengths())
+        for bucket in range(len(chains)):
+            for position in range(len(chains[bucket])):
+                self.assertEqual(self.table.locate(chains[bucket][position]),
+                                 (bucket, position))
+
+    def test_header_and_one_line_per_bucket(self):
+        lines = format_bucket_view(self.table)
+        text = "\n".join(lines)
+        self.assertIn("Capacity:    5 buckets", text)
+        self.assertIn("Keys stored: 7", text)
+        self.assertIn("Load factor: 1.40", text)
+        longest = max(self.table.bucket_lengths())
+        self.assertIn(f"longest chain: {longest}", text)
+        bucket_lines = self._bucket_lines(lines)
+        self.assertEqual(len(bucket_lines), 5)
+        chains = bucket_chains(self.table)
+        for index in range(5):
+            self.assertTrue(bucket_lines[index].startswith(f"  [{index:>2}] ({len(chains[index])})"))
+            for key in chains[index]:
+                self.assertIn(key, bucket_lines[index])
+        self.assertNotIn(HIGHLIGHT_MARK, text)
+
+    def test_last_lookup_bucket_is_marked(self):
+        bucket, position = self.table.locate("charlie")
+        lines = format_bucket_view(self.table, "  CHARLIE ")
+        marked = [line for line in lines if line.startswith(HIGHLIGHT_MARK)]
+        self.assertEqual(len(marked), 1)
+        self.assertTrue(marked[0].startswith(f"{HIGHLIGHT_MARK}[{bucket:>2}]"))
+        self.assertIn(f"bucket {bucket}, position {position}", "\n".join(lines))
+
+    def test_unknown_highlight_marks_nothing(self):
+        lines = format_bucket_view(self.table, "Zulu")
+        self.assertEqual([l for l in lines if l.startswith(HIGHLIGHT_MARK)], [])
+
+    def test_real_lookup_counts_come_from_the_table(self):
+        lookup = load_backend("data").network.lookup
+        lines = format_bucket_view(lookup, "Davao Main Supply")
+        bucket_lines = self._bucket_lines(lines)
+        self.assertEqual(len(bucket_lines), lookup.capacity())
+        self.assertIn(f"Keys stored: {lookup.size()}", "\n".join(lines))
+        shown = sum(len(chain) for chain in bucket_chains(lookup))
+        self.assertEqual(shown, lookup.size())
+
+
+# --------------------------------------------------------------
+# SECTION: Matched lookup key (G11, D-024)
+# --------------------------------------------------------------
+class MatchedKeyTests(unittest.TestCase):
+    def setUp(self):
+        self.network = load_backend(use_fixtures=True).network
+        self.lookup = self.network.lookup
+
+    def test_facility_query(self):
+        query = "  davao   MAIN supply "
+        info = self.network.find(query)
+        location = self.lookup.locate(query)
+        self.assertEqual(matched_key_kind(query, info), "facility name")
+        text = "\n".join(format_lookup(info, location, matched_key=query))
+        self.assertIn('Matched key: "davao MAIN supply" (facility name) → Davao Main Supply',
+                      text)
+        self.assertIn(f"Bucket {location[0]}, position {location[1]}", text)
+
+    def test_city_query(self):
+        for query in ("Davao", " DAVAO   city "):
+            info = self.network.find(query)
+            self.assertIsNotNone(info, query)
+            self.assertEqual(info.record.name, "Davao Main Supply")
+            location = self.lookup.locate(query)
+            self.assertNotEqual(location, self.lookup.locate("Davao Main Supply"))
+            self.assertEqual(matched_key_kind(query, info), "city")
+            text = "\n".join(format_lookup(info, location, matched_key=query))
+            self.assertIn(f'"{" ".join(query.split())}" (city) → Davao Main Supply', text)
+            self.assertIn(f"Bucket {location[0]}, position {location[1]}", text)
+
+    def test_facility_name_wins_over_city(self):
+        table = gui_fixtures.FakeHashTable(7)
+        table.put("Mati", "facility")
+        for key in gui_fixtures.city_keys("Mati"):
+            if not table.contains(key):
+                table.put(key, "city")
+        self.assertEqual(table.get("mati"), "facility")
+        self.assertEqual(gui_fixtures.city_keys("Davao City"), ["Davao City", "Davao"])
+
+    def test_without_matched_key_no_line(self):
+        info = self.network.find("Mati Coastal Project")
+        text = "\n".join(format_lookup(info, None))
+        self.assertNotIn("Matched key", text)
+
+    def test_real_city_query_if_available(self):
+        network = load_backend("data").network
+        info = network.find("Davao City")
+        if info is None:
+            self.skipTest("city keys (C11) not in the real network yet")
+        location = network.lookup.locate("Davao City")
+        text = "\n".join(format_lookup(info, location, matched_key="Davao City"))
+        self.assertIn("(city) →", text)
+        self.assertIn(f"Bucket {location[0]}, position {location[1]}", text)
+
+
+# --------------------------------------------------------------
+# SECTION: Diesel recompute end-to-end (G10, D-018)
+# --------------------------------------------------------------
+class DieselRecomputeTests(unittest.TestCase):
+    def _check(self, backend, supplier, destination):
+        session = AppSession(backend)
+        original = session.network
+        old_weights = [edge.weight for edge in original.graph.edge_list()]
+        old_comparison, _lines = session.run_route(supplier, destination, 5.0)
+        old_mst_total = session.mst.total_cost
+        price = original.config.diesel_price_php_per_liter + 20.0
+
+        lines, comparison = session.recompute_diesel(price)
+
+        self.assertIsNot(session.network, original)
+        self.assertEqual(session.network.config.diesel_price_php_per_liter, price)
+        self.assertEqual(original.config.diesel_price_php_per_liter, price - 20.0)
+        self.assertEqual([edge.weight for edge in original.graph.edge_list()], old_weights)
+        self.assertGreater(session.mst.total_cost, old_mst_total)
+        self.assertEqual(session.last_route, (supplier, destination, 5.0))
+        self.assertIsNotNone(comparison)
+        self.assertGreater(comparison.cheapest.total_cost, old_comparison.cheapest.total_cost)
+        text = "\n".join(lines)
+        self.assertIn(f"Diesel price set to ₱{price:,.2f}/L", text)
+        self.assertIn(f"New contracted network cost: ₱{session.mst.total_cost:,.2f}/ton", text)
+        self.assertIn(f"CHEAPEST ROUTE: {supplier} → {destination}", text)
+        self.assertIsNotNone(session.network.find(supplier))
+
+    def test_fixtures(self):
+        self._check(load_backend(use_fixtures=True), "Davao Main Supply",
+                    "Butuan Hardware Branch")
+
+    def test_real(self):
+        self._check(load_backend("data"), "Davao Main Supply", "Butuan Branch")
+
+    def test_recompute_without_route(self):
+        session = AppSession(load_backend(use_fixtures=True))
+        lines, comparison = session.recompute_diesel(45.0)
+        self.assertIsNone(comparison)
+        self.assertIsNotNone(session.mst)
+        self.assertNotIn("CHEAPEST ROUTE", "\n".join(lines))
+
+    def test_bad_price_keeps_network(self):
+        session = AppSession(load_backend(use_fixtures=True))
+        original = session.network
+        with self.assertRaises(ValueError):
+            parse_positive_number("-3", "Diesel price")
+        self.assertIs(session.network, original)
 
 
 class SelftestTests(unittest.TestCase):

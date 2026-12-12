@@ -96,6 +96,19 @@ class TestSerializersRealData(unittest.TestCase):
         self.assertEqual((data["bucket_index"], data["chain_position"]),
                          self.network.lookup.locate("Butuan Branch"))
 
+    def test_lookup_to_json_matched_key_kind(self):
+        facility = lookup_to_json(self.network, "  butuan   BRANCH ")
+        self.assertEqual(facility["matched_key_kind"], "facility")
+        city = lookup_to_json(self.network, " DAVAO ")
+        self.assert_json_round_trip(city)
+        self.assertEqual(city["matched_key_kind"], "city")
+        self.assertEqual(city["name"], "Davao Main Supply")
+        self.assertEqual(city["normalized_key"], "davao")
+        self.assertEqual((city["bucket_index"], city["chain_position"]),
+                         self.network.lookup.locate(" DAVAO "))
+        self.assertNotEqual((city["bucket_index"], city["chain_position"]),
+                            self.network.lookup.locate("Davao Main Supply"))
+
     def test_lookup_to_json_unknown_name(self):
         self.assertIsNone(lookup_to_json(self.network, "Nowhere Depot"))
 

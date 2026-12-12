@@ -117,8 +117,10 @@ def comparison_to_json(graph, comparison):
 # SECTION: Hash table lookup (demo of where a name is stored)
 # --------------------------------------------------------------
 def lookup_to_json(network, name):
-    """Find `name` through the hash table; None if unknown.
-    bucket_index / chain_position show where the key sits, for the demo."""
+    """Find `name` (facility or city) through the hash table; None if unknown.
+    bucket_index / chain_position show where the TYPED key sits, for the demo.
+    matched_key_kind is "facility" when the query is the facility name itself,
+    otherwise "city" (D-024)."""
     info = network.find(name)
     location = network.lookup.locate(name)
     if info is None or location is None:
@@ -126,7 +128,11 @@ def lookup_to_json(network, name):
     bucket_index, chain_position = location
     result = node_to_json(info)
     result["query"] = name
-    result["normalized_key"] = network.lookup.normalize_key(name)
+    normalized_query = network.lookup.normalize_key(name)
+    normalized_facility = network.lookup.normalize_key(info.record.name)
+    result["normalized_key"] = normalized_query
+    result["matched_key_kind"] = ("facility" if normalized_query == normalized_facility
+                                  else "city")
     result["bucket_index"] = int(bucket_index)
     result["chain_position"] = int(chain_position)
     result["capacity"] = int(network.lookup.capacity())

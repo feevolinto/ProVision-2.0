@@ -197,6 +197,17 @@ class FakeGraph:
 # --------------------------------------------------------------
 # SECTION: Fake network (same attributes as src.network.Network)
 # --------------------------------------------------------------
+FAKE_LOOKUP_CAPACITY = 17      # 7 facility + 7 city + 1 short city key
+
+
+def city_keys(city):
+    """'Davao City' -> ['Davao City', 'Davao']; 'Tagum' -> ['Tagum']."""
+    keys = [city]
+    if city.endswith(" City") and len(city) > len(" City"):
+        keys.append(city[:-len(" City")])
+    return keys
+
+
 class FakeNodeInfo:
     def __init__(self, index, record):
         self.index = index
@@ -209,10 +220,17 @@ class FakeNetwork:
         self.edges = edges
         self.config = config
         self.graph = FakeGraph()
-        self.lookup = FakeHashTable()
+        self.lookup = FakeHashTable(FAKE_LOOKUP_CAPACITY)
         for record in nodes:
             index = self.graph.add_node(record.name)
             self.lookup.put(record.name, FakeNodeInfo(index, record))
+        # D-024: city names (and "X City" -> "X") are extra keys for the
+        # same NodeInfo, added only if not already a key (facility wins).
+        for record in nodes:
+            info = self.lookup.get(record.name)
+            for city_key in city_keys(record.city):
+                if not self.lookup.contains(city_key):
+                    self.lookup.put(city_key, info)
         for edge_record in edges:
             u = self.lookup.get(edge_record.from_name).index
             v = self.lookup.get(edge_record.to_name).index
