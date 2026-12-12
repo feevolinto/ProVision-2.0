@@ -126,3 +126,9 @@ Entry format:
 - Decision: The Lead initialises a git repo, commits the kit, optionally creates a **private** GitHub repo only with the user's yes, and opens the project in VS Code. Work continues in VS Code (Claude Code in its terminal via `claude --continue`, or the Claude Code extension). The Lead commits after every passing gate and tags phase milestones.
 - Reason: Rollback safety and a comfortable editor for reviewing and explaining code.
 - Impact: CLAUDE.md §5; `.gitignore`; `.vscode/*`; task S3.
+
+## D-020 — Workspace repo, push policy and interpreter
+- Date: 2026-12-12 | Status: Accepted | Source: user
+- Decision: The workspace is the existing git repo `ProVision 2.0`, which already has GitHub remote `origin` = `feevolinto/ProVision-2.0`; the user said yes to pushing after each passing gate. On this machine the interpreter is `python3` (Python 3.14; `python` is not on PATH), so gate commands run with `python3`. `tests/__init__.py` exists (Lead-created) so unittest discovery with `-t .` works.
+- Reason: Records the actual environment so the gate commands and push step are unambiguous. Refines D-019 (no new GitHub repo is created).
+- Impact: SPEC §12; TASKS S3; CLAUDE.md §4.4/§5.1 commands (Lead-owned) should read `python3`.

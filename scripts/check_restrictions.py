@@ -4,7 +4,7 @@
 # Description: Checks project code against the course restrictions:
 #              forbidden imports, no dict/set in data-structure and
 #              algorithm files, and header comments in every file.
-# Group members: [YOUR NAME]
+# Group members: Feevol Into
 # ==============================================================
 
 import ast

@@ -1,0 +1,23 @@
+from_name,to_name,distance_km,verified
+Davao Main Supply,Tagum Branch,55,false
+Davao Main Supply,General Santos Supply Yard,150,false
+Davao Main Supply,Kidapawan Project Site,110,false
+Davao Main Supply,Valencia Depot,155,false
+Tagum Branch,Mati Project Site,110,false
+Tagum Branch,Butuan Branch,245,false
+Mati Project Site,Butuan Branch,330,false
+Butuan Branch,Surigao Project Site,115,false
+Butuan Branch,Cagayan de Oro Supply Hub,195,false
+Cagayan de Oro Supply Hub,Iligan Branch,90,false
+Cagayan de Oro Supply Hub,Valencia Depot,115,false
+Iligan Branch,Pagadian Depot,145,false
+Iligan Branch,Dipolog Project Site,230,false
+Pagadian Depot,Dipolog Project Site,150,false
+Pagadian Depot,Zamboanga Branch,275,false
+Dipolog Project Site,Zamboanga Branch,330,false
+Pagadian Depot,Cotabato Depot,230,false
+Cotabato Depot,Kidapawan Project Site,110,false
+Cotabato Depot,Koronadal Branch,125,false
+Koronadal Branch,General Santos Supply Yard,55,false
+Kidapawan Project Site,Valencia Depot,180,false
+General Santos Supply Yard,Kidapawan Project Site,165,false

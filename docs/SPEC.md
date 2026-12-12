@@ -1,6 +1,6 @@
 # SPEC — Mindanao Construction Supply Network Mapping System
 
-Owner: `project-manager`. Last updated from decisions D-001 to D-019.
+Owner: `project-manager`. Last updated from decisions D-001 to D-020.
 
 ## 1. Problem statement
 A construction company is setting up a materials distribution network across mainland Mindanao. Hardware **suppliers** send materials to company **branches** (restock) and to **project sites**, sometimes through **depots**. The company must:
@@ -120,7 +120,7 @@ Data flow: files → `data_loader` → `cost_model` (weights) → `network.build
 # Mindanao Construction Supply Network Mapping System
 # File:        <file name>
 # Description: <one or two lines>
-# Group members: [YOUR NAME]
+# Group members: Feevol Into
 # ==============================================================
 ```
 Inside files, separate sections like:
@@ -141,3 +141,5 @@ The course build is Tkinter. A later web version reuses everything in `src/` exc
 
 ## 12. Development environment (D-019)
 Git repo (local, optional private GitHub remote with user approval), VS Code with run configs in `.vscode/`, Claude Code run from VS Code's terminal or extension. Lead commits after every passing gate. See `CLAUDE.md §5`.
+
+Workspace (D-020): the existing git repo `ProVision 2.0`, remote `origin` = `feevolinto/ProVision-2.0`; the Lead pushes after every passing gate. On this machine the interpreter is `python3` (Python 3.14; `python` is not on PATH), so every gate and run command uses `python3` (e.g. `python3 -m unittest discover -s tests -t . -v`, `python3 main.py --selftest`). `tests/__init__.py` exists so discovery with `-t .` works.

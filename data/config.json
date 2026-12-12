@@ -1,0 +1,7 @@
+{
+  "diesel_price_php_per_liter": 60.0,
+  "truck_km_per_liter": 3.5,
+  "other_cost_php_per_km": 25.0,
+  "payload_tons": 15.0,
+  "_notes": "All values are placeholder estimates (D-016). diesel_price_php_per_liter = 60.0 is a PLACEHOLDER: update it to the current DOE Mindanao diesel price before the demo. truck_km_per_liter (10-wheeler), other_cost_php_per_km (driver, tolls, wear) and payload_tons (10-wheeler) are estimates to verify."
+}

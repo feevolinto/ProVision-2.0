@@ -5,9 +5,9 @@ Owner: `project-manager`. Status: `todo` · `doing` · `done` · `blocked`. Dev 
 ## Phase 0 — Setup
 | ID | Owner | Task | Status |
 |---|---|---|---|
-| S1 | lead | Create `src/__init__.py` with header; confirm `scripts/check_restrictions.py` runs | todo |
-| S2 | project-manager | Consistency pass on DECISIONS/SPEC/INTERFACES/TASKS; produce Phase 1 brief | todo |
-| S3 | lead | Repo + VS Code setup per CLAUDE.md §5.1 (git init, first commit, optional private GitHub, `code .`) | todo |
+| S1 | lead | Create `src/__init__.py` with header; confirm `scripts/check_restrictions.py` runs | done |
+| S2 | project-manager | Consistency pass on DECISIONS/SPEC/INTERFACES/TASKS; produce Phase 1 brief | done |
+| S3 | lead | Repo + VS Code setup per CLAUDE.md §5.1 (git init, first commit, optional private GitHub, `code .`) — existing repo + remote, see D-020 | done |
 
 ## Phase 1 — Parallel build
 ### dev-core
@@ -44,7 +44,7 @@ Owner: `project-manager`. Status: `todo` · `doing` · `done` · `blocked`. Dev 
 ## Phase 2 — Integration
 | ID | Owner | Task | Status |
 |---|---|---|---|
-| G7 | dev-gui | Switch to real `build_network` + kruskal/routing; fixtures only via `--fixtures` flag | todo |
+| G7 | dev-gui | Switch to real `build_network` + kruskal/routing; fixtures only via `--fixtures` flag; wire Contracted (MST) panel, route comparison (D-002) and cheapest-supplier finder (SPEC §6.4, D-014a) | todo |
 | A7 | dev-algorithms | Run algorithm tests against real `Graph` as well as FakeGraph | todo |
 | C8 | dev-core | Real dataset connected; print weight table for review | todo |
 | C9 | dev-core | `src/serializers.py` per INTERFACES §5a + `tests/test_serializers.py` (output passes `json.dumps`) | todo |
@@ -54,7 +54,7 @@ Owner: `project-manager`. Status: `todo` · `doing` · `done` · `blocked`. Dev 
 | ID | Owner | Task | Status |
 |---|---|---|---|
 | G8 | dev-gui | Kruskal step-through (D-015a) | todo |
-| G9 | dev-gui | Hash bucket view (D-015c) + order total (D-015b) | todo |
+| G9 | dev-gui | Hash bucket view (D-015c). (Order quantity/order total is core per SPEC §6.3 — built in G4 + A6 `order_total`) | todo |
 | G10 | dev-gui | Diesel price recompute end-to-end via `network.reweighted()` (D-014b, D-018) | todo |
 | P1 | project-manager | `docs/DEMO_SCRIPT.md`: 5-min walkthrough + per-file "explain this" notes | todo |
 | L2 | lead | Final gate; list `verified=false` edges for the user | todo |
@@ -62,7 +62,7 @@ Owner: `project-manager`. Status: `todo` · `doing` · `done` · `blocked`. Dev 
 ## Needs the user
 | ID | Item | Status |
 |---|---|---|
-| U1 | Provide your name for header comments | todo |
+| U1 | Provide your name for header comments ("Feevol Into") | done |
 | U2 | Verify each corridor distance in Google Maps, set `verified=true` | todo |
 | U3 | Set the current diesel price in `data/config.json` | todo |
 | U4 | Ask instructor about `sorted()` (D-012) | todo |

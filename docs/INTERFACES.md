@@ -37,7 +37,7 @@ def load_config(path: str) -> CostConfig
 ```
 File formats:
 - `data/nodes.csv` header: `name,node_type,city,province,lat,lon,materials,stock_capacity_tons`
-- `data/edges.csv` header: `from_name,to_name,distance_km,verified`  (`verified` is `true`/`false`)
+- `data/edges.csv` header: `from_name,to_name,distance_km,verified`  (`verified` is `true`/`false`; `from_name`/`to_name` must equal a `name` (facility name) in `nodes.csv`, not the city)
 - `data/config.json` keys: the four `CostConfig` fields, plus optional `"_notes"` (ignored)
 
 ## §2 `src/cost_model.py` (dev-core)

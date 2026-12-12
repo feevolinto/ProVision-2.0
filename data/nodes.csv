@@ -1,0 +1,16 @@
+name,node_type,city,province,lat,lon,materials,stock_capacity_tons
+Davao Main Supply,Supplier,Davao City,Davao del Sur,7.0731,125.6128,cement;steel bars;plywood;hollow blocks;GI sheets;sand;gravel,5000
+Cagayan de Oro Supply Hub,Supplier,Cagayan de Oro,Misamis Oriental,8.4542,124.6319,cement;steel bars;plywood;hollow blocks;GI sheets;PVC pipes,4500
+General Santos Supply Yard,Supplier,General Santos,South Cotabato,6.1164,125.1716,cement;steel bars;hollow blocks;GI sheets;paint,4000
+Butuan Branch,Branch,Butuan,Agusan del Norte,8.9475,125.5406,cement;plywood;GI sheets;nails;paint,800
+Iligan Branch,Branch,Iligan,Lanao del Norte,8.2280,124.2452,cement;steel bars;hollow blocks;nails,750
+Zamboanga Branch,Branch,Zamboanga City,Zamboanga del Sur,6.9214,122.0790,cement;plywood;GI sheets;PVC pipes;paint,900
+Tagum Branch,Branch,Tagum,Davao del Norte,7.4478,125.8078,cement;steel bars;plywood;nails,600
+Koronadal Branch,Branch,Koronadal,South Cotabato,6.5008,124.8469,cement;hollow blocks;GI sheets;PVC pipes,550
+Valencia Depot,Depot,Valencia,Bukidnon,7.9064,125.0942,cement;steel bars;hollow blocks;sand;gravel,2500
+Cotabato Depot,Depot,Cotabato City,Maguindanao del Norte,7.2236,124.2464,cement;steel bars;plywood;GI sheets,2200
+Pagadian Depot,Depot,Pagadian,Zamboanga del Sur,7.8257,123.4370,cement;steel bars;hollow blocks;plywood,2000
+Mati Project Site,Project site,Mati,Davao Oriental,6.9551,126.2166,cement;steel bars;hollow blocks;GI sheets,300
+Surigao Project Site,Project site,Surigao City,Surigao del Norte,9.7843,125.4888,cement;steel bars;plywood;sand;gravel,350
+Dipolog Project Site,Project site,Dipolog,Zamboanga del Norte,8.5872,123.3409,cement;hollow blocks;GI sheets;PVC pipes,250
+Kidapawan Project Site,Project site,Kidapawan,Cotabato,7.0083,125.0894,cement;steel bars;plywood;GI sheets;paint,280
