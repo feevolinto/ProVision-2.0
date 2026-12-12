@@ -1,13 +1,14 @@
 # ==============================================================
 # Mindanao Construction Supply Network Mapping System
 # File:        tests/test_kruskal.py
-# Description: Unit tests for src/kruskal.py (A3), run on FakeGraph.
+# Description: Unit tests for src/kruskal.py (A3), run on FakeGraph and the real Graph (A7).
 # Group members: Feevol Into
 # ==============================================================
 
 import unittest
 
 from src.kruskal import kruskal_mst, order_edges
+from src.graph import Graph
 from tests.fake_graph import FakeGraph, build_graph, demo_graph
 
 # CLRS Figure 23.4 (a..i = 0..8); known MST weight 37.
@@ -65,6 +66,11 @@ class TestKruskal(unittest.TestCase):
         before = [(e.u, e.v, e.weight) for e in graph.edge_list()]
         kruskal_mst(graph)
         self.assertEqual([(e.u, e.v, e.weight) for e in graph.edge_list()], before)
+
+
+class TestKruskalRealGraph(TestKruskal):
+    """Same tests, run on the real src.graph.Graph (A7)."""
+    graph_class = Graph
 
 
 if __name__ == "__main__":

@@ -1,14 +1,17 @@
 # ==============================================================
 # Mindanao Construction Supply Network Mapping System
 # File:        tests/test_routing.py
-# Description: Unit tests for src/routing.py (A6), run on FakeGraph.
+# Description: Unit tests for src/routing.py (A6), run on FakeGraph and the real Graph (A7).
 # Group members: Feevol Into
 # ==============================================================
 
+import os
 import unittest
 
 from src.kruskal import kruskal_mst
+from src.network import build_network
 from src.routing import cheapest_supplier, compare_routes, order_total
+from src.graph import Graph
 from tests.fake_graph import FakeGraph, build_graph, demo_graph
 
 
@@ -62,6 +65,52 @@ class TestRouting(unittest.TestCase):
         self.assertEqual(order_total(path, 1), 360.0)
         with self.assertRaises(ValueError):
             order_total(path, 0)
+
+
+class TestRoutingRealGraph(TestRouting):
+    """Same tests, run on the real src.graph.Graph (A7)."""
+    graph_class = Graph
+
+
+DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+
+
+class TestRealNetwork(unittest.TestCase):
+    """Kruskal and compare_routes on the real data/ files (A7)."""
+
+    def setUp(self):
+        self.network = build_network(DATA_DIR)
+        self.graph = self.network.graph
+        self.mst = kruskal_mst(self.graph)
+
+    def test_mst_spans_every_node(self):
+        self.assertEqual(self.graph.node_count(), 15)
+        self.assertEqual(len(self.mst.edges), 14)
+        self.assertEqual(self.mst.total_cost, sum(e.weight for e in self.mst.edges))
+
+    def test_contracted_never_cheaper_for_every_supplier(self):
+        suppliers = self.network.indices_of_type("Supplier")
+        self.assertTrue(suppliers)
+        for s in suppliers:
+            for t in range(self.graph.node_count()):
+                if t == s:
+                    continue
+                result = compare_routes(self.graph, self.mst, s, t)
+                self.assertIsNotNone(result.cheapest)
+                self.assertIsNotNone(result.contracted_only)
+                self.assertGreaterEqual(result.contracted_only.total_cost + 1e-9,
+                                        result.cheapest.total_cost)
+                self.assertGreaterEqual(result.extra_cost, 0)
+                # Contracted path may only use MST corridors.
+                for edge in result.contracted_only.edges:
+                    self.assertTrue(any(edge.u == m.u and edge.v == m.v
+                                        for m in self.mst.edges))
+
+    def test_graph_not_modified(self):
+        before = [(e.u, e.v, e.weight) for e in self.graph.edge_list()]
+        kruskal_mst(self.graph)
+        compare_routes(self.graph, self.mst, 0, self.graph.node_count() - 1)
+        self.assertEqual([(e.u, e.v, e.weight) for e in self.graph.edge_list()], before)
 
 
 if __name__ == "__main__":

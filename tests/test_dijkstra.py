@@ -1,7 +1,7 @@
 # ==============================================================
 # Mindanao Construction Supply Network Mapping System
 # File:        tests/test_dijkstra.py
-# Description: Unit tests for src/dijkstra.py (A5), run on FakeGraph.
+# Description: Unit tests for src/dijkstra.py (A5), run on FakeGraph and the real Graph (A7).
 # Group members: Feevol Into
 # ==============================================================
 
@@ -9,6 +9,7 @@ import math
 import unittest
 
 from src.dijkstra import dijkstra, reconstruct_path, shortest_path
+from src.graph import Graph
 from tests.fake_graph import FakeGraph, build_graph, demo_graph
 
 
@@ -50,6 +51,11 @@ class TestDijkstra(unittest.TestCase):
     def test_bad_source(self):
         with self.assertRaises(IndexError):
             dijkstra(demo_graph(self.graph_class), 99)
+
+
+class TestDijkstraRealGraph(TestDijkstra):
+    """Same tests, run on the real src.graph.Graph (A7)."""
+    graph_class = Graph
 
 
 if __name__ == "__main__":

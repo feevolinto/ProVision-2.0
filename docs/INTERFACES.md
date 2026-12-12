@@ -119,6 +119,11 @@ def lookup_to_json(network: Network, name: str) -> dict | None   # includes buck
 ```
 Uses only attribute access on algorithm results, so it does not import `src.kruskal`/`src.routing` at module level (type hints under `TYPE_CHECKING`).
 
+Note (Phase 2, no signature change): the implemented functions return these extra keys, which consumers may rely on:
+- `path_to_json` adds `node_indices` (list of int, same order as the node names).
+- `mst_to_json` adds `steps` (the Kruskal step records, for the D-015a step-through).
+- `lookup_to_json` adds `query` (the name as typed), `normalized_key` (output of `HashTable.normalize_key`) and `capacity` (table capacity, for the D-015c bucket view).
+
 ## §6 `src/union_find.py` (dev-algorithms)
 ```python
 class UnionFind:

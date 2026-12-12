@@ -3,11 +3,16 @@
 # File:        tests/test_gui_logic.py
 # Description: Headless tests for the GUI's pure logic: projection,
 #              hit-testing, destination filtering, input parsing,
-#              result formatting, and CanvasView on a fake canvas.
+#              result formatting, and CanvasView on a fake canvas;
+#              both on the fixtures and on the real backend (data/).
 # Group members: Feevol Into
 # ==============================================================
 
+import contextlib
+import io
 import unittest
+
+import main
 
 from src import gui_fixtures
 from src.canvas_view import (CanvasView, compute_bounds, edge_key, edge_label_text,
@@ -15,7 +20,8 @@ from src.canvas_view import (CanvasView, compute_bounds, edge_key, edge_label_te
 from src.gui import (config_with_diesel, destination_names, destination_type_for,
                      format_lookup, format_mst, format_network_summary,
                      format_route_result, format_supplier_ranking, load_backend,
-                     parse_positive_number, parse_tons, same_route, supplier_names)
+                     parse_positive_number, parse_tons, pick_sample_route, same_route,
+                     supplier_names)
 
 
 # --------------------------------------------------------------
@@ -263,6 +269,155 @@ class CanvasViewTests(unittest.TestCase):
         self.view.set_network(cheaper)
         self.assertIs(self.view.network, cheaper)
         self.assertEqual(len(self.view.positions), len(cheaper.nodes))
+
+
+# --------------------------------------------------------------
+# SECTION: Real backend (data/), headless
+# --------------------------------------------------------------
+class RealBackendTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.backend = load_backend("data", use_fixtures=False)
+        cls.network = cls.backend.network
+        cls.graph = cls.network.graph
+        cls.mst = cls.backend.kruskal_mst(cls.graph)
+
+    def _index(self, name):
+        info = self.network.find(name)
+        self.assertIsNotNone(info, name)
+        return info.index
+
+    def test_real_backend_is_used(self):
+        self.assertNotIn("FIXTURES", self.backend.source_label)
+        self.assertNotIsInstance(self.network, gui_fixtures.FakeNetwork)
+
+    def test_summary_counts(self):
+        text = "\n".join(format_network_summary(self.network, self.backend.source_label))
+        self.assertIn("Nodes:      15", text)
+        self.assertIn("Corridors:  22", text)
+        self.assertIn("Connected:  yes", text)
+        self.assertIn("Suppliers:     3", text)
+        self.assertIn("Project sites: 4", text)
+
+    def test_dropdowns(self):
+        self.assertEqual(supplier_names(self.network),
+                         ["Cagayan de Oro Supply Hub", "Davao Main Supply",
+                          "General Santos Supply Yard"])
+        self.assertEqual(len(destination_names(self.network, "Branch restock")), 5)
+        self.assertEqual(destination_names(self.network, "Project site"),
+                         ["Dipolog Project Site", "Kidapawan Project Site",
+                          "Mati Project Site", "Surigao Project Site"])
+
+    def test_mst_text(self):
+        lines = format_mst(self.graph, self.mst)
+        self.assertIn("14 of 22", lines[0])
+        text = "\n".join(lines)
+        self.assertIn(f"Total network cost: ₱{self.mst.total_cost:,.2f}/ton", text)
+        self.assertIn(f"{self.mst.total_distance_km:,.1f} km", text)
+
+    def test_route_where_contracted_differs(self):
+        source = self._index("Davao Main Supply")
+        target = self._index("Butuan Branch")
+        comparison = self.backend.compare_routes(self.graph, self.mst, source, target)
+        self.assertFalse(same_route(comparison.cheapest, comparison.contracted_only))
+        total = self.backend.order_total(comparison.cheapest, 10.0)
+        text = "\n".join(format_route_result(self.graph, comparison, 10.0, total))
+        self.assertIn("CHEAPEST ROUTE: Davao Main Supply → Butuan Branch", text)
+        self.assertIn("Davao Main Supply → Tagum Branch", text)
+        self.assertIn(f"= ₱{total:,.2f} total", text)
+        self.assertIn("Contracted-only route (dashed on map)", text)
+        self.assertIn(f"+₱{comparison.extra_cost:,.2f}", text)
+        self.assertGreater(comparison.extra_cost, 0)
+
+    def test_pick_sample_route_prefers_a_difference(self):
+        supplier, destination, comparison = pick_sample_route(
+            self.network, self.mst, self.backend.compare_routes)
+        self.assertIsNotNone(self.network.find(supplier))
+        self.assertIsNotNone(self.network.find(destination))
+        self.assertFalse(same_route(comparison.cheapest, comparison.contracted_only))
+
+    def test_supplier_ranking(self):
+        target = self._index("Koronadal Branch")
+        suppliers = self.network.indices_of_type("Supplier")
+        ranking = self.backend.cheapest_supplier(self.graph, target, suppliers)
+        self.assertEqual(len(ranking), 3)
+        lines = format_supplier_ranking(self.graph, target, ranking, 2.0,
+                                        self.backend.order_total)
+        self.assertIn("1. General Santos Supply Yard", lines[2])
+        self.assertIn("/ton", lines[3])
+        self.assertIn("km", lines[3])
+        # Every ranked path runs supplier -> destination.
+        for supplier, path in ranking:
+            self.assertEqual(path.node_indices[0], supplier)
+            self.assertEqual(path.node_indices[-1], target)
+
+    def test_order_total_rejects_zero_tons(self):
+        source = self._index("Davao Main Supply")
+        target = self._index("Tagum Branch")
+        comparison = self.backend.compare_routes(self.graph, self.mst, source, target)
+        with self.assertRaises(ValueError):
+            self.backend.order_total(comparison.cheapest, 0)
+
+    def test_lookup_messy_name(self):
+        info = self.network.find("  general   SANTOS supply yard ")
+        self.assertIsNotNone(info)
+        location = self.network.lookup.locate(info.record.name)
+        text = "\n".join(format_lookup(info, location))
+        self.assertIn("General Santos, South Cotabato", text)
+        self.assertIn(f"Bucket {location[0]}, position {location[1]}", text)
+        self.assertIsNone(self.network.find("Nowhere Branch"))
+
+    def test_canvas_highlights_by_edge_key(self):
+        # The contracted-only route lives on a subgraph with NEW Edge
+        # objects; drawing must still work (matched by indices).
+        from src.canvas_view import CONTRACTED_COLOUR, MST_COLOUR
+        canvas = FakeCanvas()
+        view = CanvasView(canvas, self.network)
+        view.draw_network()
+        view.highlight_mst(self.mst)
+        teal = [line for line in canvas.lines_with_colour(MST_COLOUR)
+                if line[2].get("width") == 5]
+        self.assertEqual(len(teal), 14 + 1)               # + legend sample
+        source = self._index("Davao Main Supply")
+        target = self._index("Butuan Branch")
+        comparison = self.backend.compare_routes(self.graph, self.mst, source, target)
+        view.clear_highlights()
+        view.highlight_path(comparison.contracted_only, "contracted")
+        legs = len(comparison.contracted_only.edges)
+        self.assertEqual(len(canvas.lines_with_colour(CONTRACTED_COLOUR)), legs + 1)
+
+    def test_diesel_recompute_real(self):
+        config = self.network.config
+        dearer = self.network.reweighted(config_with_diesel(config, config.diesel_price_php_per_liter + 20))
+        self.assertIsNot(dearer, self.network)
+        self.assertEqual(dearer.config.truck_km_per_liter, config.truck_km_per_liter)
+        new_mst = self.backend.kruskal_mst(dearer.graph)
+        self.assertGreater(new_mst.total_cost, self.mst.total_cost)
+        # Original network and its MST are untouched.
+        self.assertEqual(self.backend.kruskal_mst(self.graph).total_cost, self.mst.total_cost)
+        self.assertIsNotNone(dearer.find("Davao Main Supply"))
+
+
+class SelftestTests(unittest.TestCase):
+    def _run(self, argv):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = main.main(argv)
+        return code, output.getvalue()
+
+    def test_selftest_real(self):
+        code, text = self._run(["--selftest"])
+        self.assertEqual(code, 0, text)
+        self.assertIn("Nodes:      15", text)
+        self.assertIn("Corridors:  22", text)
+        self.assertIn("Contracted-only route", text)
+        self.assertIn("CHEAPEST SUPPLIER", text)
+        self.assertIn("SELF-TEST PASSED", text)
+
+    def test_selftest_fixtures(self):
+        code, text = self._run(["--selftest", "--fixtures"])
+        self.assertEqual(code, 0, text)
+        self.assertIn("FIXTURES", text)
 
 
 if __name__ == "__main__":

@@ -21,10 +21,10 @@ from src import gui
 # --------------------------------------------------------------
 # SECTION: Phase switch
 # --------------------------------------------------------------
-# Phase 1: the real core (build_network, kruskal, routing) is being
-# written in parallel, so the app always uses src/gui_fixtures.py.
-# Phase 2 (G7): set this to True; fixtures then only run with --fixtures.
-USE_REAL_CORE = False
+# Phase 2 (G7): the app uses the real core (build_network, kruskal_mst,
+# compare_routes, cheapest_supplier, order_total). The small fake
+# network in src/gui_fixtures.py is only used with --fixtures.
+USE_REAL_CORE = True
 
 
 # --------------------------------------------------------------
@@ -47,17 +47,26 @@ def run_selftest(backend):
     if len(mst.edges) != graph.node_count() - 1:
         raise RuntimeError("MST does not have n - 1 edges")
 
-    # Sample route: first supplier -> first branch, both found by name
+    # Sample route: a supplier/destination pair where the contracted-only
+    # route differs from the cheapest one (if any), found by name
     # through the hash table like the GUI does.
-    supplier_name = gui.supplier_names(network)[0]
-    destination_name = gui.destination_names(network, "Branch restock")[0]
-    source = network.find(supplier_name).index
-    target = network.find(destination_name).index
+    sample = gui.pick_sample_route(network, mst, backend.compare_routes)
+    if sample is None:
+        raise RuntimeError("no supplier/destination pair to test")
+    _supplier_name, destination_name, comparison = sample
     tons = 10.0
-    comparison = backend.compare_routes(graph, mst, source, target)
     total = backend.order_total(comparison.cheapest, tons)
     print()
     for line in gui.format_route_result(graph, comparison, tons, total):
+        print(line)
+
+    # Cheapest supplier for the same destination.
+    target = network.find(destination_name).index
+    ranking = backend.cheapest_supplier(graph, target, network.indices_of_type("Supplier"))
+    if not ranking:
+        raise RuntimeError("no supplier reaches the sample destination")
+    print()
+    for line in gui.format_supplier_ranking(graph, target, ranking, tons, backend.order_total):
         print(line)
     print()
     print("SELF-TEST PASSED")

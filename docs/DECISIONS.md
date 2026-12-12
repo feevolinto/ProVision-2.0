@@ -132,3 +132,9 @@ Entry format:
 - Decision: The workspace is the existing git repo `ProVision 2.0`, which already has GitHub remote `origin` = `feevolinto/ProVision-2.0`; the user said yes to pushing after each passing gate. On this machine the interpreter is `python3` (Python 3.14; `python` is not on PATH), so gate commands run with `python3`. `tests/__init__.py` exists (Lead-created) so unittest discovery with `-t .` works.
 - Reason: Records the actual environment so the gate commands and push step are unambiguous. Refines D-019 (no new GitHub repo is created).
 - Impact: SPEC §12; TASKS S3; CLAUDE.md §4.4/§5.1 commands (Lead-owned) should read `python3`.
+
+## D-021 — Hash table clustering with base 31 and capacity 31
+- Date: 2026-12-12 | Status: Open | Source: agent
+- Decision (proposed, needs the user's yes): Keep default capacity 31 but change the polynomial hash base from 31 to 37 (or another prime base that is not equal to the capacity), and make `HashTable` never pick a capacity equal to the base when it resizes.
+- Reason: dev-gui found that with the D-010 / INTERFACES §3 hash (polynomial base 31, reduced mod capacity each step) and default capacity 31, base ≡ 0 (mod capacity), so only the last character of the normalized name decides the bucket. On real data the 15 names fall into only 6 buckets (chain lengths 5, 4, 3, 1, 1, 1). This would show heavy clustering in the bucket-view demo and is hard to defend as a good hash design.
+- Impact: INTERFACES §3 (`hash_key` comment), SPEC §6.5, `src/hash_table.py`, `tests/test_hash_table.py`, bucket-view demo (D-015c, task G9). Refines D-010 (base value only) if accepted. No dispatch until the user answers.

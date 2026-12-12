@@ -32,7 +32,9 @@ DELIVERY_TYPES = [
 # --------------------------------------------------------------
 class Backend:
     """The network plus the four algorithm services the GUI calls.
-    Phase 1 fills it from src.gui_fixtures; Phase 2 from the real core."""
+    Normally filled from the real core (build_network, kruskal_mst,
+    compare_routes, cheapest_supplier, order_total); with --fixtures
+    from src.gui_fixtures instead."""
 
     def __init__(self, network, kruskal_mst, compare_routes,
                  cheapest_supplier, order_total, source_label):
@@ -46,7 +48,7 @@ class Backend:
 
 def load_backend(data_dir="data", use_fixtures=False):
     """Imports are inside the function so the fixtures path never needs
-    the real core modules (Phase 1) and vice versa."""
+    the real core modules and vice versa."""
     if use_fixtures:
         from src import gui_fixtures
         return Backend(gui_fixtures.build_fake_network(),
@@ -59,7 +61,7 @@ def load_backend(data_dir="data", use_fixtures=False):
     from src.kruskal import kruskal_mst
     from src.routing import compare_routes, cheapest_supplier, order_total
     return Backend(build_network(data_dir), kruskal_mst, compare_routes,
-                   cheapest_supplier, order_total, data_dir)
+                   cheapest_supplier, order_total, f"real data: {data_dir}/")
 
 
 # --------------------------------------------------------------
@@ -116,6 +118,26 @@ def config_with_diesel(config, diesel_price):
         other_cost_php_per_km=config.other_cost_php_per_km,
         payload_tons=config.payload_tons,
     )
+
+
+def pick_sample_route(network, mst, compare_routes):
+    """(supplier name, destination name, comparison) for the self-test.
+    Prefers the first pair (alphabetical suppliers, then branches, then
+    project sites) whose contracted-only route differs from the
+    cheapest, so the comparison shows something; else the first pair.
+    Names are resolved through network.find() like the GUI does."""
+    first = None
+    for supplier_name in supplier_names(network):
+        for delivery_choice, _node_type in DELIVERY_TYPES:
+            for destination_name in destination_names(network, delivery_choice):
+                source = network.find(supplier_name).index
+                target = network.find(destination_name).index
+                comparison = compare_routes(network.graph, mst, source, target)
+                if first is None:
+                    first = (supplier_name, destination_name, comparison)
+                if not same_route(comparison.cheapest, comparison.contracted_only):
+                    return (supplier_name, destination_name, comparison)
+    return first
 
 
 def format_php(value):
