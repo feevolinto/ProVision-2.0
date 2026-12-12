@@ -63,6 +63,9 @@ fmap = map_view.build_map(network, layer, plan if plan and not plan["error"] els
 with st.container(key="main_map_card"):
     clicked = st_folium(fmap, key="main_map", height=MAP_HEIGHT, use_container_width=True,
                         returned_objects=["last_object_clicked_tooltip"])
+if layer == "route" and (plan is None or plan["error"]):
+    st.caption("My route: no plan yet. Choose a supplier and a destination below, then press "
+               "Generate plan.")
 if isinstance(clicked, dict):
     state.apply_map_click(clicked.get("last_object_clicked_tooltip"))
 state.show_pending_toast()

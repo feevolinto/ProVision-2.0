@@ -26,10 +26,15 @@ from ui.theme import (callout_html, empty_state_html, render_html, render_table,
 # SECTION: Entry point
 # --------------------------------------------------------------
 def render_results(plan):
-    section_label("Results")
     if plan is None:
+        section_label("Results")
         render_html(empty_state_html())
         return
+    label_column, clear_column = st.columns([8, 1.4], vertical_alignment="bottom")
+    with label_column:
+        section_label("Results")
+    clear_column.button("✕ Clear route", key="clear_route_results", on_click=state.clear_plan,
+                        type="secondary", width="stretch")
     if plan["error"]:
         st.error(plan["error"])
         return

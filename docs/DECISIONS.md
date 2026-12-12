@@ -285,3 +285,17 @@ Entry format:
 - Reason: The Lead confirmed CartoDB tiles now return an "API KEY REQUIRED" watermark; the project has no secrets (D-031), so a keyless tile source is needed. OSM standard tiles are free with attribution.
 - Course-rule check: OK — tiles are still loaded by the browser, no Python network calls, no API key (D-031, D-035).
 - Impact: SPEC §7 (map), §8 (visual style); INTERFACES §11 (`build_map` tiles note); task SP11 (dev-ui, `ui/map_view.py`, `ui/theme.py`); DEMO_SCRIPT checklist.
+
+## D-046 — "Clear route" button removes the generated plan
+- Date: 2026-12-13 | Status: Accepted | Source: user ("create a feature to remove the first generated path")
+- Decision: "Create a feature to remove the first generated path." Interpreted by the Lead as: after Generate plan, a **Clear route** button removes the generated plan. It deletes the stored plan from `st.session_state`, so the route lines leave the map (the layer switches to *All corridors*; *My route* with no plan draws no route lines) and the results section goes back to the D-043 empty-state card. Plan inputs (supplier, via, destination, load, truck, rates) are kept, so the user can adjust and press Generate plan again. The button is shown only while a plan exists. Only one route is kept at a time (no multi-route history). Refines D-043.
+- Reason: Lets the user reset the map and results without reloading the page or losing their inputs.
+- Course-rule check: OK — UI-only; no algorithm or data structure change.
+- Impact: SPEC §6.1, §6.3, §6.4; INTERFACES §11 behaviour summary; task SP12 (dev-ui, `ui/plan_panel.py`, `ui/state.py`, `ui/results.py`, `ui/map_view.py`, `tests/test_app_pages.py`). Open point for the user: confirm the interpretation (vs. e.g. keeping several routes and removing only the first).
+
+## D-047 — Top-bar search becomes a type-ahead hub dropdown
+- Date: 2026-12-13 | Status: Accepted | Source: user ("for the search bar, drop a list of possible hubs they can search for")
+- Decision: "For the search bar, drop a list of possible hubs they can search for." The top-bar search becomes a type-ahead dropdown listing all 15 hubs by facility name, labelled by type (e.g. "Davao Main Supply · Supplier"), ordered by type then name. It still accepts free text, so case/space-insensitive and city-name lookups ("  davao MAIN supply ", "davao") keep working. Whatever is chosen or typed is resolved through `network.find()` (hash table) and still shows the bucket/position toast from `lookup.locate(query)`; a miss still shows "No hub named …". The type label is display-only and is stripped before lookup (the key passed to `find` is the facility name or the typed text). The option list is built from `network.nodes` (no extra data structure; it is display only, not a lookup). Refines the search part of D-044 (lookup still three ways, all through the hash table).
+- Reason: Users do not know the hub names; a list makes search discoverable while keeping the graded hash lookup as the resolver.
+- Course-rule check: OK — the dropdown only shows names; every lookup still goes through the hand-built `HashTable` via `network.find()`. No dict/library lookup replaces it.
+- Impact: SPEC §6.0, §6.5; INTERFACES §11 behaviour summary; task SP13 (dev-ui, `ui/theme.py` top bar / search helper, `tests/test_app_pages.py`, `tests/test_ui_logic.py`).

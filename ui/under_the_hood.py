@@ -51,7 +51,7 @@ def _render_hash_table(network):
 
     render_html(bucket_chart_html(lookup.bucket_lengths(), highlight))
 
-    query = st.session_state.get(state.KEY_SEARCH, "")
+    query = st.session_state.get(state.KEY_SEARCH_QUERY) or ""
     if highlight is not None and query:
         found = lookup_to_json(network, query)
         if found is not None:

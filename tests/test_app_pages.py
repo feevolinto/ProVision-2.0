@@ -3,8 +3,8 @@
 # File:        tests/test_app_pages.py
 # Description: The single-page planner (D-040) runs under Streamlit's
 #              AppTest with no exception, plus the key interactions:
-#              Generate with defaults, hub search through the hash
-#              table, "Use it" supplier swap, rates apply on Generate,
+#              Generate with defaults, hub search dropdown through the
+#              hash table, Clear route, "Use it" supplier swap, rates apply on Generate,
 #              via depot, Kruskal slider.
 # Group members: Feevol Into
 # ==============================================================
@@ -36,6 +36,16 @@ def all_text(app):
     for group in (app.success, app.info, app.warning, app.error, app.caption):
         parts += [str(element.value) for element in group]
     return "\n".join(parts)
+
+
+def type_in_search(app, text):
+    """Free text in the hub dropdown (accept_new_options). AppTest only
+    sends listed options, so the typed text is added to the test's copy of
+    the option list; the frontend sends new text the same way."""
+    search = app.selectbox(key="hub_search")
+    search.options.append(text)
+    search.set_value(text)
+    return app.run()
 
 
 def metric_values(app):
@@ -93,31 +103,72 @@ class SinglePageTests(unittest.TestCase):
         self.assertIn("Driver", text)                       # stacked-bar legend
         self.assertNotIn("Choose a supplier and a destination", text)
 
-    def test_search_goes_through_the_hash_table(self):
+    def test_search_dropdown_lists_every_hub(self):
         app = open_app()
-        app.text_input(key="hub_search").input("  davao MAIN supply ").run()
+        search = app.selectbox(key="hub_search")
+        self.assertIsNone(search.value)
+        self.assertEqual(len(search.options), 15)
+        self.assertIn("Davao Main Supply · Supplier", search.options)
+        self.assertIn("Mati Project Site · Project site", search.options)
+
+    def test_picking_a_hub_goes_through_the_hash_table(self):
+        app = open_app()
+        app.selectbox(key="hub_search").select("Tagum Branch").run()
         self.assertNoException(app)
-        self.assertEqual(app.session_state["focus_hub"], "Davao Main Supply")
+        self.assertEqual(app.session_state["focus_hub"], "Tagum Branch")
         from src.network import build_network
-        bucket, position = build_network("data").lookup.locate("  davao MAIN supply ")
+        bucket, position = build_network("data").lookup.locate("Tagum Branch")
         expected = f"found in bucket {bucket}, position {position}"
         self.assertIn(expected, all_text(app))
         self.assertTrue(any(expected in toast.value for toast in app.toast))
-        app.text_input(key="hub_search").input("Atlantis").run()
+
+    def test_typed_text_and_city_resolve(self):
+        app = open_app()
+        type_in_search(app, "  davao MAIN supply ")
+        self.assertNoException(app)
+        self.assertEqual(app.session_state["focus_hub"], "Davao Main Supply")
+        self.assertEqual(app.selectbox(key="hub_search").value, "Davao Main Supply")
+        from src.network import build_network
+        bucket, position = build_network("data").lookup.locate("  davao MAIN supply ")
+        self.assertIn(f"found in bucket {bucket}, position {position}", all_text(app))
+        type_in_search(app, "davao")
+        self.assertNoException(app)
+        self.assertEqual(app.session_state["focus_hub"], "Davao Main Supply")
+        self.assertIn("Last search `davao`", all_text(app))
+        type_in_search(app, "Atlantis")
         self.assertNoException(app)
         self.assertIn('No hub named "Atlantis"', all_text(app))
 
-    def test_find_button_runs_the_search(self):
+    def test_clear_route_removes_the_plan_and_keeps_inputs(self):
         app = open_app()
-        app.text_input(key="hub_search").set_value("davao")
-        app.button(key="hub_search_find").click().run()
+        self.assertEqual([b for b in app.button if b.key == "clear_route"], [])
+        app.selectbox(key="plan_source").select("Cagayan de Oro Supply Hub")
+        app.selectbox(key="plan_via").select("Valencia Depot")
+        app.number_input(key="plan_tons").set_value(12.0)
+        app.number_input(key="rate_diesel").set_value(70.0)
+        self.generate(app)
+        self.assertIn("Total cost", metric_values(app))
+        for key in ("clear_route", "clear_route_results"):
+            app.button(key=key).click().run()
+            self.assertNoException(app)
+            self.assertNotIn("generated_plan", app.session_state)
+            self.assertEqual(app.session_state["map_layer"], "all")
+            self.assertIn("Choose a supplier and a destination", all_text(app))
+            self.assertNotIn("Total cost", metric_values(app))
+            self.assertEqual([b for b in app.button if b.key.startswith("clear_route")], [])
+            self.assertEqual(app.selectbox(key="plan_source").value, "Cagayan de Oro Supply Hub")
+            self.assertEqual(app.selectbox(key="plan_via").value, "Valencia Depot")
+            self.assertEqual(app.selectbox(key="plan_target").value, "Butuan Branch")
+            self.assertEqual(app.number_input(key="plan_tons").value, 12.0)
+            self.assertEqual(app.number_input(key="rate_diesel").value, 70.0)
+            self.generate(app)
+
+    def test_my_route_layer_without_plan(self):
+        app = open_app()
+        app.session_state["map_layer"] = "route"
+        app.run()
         self.assertNoException(app)
-        self.assertEqual(app.session_state["focus_hub"], "Davao Main Supply")
-        self.assertIn("bucket", all_text(app))
-        app.text_input(key="hub_search").set_value("Atlantis")
-        app.button(key="hub_search_find").click().run()
-        self.assertNoException(app)
-        self.assertIn('No hub named "Atlantis"', all_text(app))
+        self.assertIn("My route: no plan yet", all_text(app))
 
     def test_use_it_swaps_supplier_and_regenerates(self):
         app = open_app()

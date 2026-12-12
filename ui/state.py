@@ -37,6 +37,7 @@ KEY_ACTIVE_RATES = "active_rates"    # rates the map/stat strip use (last Genera
 KEY_LAYER = "map_layer"
 KEY_FOCUS = "focus_hub"
 KEY_SEARCH = "hub_search"
+KEY_SEARCH_QUERY = "search_query"   # raw text of the last search (before resolving)
 KEY_SEARCH_RESULT = "search_result"  # (message, found?, bucket or None)
 KEY_LAST_CLICK = "last_map_click"
 KEY_TOAST = "pending_toast"
@@ -160,6 +161,17 @@ def generate_plan():
     state[KEY_LAYER] = "route"
 
 
+def clear_plan():
+    """'Clear route' (SP12): forget the generated plan, back to All
+    corridors. Plan inputs and rates are left as they are."""
+    st.session_state.pop(KEY_PLAN, None)
+    st.session_state[KEY_LAYER] = "all"
+
+
+def has_plan():
+    return st.session_state.get(KEY_PLAN) is not None
+
+
 def use_supplier(name):
     """'Use it' on the cheaper-supplier tip: swap the supplier, regenerate."""
     st.session_state[KEY_SOURCE] = name
@@ -199,12 +211,15 @@ def current_plan():
 # SECTION: Search and map clicks (hash table lookups, D-044)
 # --------------------------------------------------------------
 def run_search():
-    """on_change of the top-bar search box."""
+    """on_change of the top-bar hub dropdown (picked or typed). The text
+    is resolved with network.find(); a hit puts the exact facility name
+    back into the dropdown."""
     network = get_base_network()
-    query = st.session_state.get(KEY_SEARCH, "")
-    if not query or not query.strip():
+    query = st.session_state.get(KEY_SEARCH) or ""
+    st.session_state[KEY_SEARCH_QUERY] = query
+    if not query.strip():
         st.session_state[KEY_SEARCH_RESULT] = None
-        st.session_state[KEY_FOCUS] = None       # empty search box -> whole-island view
+        st.session_state[KEY_FOCUS] = None       # cleared search -> whole-island view
         return
     info = network.find(query)
     location = network.lookup.locate(query)
@@ -214,6 +229,7 @@ def run_search():
         return
     bucket, position = location
     message = search_hit_text(info.record.name, bucket, position)
+    st.session_state[KEY_SEARCH] = info.record.name
     st.session_state[KEY_FOCUS] = info.record.name
     st.session_state[KEY_SEARCH_RESULT] = (message, True, bucket)
     st.session_state[KEY_TOAST] = message

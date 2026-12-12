@@ -58,6 +58,34 @@ def plan_field_for(node_type):
     return None
 
 
+SEARCH_TYPE_ORDER = ["Supplier", "Depot", "Branch", "Project site"]
+
+
+def hub_types(network):
+    """Facility name -> node type (for the search dropdown labels)."""
+    return {record.name: record.node_type for record in network.nodes}
+
+
+def search_options(network):
+    """Every facility name for the top-bar dropdown: suppliers, depots,
+    branches, project sites, each group alphabetical (SP13)."""
+    types = hub_types(network)
+
+    def order(name):
+        node_type = types[name]
+        rank = (SEARCH_TYPE_ORDER.index(node_type) if node_type in SEARCH_TYPE_ORDER
+                else len(SEARCH_TYPE_ORDER))
+        return (rank, name)
+    return sorted(types, key=order)
+
+
+def search_label(name, types):
+    """'Davao Main Supply · Supplier'; free text (not a hub name) as typed."""
+    if name in types:
+        return f"{name} · {types[name]}"
+    return str(name)
+
+
 def pick_default(choices, preferred):
     """preferred if it is in choices, else the first choice (None if empty)."""
     if preferred in choices:

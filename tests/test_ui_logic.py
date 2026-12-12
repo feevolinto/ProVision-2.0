@@ -132,7 +132,7 @@ class ThemeTests(unittest.TestCase):
         padding = re.search(r"padding-top:\s*([0-9.]+)rem", block_rule)
         self.assertIsNotNone(padding)
         self.assertGreaterEqual(float(padding.group(1)), 3.5)
-        self.assertIn("press Enter", theme.SEARCH_PLACEHOLDER)
+        self.assertIn("pick or type", theme.SEARCH_PLACEHOLDER)
 
     def test_legend_per_layer(self):
         self.assertIn("Contracted corridor (MST)", theme.legend_html("contracted"))
@@ -196,6 +196,18 @@ class LogicTests(unittest.TestCase):
         self.assertEqual(logic.pick_default(["a", "b"], "z"), "a")
         self.assertIsNone(logic.pick_default([], "z"))
         self.assertEqual(logic.layer_label("contracted"), "Contracted network")
+
+    def test_search_options_list_every_hub_grouped_by_type(self):
+        options = logic.search_options(self.network)
+        self.assertEqual(len(options), 15)
+        self.assertEqual(sorted(options), sorted(r.name for r in self.network.nodes))
+        types = logic.hub_types(self.network)
+        ranks = [logic.SEARCH_TYPE_ORDER.index(types[name]) for name in options]
+        self.assertEqual(ranks, sorted(ranks))
+        self.assertEqual(options[0], "Cagayan de Oro Supply Hub")
+        self.assertEqual(logic.search_label("Davao Main Supply", types),
+                         "Davao Main Supply · Supplier")
+        self.assertEqual(logic.search_label("davao", types), "davao")
 
     def test_click_fills_the_matching_field(self):
         self.assertEqual(logic.plan_field_for("Supplier"), "source")

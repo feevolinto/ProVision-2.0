@@ -1,6 +1,6 @@
 # SPEC — ProVision 2.0 · Mindanao Construction Supply Network Mapping System
 
-Owner: `project-manager`. Last updated from decisions D-001 to D-045 (ProVision 2.0 pivot: D-028 to D-039; Tkinter-only text removed by D-038; single-page planner: D-040 to D-044; OpenStreetMap tiles: D-045).
+Owner: `project-manager`. Last updated from decisions D-001 to D-047 (ProVision 2.0 pivot: D-028 to D-039; Tkinter-only text removed by D-038; single-page planner: D-040 to D-044; OpenStreetMap tiles: D-045; Clear route: D-046; search dropdown: D-047).
 
 ## 1. Problem statement
 A construction company is setting up a materials distribution network across mainland Mindanao. Hardware **suppliers** send materials to company **branches** (restock) and to **project sites**, sometimes through **depots**. The company must:
@@ -84,7 +84,7 @@ Rates are edited in the Plan panel and applied only on **Generate plan** (D-043)
 
 ## 6. Features (one page, D-040)
 ### 6.0 Page layout (top to bottom)
-1. **Top bar:** `⬢` + **ProVision** + `2.0` (in `PRIMARY`), subtitle in small muted text, search box (§6.5), layer selector *All corridors / Contracted network / My route* (`st.segmented_control`, else horizontal `st.radio`). No sidebar, no page navigation (`initial_sidebar_state="collapsed"`, sidebar and default nav hidden with CSS).
+1. **Top bar:** `⬢` + **ProVision** + `2.0` (in `PRIMARY`), subtitle in small muted text, hub search dropdown with free text (§6.5, D-047), layer selector *All corridors / Contracted network / My route* (`st.segmented_control`, else horizontal `st.radio`). No sidebar, no page navigation (`initial_sidebar_state="collapsed"`, sidebar and default nav hidden with CSS).
 2. **Stat strip** (replaces the Overview KPIs, D-040): `15 hubs · 22 corridors │ Contracted network ₱X/ton (saves Y%) │ Diesel ₱Z/L │ n/22 km verified`, from `compute_kpis`, `network.config` and `network.edges` (`verified`). Numbers must match `main.py --selftest`.
 3. **Big map** (§6.1), full width.
 4. **Plan a delivery panel** (§6.3) with cost rates and **Generate plan**.
@@ -93,7 +93,7 @@ Rates are edited in the Plan panel and applied only on **Generate plan** (D-043)
 7. Footer `CMSC 122 · Feevol Into` (D-039).
 ### 6.1 Map and layers (D-040, D-044)
 - Full-width map in a card, ~540 px tall (~460 px below 1200 px wide), legend bottom-left inside the map.
-- *All corridors*: every corridor grey. *Contracted network*: MST in `PRIMARY`, others dimmed. *My route* (after Generate; Generate switches to it): cheapest route `ACCENT` AntPath, contracted-only route dashed `INK`, via depot ring marker.
+- *All corridors*: every corridor grey. *Contracted network*: MST in `PRIMARY`, others dimmed. *My route* (after Generate; Generate switches to it): cheapest route `ACCENT` AntPath, contracted-only route dashed `INK`, via depot ring marker. With no plan (before Generate or after **Clear route**, D-046) *My route* draws no route lines.
 - **Popups** are built from the hash lookup (`network.find`): name, type, city/province, materials as pills, capacity, plus a one-line hint ("Set as supplier" etc.).
 - **Click-to-fill (D-044, replaces D-033):** clicking a marker (`returned_objects=["last_object_clicked_tooltip"]`) resolves the tooltip with `network.find()` and fills the Plan panel: supplier → ① From, depot → ② Via, branch / project site → ③ To with the delivery type set.
 ### 6.2 Network plan expander — MST (Kruskal, D-044)
@@ -104,6 +104,7 @@ Rates are edited in the Plan panel and applied only on **Generate plan** (D-043)
 - **Cost rates:** Fuel: diesel ₱/L, truck type (shows payload · km/L as muted text); Other: driver & helper ₱/km, tolls & fees ₱/km, maintenance ₱/km. **Reset rates** (back to file values) and **Generate plan** (large `PRIMARY` button).
 - Changing an input does nothing until Generate. Generate builds the config (`config_for_truck`), the reweighted network and MST, runs `compare_routes_via(graph, mst, source, via, target)`, stores the plan in `st.session_state`, and redraws the map and results.
 - Defaults pre-filled: Davao supplier → Butuan branch, Direct, 20 t, 10-wheeler.
+- **Clear route (D-046):** shown next to Generate plan only while a plan exists. It removes the stored plan from `st.session_state`: route lines leave the map, the layer switches to *All corridors*, and Results return to the empty-state card. Plan inputs (supplier, via, destination, delivery type, load, truck, rates) are kept; pressing Generate plan again rebuilds the plan. Only one plan is kept at a time.
 - **Via depot (D-041):** route = cheapest supplier → depot + cheapest depot → destination, both by our Dijkstra (`route_via`); the contracted-only comparison also goes through the depot.
 ### 6.4 Results (after Generate only, D-043)
 - 6 metric tiles: Total ₱, Fuel ₱, Other costs ₱, Distance km, Trips, ₱ per ton (from `cost_breakdown`, §5.2).
@@ -112,10 +113,11 @@ Rates are edited in the Plan panel and applied only on **Generate plan** (D-043)
 - Cheaper-supplier tip (D-014): from `cheapest_supplier` (to the destination; to the depot when a depot is chosen, D-041); shown only when another supplier is cheaper; **Use it** swaps the supplier and regenerates.
 - Route legs table: # · From → To · km · Fuel ₱ · Other ₱ · Subtotal ₱ (from `leg_breakdowns`).
 - Downloads: plan CSV (from `plan_to_json` legs) and contracted network CSV (from `mst_to_json`).
-- **Empty state** before the first Generate: muted card "Choose a supplier and a destination, then press Generate plan."
+- **Empty state** before the first Generate and after **Clear route** (D-046): muted card "Choose a supplier and a destination, then press Generate plan."
 ### 6.5 Node lookup (hash table, D-044)
 - Lookup three ways, all through `network.find()`: **top-bar search** (hit → centre/zoom map on the hub, open its popup, toast "Found in bucket b, position p" from `lookup.locate(query)`; miss → "No hub named …"), **map popups/clicks**, and the **Under the hood** expander.
 - Search is case- and space-insensitive (e.g. "  davao MAIN supply " matches).
+- **Search dropdown (D-047):** the top-bar search is a type-ahead dropdown listing all 15 hubs by facility name, labelled by type ("Davao Main Supply · Supplier"), ordered by type then name; the list comes from `network.nodes` and is display only. It also accepts free text (preferred: `st.selectbox(..., accept_new_options=True)`; fallback if the installed Streamlit lacks it: a text input plus a hub selectbox). The type label is stripped before lookup; the chosen name or typed text goes to `network.find()` and `lookup.locate()` exactly as above (hit toast with bucket/position, miss "No hub named …"), so city keys ("davao") and messy text still work.
 - **Keys (D-024):** facility names *and* city names both work (e.g. "Davao Main Supply", "Davao City", "Davao", "cagayan de oro"). `build_network` puts the 15 facility names first, then each node's city, plus the short form of any city ending in " City" — all into the same `HashTable`, pointing to the same `NodeInfo`. A city key is skipped if the key already exists, so facility names always win and the first node with a city wins. Real data: 34 keys; the table grows from 31 to 67 buckets. City keys are added only **after** all edges are resolved and connectivity is checked (D-027), so `edges.csv` still accepts facility names only.
 - Hub details (popup / toast): name, type, city/province, materials, stock capacity, which key matched (facility name or city), **bucket index and chain position of the typed key**.
 - **Hash function (D-022):** polynomial rolling hash, base 37, on the normalized key, reduced mod capacity at each step. Capacity is a prime and never equal to the base. If the next prime would be 37, the next prime after it is used (e.g. `HashTable(32)` → 41) (D-027).

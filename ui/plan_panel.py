@@ -107,10 +107,13 @@ def render_rates():
         other[3].number_input("Maintenance ₱/km", min_value=state.MIN_RATE, step=1.0,
                               format="%.2f", key=state.KEY_MAINTENANCE)
 
-        buttons = st.columns([5, 1.6, 2.4])
+        buttons = st.columns([4, 1.5, 1.5, 2.2])
         buttons[0].caption("Rates are estimates from data/config.json; changes apply when you "
                            "press Generate plan.")
         buttons[1].button("Reset rates", key="reset_rates", on_click=state.reset_rates,
                           width="stretch")
-        buttons[2].button("Generate plan", key="generate_plan", type="primary",
+        if state.has_plan():                     # SP12: only when there is a route to clear
+            buttons[2].button("Clear route", key="clear_route", on_click=state.clear_plan,
+                              type="secondary", width="stretch")
+        buttons[3].button("Generate plan", key="generate_plan", type="primary",
                           on_click=state.generate_plan, width="stretch")
