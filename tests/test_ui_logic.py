@@ -121,6 +121,19 @@ class ThemeTests(unittest.TestCase):
                      "stSidebar", "0.18em"):
             self.assertIn(text, css)
 
+    def test_header_never_covers_the_top_bar(self):
+        import re
+        css = theme.global_css()
+        self.assertIn('header[data-testid="stHeader"] {', css)
+        header_rule = css.split('header[data-testid="stHeader"] {', 1)[1].split("}", 1)[0]
+        self.assertIn("pointer-events: none", header_rule)
+        self.assertIn('header[data-testid="stHeader"] * { pointer-events: auto; }', css)
+        block_rule = css.split(".block-container {", 1)[1].split("}", 1)[0]
+        padding = re.search(r"padding-top:\s*([0-9.]+)rem", block_rule)
+        self.assertIsNotNone(padding)
+        self.assertGreaterEqual(float(padding.group(1)), 3.5)
+        self.assertIn("press Enter", theme.SEARCH_PLACEHOLDER)
+
     def test_legend_per_layer(self):
         self.assertIn("Contracted corridor (MST)", theme.legend_html("contracted"))
         route = theme.legend_html("route")

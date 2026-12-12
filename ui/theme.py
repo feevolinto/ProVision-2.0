@@ -119,8 +119,11 @@ h1, h2, h3, h4, .pv-heading {{
 /* One page: no sidebar, no page nav, slim header */
 [data-testid="stSidebar"], [data-testid="stSidebarNav"], [data-testid="stSidebarCollapsedControl"],
 [data-testid="collapsedControl"] {{ display: none !important; }}
-header[data-testid="stHeader"] {{ background: transparent; height: 2.2rem; }}
-.block-container {{ padding-top: 1.2rem; padding-bottom: 1.5rem; max-width: 1480px; }}
+/* Header: clicks pass through except on its own toolbar buttons (Community Cloud) */
+header[data-testid="stHeader"] {{ background: transparent; pointer-events: none; }}
+header[data-testid="stHeader"] * {{ pointer-events: auto; }}
+/* Top bar starts below the 60 px header on every host */
+.block-container {{ padding-top: 3.8rem; padding-bottom: 1.5rem; max-width: 1480px; }}
 
 /* Cards and panels */
 .pv-card {{ background: {CARD}; border: 1px solid {BORDER}; border-radius: 14px; padding: 14px 18px; }}
@@ -377,19 +380,28 @@ def render_footer():
     render_html(footer_html())
 
 
+SEARCH_PLACEHOLDER = "🔍 Find a hub — type a name or city, press Enter"
+
+
 def render_top_bar():
     """Brand, hub search (hash table, D-044) and layer selector."""
     import streamlit as st
     from ui import state
     from ui.logic import LAYERS, layer_label
 
-    brand_column, search_column, layer_column = st.columns([3.2, 3.2, 3.6],
+    brand_column, search_column, layer_column = st.columns([3.2, 3.6, 3.2],
                                                            vertical_alignment="center")
     with brand_column:
         render_html(brand_html())
     with search_column:
-        st.text_input("Find a hub", key=state.KEY_SEARCH, placeholder="🔍 Find a hub…",
-                      on_change=state.run_search, label_visibility="collapsed")
+        input_column, button_column = st.columns([5, 1], gap="small",
+                                                 vertical_alignment="center")
+        with input_column:
+            st.text_input("Find a hub", key=state.KEY_SEARCH, placeholder=SEARCH_PLACEHOLDER,
+                          on_change=state.run_search, label_visibility="collapsed")
+        with button_column:
+            st.button("Find", key="hub_search_find", on_click=state.run_search,
+                      type="secondary", width="stretch")
         result = st.session_state.get(state.KEY_SEARCH_RESULT)
         if result:
             st.caption(result[0])

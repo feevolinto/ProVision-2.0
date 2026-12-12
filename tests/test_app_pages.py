@@ -107,6 +107,18 @@ class SinglePageTests(unittest.TestCase):
         self.assertNoException(app)
         self.assertIn('No hub named "Atlantis"', all_text(app))
 
+    def test_find_button_runs_the_search(self):
+        app = open_app()
+        app.text_input(key="hub_search").set_value("davao")
+        app.button(key="hub_search_find").click().run()
+        self.assertNoException(app)
+        self.assertEqual(app.session_state["focus_hub"], "Davao Main Supply")
+        self.assertIn("bucket", all_text(app))
+        app.text_input(key="hub_search").set_value("Atlantis")
+        app.button(key="hub_search_find").click().run()
+        self.assertNoException(app)
+        self.assertIn('No hub named "Atlantis"', all_text(app))
+
     def test_use_it_swaps_supplier_and_regenerates(self):
         app = open_app()
         app.selectbox(key="plan_source").select("Cagayan de Oro Supply Hub")
