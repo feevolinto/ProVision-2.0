@@ -184,8 +184,8 @@ def add_via_ring(fmap, network, via_index):
                         tooltip=None).add_to(fmap)
 
 
-def add_legend(fmap, layer):
-    fmap.get_root().html.add_child(Element(legend_html(layer)))
+def add_legend(fmap, layer, planning_truck=None):
+    fmap.get_root().html.add_child(Element(legend_html(layer, planning_truck)))
 
 
 # --------------------------------------------------------------
@@ -215,7 +215,8 @@ def build_map(network, layer, plan, mst, focus=None, height=540):
         add_corridors(fmap, network, all_edges, "all")
 
     add_nodes(fmap, network, focus=focus_info.record.name if focus_info else None)
-    add_legend(fmap, layer if (layer != "route" or comparison is not None) else "all")
+    add_legend(fmap, layer if (layer != "route" or comparison is not None) else "all",
+               planning_truck=getattr(network, "truck_name", None))
     return fmap
 
 

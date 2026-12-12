@@ -3,17 +3,26 @@
 # File:        ui/plan_panel.py
 # Description: "Plan a delivery" panel (D-040..D-043): ① From supplier,
 #              ② Via depot (optional), ③ To branch / project site,
-#              ④ Load, the cost rates, Reset rates and Generate plan.
+#              ④ Load; the Cost rates row (diesel, truck, Recommend
+#              truck); the Rate tables pill tabs Trucks / Crew pay /
+#              Tolls & fees / Maintenance (D-050..D-053) with
+#              validation, Reset tables and the zip download; Generate.
 #              Nothing is recomputed until Generate plan is pressed.
 # Group members: Feevol Into
 # ==============================================================
 
+import pandas as pd
 import streamlit as st
 
 from ui import state
-from ui.formatters import truck_text
-from ui.logic import DELIVERY_TYPES, names_of_type, pick_default, via_choices
-from ui.theme import render_html, section_label
+from ui.formatters import crew_line_text, truck_text
+from ui.logic import (CREW_FIELDS, as_bool, DELIVERY_TYPES, ESTIMATE_TAG, FEE_LABEL, RATE_TABS,
+                      TRUCK_FIELDS, fee_column, fee_row_indices, maintenance_items,
+                      names_of_type, number_or_none, pick_default, problems_for,
+                      rate_tables_zip_bytes, via_choices)
+from ui.theme import hbar_chart_html, render_html, section_label
+
+CHECKED_TAG = "checked"
 
 
 # --------------------------------------------------------------
@@ -75,45 +84,182 @@ def render_plan_panel():
             _card_title("④", "Load")
             st.number_input("Tons", min_value=0.1, step=1.0, key=state.KEY_TONS)
 
-    render_rates()
+    render_cost_rates()
+    problems = state.validation_problems()
+    render_rate_tables(problems)
+    render_generate_row(problems)
 
 
 # --------------------------------------------------------------
-# SECTION: Cost rates + buttons (D-042)
+# SECTION: Cost rates row (diesel, truck, Recommend truck; D-050, D-053)
 # --------------------------------------------------------------
-def render_rates():
-    trucks = state.truck_types()
-    truck_names = [truck.name for truck in trucks]
-    _keep_in(state.KEY_TRUCK, truck_names)
+def render_cost_rates():
+    names = state.truck_names()
+    _keep_in(state.KEY_TRUCK, names, state.get_base_network().config.planning_truck)
 
     section_label("Cost rates")
     with st.container(border=True):
-        fuel = st.columns([0.7, 2.2, 2.2, 2.4], vertical_alignment="bottom")
-        fuel[0].markdown("**Fuel**")
-        fuel[1].number_input("Diesel ₱/L", min_value=state.MIN_RATE, step=0.5, format="%.2f",
-                             key=state.KEY_DIESEL)
-        fuel[2].selectbox("Truck", truck_names, key=state.KEY_TRUCK)
-        truck = state.truck_named(st.session_state[state.KEY_TRUCK])
-        fuel[3].markdown(f'<div class="pv-muted" style="padding-bottom:12px;">'
-                         f'{truck_text(truck.payload_tons, truck.km_per_liter)}</div>',
-                         unsafe_allow_html=True)
+        row = st.columns([2.2, 2.2, 1.6, 2.6], vertical_alignment="bottom")
+        row[0].number_input("Diesel price (₱ per liter)", min_value=state.MIN_RATE, step=0.5,
+                            format="%.2f", key=state.KEY_DIESEL)
+        row[1].selectbox("Truck type", names, key=state.KEY_TRUCK)
+        with row[2]:
+            st.toggle("Recommend truck", key=state.KEY_RECOMMEND,
+                      help="Also price this delivery with every truck type and suggest the "
+                           "cheapest one.")
+        truck = state.pending_truck_row(st.session_state[state.KEY_TRUCK])
+        payload = number_or_none(truck.get("payload_tons")) if truck else None
+        economy = number_or_none(truck.get("km_per_liter")) if truck else None
+        text = truck_text(payload, economy) if payload and economy else ""
+        row[3].markdown(f'<div class="pv-muted" style="padding-bottom:12px;">{text}</div>',
+                        unsafe_allow_html=True)
 
-        other = st.columns([0.7, 2.2, 2.2, 2.4], vertical_alignment="bottom")
-        other[0].markdown("**Other**")
-        other[1].number_input("Driver & helper ₱/km", min_value=state.MIN_RATE, step=1.0,
-                              format="%.2f", key=state.KEY_DRIVER)
-        other[2].number_input("Tolls & fees ₱/km", min_value=state.MIN_RATE, step=1.0,
-                              format="%.2f", key=state.KEY_TOLLS)
-        other[3].number_input("Maintenance ₱/km", min_value=state.MIN_RATE, step=1.0,
-                              format="%.2f", key=state.KEY_MAINTENANCE)
 
-        buttons = st.columns([4, 1.5, 1.5, 2.2])
-        buttons[0].caption("Rates are estimates from data/config.json; changes apply when you "
-                           "press Generate plan.")
-        buttons[1].button("Reset rates", key="reset_rates", on_click=state.reset_rates,
-                          width="stretch")
-        if state.has_plan():                     # SP12: only when there is a route to clear
-            buttons[2].button("Clear route", key="clear_route", on_click=state.clear_plan,
-                              type="secondary", width="stretch")
-        buttons[3].button("Generate plan", key="generate_plan", type="primary",
-                          on_click=state.generate_plan, width="stretch")
+# --------------------------------------------------------------
+# SECTION: Rate tables (four pill tabs, edits in session state, D-050)
+# --------------------------------------------------------------
+def render_rate_tables(problems):
+    section_label("Rate tables")
+    with st.container(border=True, key="rate_tables"):
+        tabs = st.tabs(RATE_TABS)
+        with tabs[0]:
+            _trucks_tab(problems)
+        with tabs[1]:
+            _crew_tab(problems)
+        with tabs[2]:
+            _fees_tab(problems)
+        with tabs[3]:
+            _maintenance_tab()
+
+
+def _show_problems(problems, tab):
+    for message in problems_for(problems, tab):
+        st.error(message, icon="⚠️")
+
+
+def _editor_key(name):
+    return f"editor_{name}_{st.session_state.get(state.KEY_TABLE_VERSION, 0)}"
+
+
+def _number_column(label, whole=False):
+    if whole:
+        return st.column_config.NumberColumn(label, step=1, format="%d")
+    return st.column_config.NumberColumn(label, format="%.2f")
+
+
+def _trucks_tab(problems):
+    rows = st.session_state[state.KEY_TRUCK_ROWS]
+    fields = [field for field, _label in TRUCK_FIELDS]
+    frame = pd.DataFrame(rows, columns=["truck_type"] + fields)
+    config = {"truck_type": st.column_config.TextColumn("Truck", disabled=True)}
+    for field, label in TRUCK_FIELDS:
+        config[field] = _number_column(label, whole=field in ("drivers", "helpers"))
+    key = _editor_key("trucks")
+    st.data_editor(frame, key=key, num_rows="fixed", hide_index=True, width="stretch",
+                   column_config=config, disabled=["truck_type"],
+                   on_change=state.apply_editor_edits, args=(state.KEY_TRUCK_ROWS, key))
+    st.caption("One row per truck type. Drivers and helpers are whole numbers (helpers may "
+               "be 0).")
+    _show_problems(problems, "Trucks")
+
+
+def _crew_tab(problems):
+    rows = st.session_state[state.KEY_CREW_ROWS]
+    fields = [field for field, _label in CREW_FIELDS]
+    frame = pd.DataFrame(rows, columns=["role"] + fields)
+    config = {"role": st.column_config.TextColumn("Role", disabled=True)}
+    for field, label in CREW_FIELDS:
+        config[field] = _number_column(label)
+    key = _editor_key("crew")
+    st.data_editor(frame, key=key, num_rows="fixed", hide_index=True, width="stretch",
+                   column_config=config, disabled=["role"],
+                   on_change=state.apply_editor_edits, args=(state.KEY_CREW_ROWS, key))
+    trip = st.columns(2)
+    trip[0].number_input("Average speed (km/h)", min_value=state.MIN_RATE, step=1.0,
+                         format="%.1f", key=state.KEY_SPEED)
+    trip[1].number_input("Driving hours per day", min_value=state.MIN_RATE, step=0.5,
+                         format="%.1f", key=state.KEY_HOURS)
+    truck_name = st.session_state[state.KEY_TRUCK]
+    values = state.crew_line_values(truck_name)
+    if values is not None:
+        drivers, helpers, per_day, per_km = values
+        render_html(f'<div class="pv-muted">'
+                    f'{crew_line_text(truck_name, drivers, helpers, per_day, per_km)}</div>')
+    st.caption("Crew is paid per day; trip days = route km ÷ (speed × hours per day), "
+               "rounded up.")
+    _show_problems(problems, "Crew pay")
+
+
+def _fees_tab(problems):
+    rows = st.session_state[state.KEY_FEE_ROWS]
+    names = state.truck_names()
+    query = st.text_input("Filter corridors", key=state.KEY_FEE_FILTER,
+                          placeholder="Filter by hub name, e.g. Davao")
+    indices = fee_row_indices(rows, query)
+    if not indices:
+        st.info(f'No corridor matches "{query.strip()}".')
+        _show_problems(problems, "Tolls & fees")
+        return
+    shown = []
+    for index in indices:
+        row = rows[index]
+        line = {"from_name": row.get("from_name"), "to_name": row.get("to_name")}
+        for name in names:
+            line[fee_column(name)] = row.get(fee_column(name))
+        line["note"] = row.get("note") or ""
+        line["status"] = CHECKED_TAG if as_bool(row.get("verified", False)) else ESTIMATE_TAG
+        shown.append(line)
+    frame = pd.DataFrame(shown)
+    config = {"from_name": st.column_config.TextColumn("From", disabled=True),
+              "to_name": st.column_config.TextColumn("To", disabled=True),
+              "note": st.column_config.TextColumn("Note"),
+              "status": st.column_config.TextColumn("Status", disabled=True, width="small")}
+    for name in names:
+        config[fee_column(name)] = _number_column(f"{name} (₱ per trip)")
+    filter_text = " ".join(str(query or "").lower().split())
+    key = f"{_editor_key('fees')}_{filter_text}"
+    st.markdown(f"**{FEE_LABEL}** per truck type and corridor")
+    st.data_editor(frame, key=key, num_rows="fixed", hide_index=True, width="stretch",
+                   column_config=config, disabled=["from_name", "to_name", "status"],
+                   on_change=state.apply_editor_edits,
+                   args=(state.KEY_FEE_ROWS, key, indices))
+    st.caption(f'"{ESTIMATE_TAG}" = a placeholder fee not yet checked. A fee may be 0.')
+    _show_problems(problems, "Tolls & fees")
+
+
+def _maintenance_tab():
+    rows = st.session_state[state.KEY_TRUCK_ROWS]
+    st.markdown("**Maintenance (₱ per km)** per truck type")
+    render_html(hbar_chart_html(maintenance_items(rows), " / km"))
+    st.caption("Read-only summary. Edit it in the Trucks tab (column "
+               "\"Maintenance (₱ per km)\").")
+
+
+# --------------------------------------------------------------
+# SECTION: Reset, download and Generate (validation disables Generate)
+# --------------------------------------------------------------
+def render_generate_row(problems):
+    if problems:
+        st.error(f"Fix {len(problems)} value(s) in the rate tables to enable Generate plan: "
+                 + " · ".join(f"{tab}: {message}" for tab, message in problems[:3])
+                 + (" …" if len(problems) > 3 else ""), icon="⚠️")
+    message = st.session_state.get(state.KEY_GENERATE_ERROR)
+    if message:
+        st.error(message)
+    rates_json = None if problems else state.pending_rates_json()
+    zip_bytes = rate_tables_zip_bytes(rates_json) if rates_json is not None else b""
+
+    buttons = st.columns([3.2, 1.5, 2.3, 1.5, 2.2], vertical_alignment="bottom")
+    buttons[0].caption("Rates are estimates from data/; edits stay in this session and apply "
+                       "when you press Generate plan.")
+    buttons[1].button("Reset tables", key="reset_tables", on_click=state.reset_tables,
+                      width="stretch")
+    buttons[2].download_button("⬇ Download rate tables (CSV, zip of 3 files)", zip_bytes,
+                               file_name="provision_rate_tables.zip", mime="application/zip",
+                               key="download_rate_tables", disabled=rates_json is None,
+                               width="stretch")
+    if state.has_plan():                     # SP12: only when there is a route to clear
+        buttons[3].button("Clear route", key="clear_route", on_click=state.clear_plan,
+                          type="secondary", width="stretch")
+    buttons[4].button("Generate plan", key="generate_plan", type="primary",
+                      on_click=state.generate_plan, disabled=bool(problems), width="stretch")

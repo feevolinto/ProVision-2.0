@@ -3,8 +3,8 @@
 # File:        ui/formatters.py
 # Description: Pure text formatting for money, distance, percent and
 #              tons, plus the corridor tooltip, Kruskal caption, truck
-#              text and search messages. Standard library only (also
-#              used by main.py --selftest).
+#              text, search messages and the rate-table texts (D-050).
+#              Standard library only (also used by main.py --selftest).
 # Group members: Feevol Into
 # ==============================================================
 
@@ -67,6 +67,29 @@ def truck_text(payload_tons, km_per_liter):
     return f"{number_text(payload_tons)} t · {number_text(km_per_liter)} km/L"
 
 
+def plural(count, word):
+    """(1, 'driver') -> '1 driver', (2, 'helper') -> '2 helpers'."""
+    number = number_text(count)
+    return f"{number} {word}" if number == "1" else f"{number} {word}s"
+
+
+def trips_days_text(trips, trip_days):
+    """'2 × 1 day' (Trips × days tile, D-051): trips, then days per trip."""
+    return f"{number_text(trips)} × {plural(trip_days, 'day')}"
+
+
+def crew_line_text(truck_name, drivers, helpers, daily_cost, cost_per_km):
+    """'10-wheeler crew: 1 driver + 2 helpers = ₱2,900.00/day ≈ ₱7.25/km'
+    (Crew pay tab; the amounts come from the core)."""
+    return (f"{truck_name} crew: {plural(drivers, 'driver')} + {plural(helpers, 'helper')} = "
+            f"{peso(daily_cost)}/day ≈ {peso(cost_per_km)}/km")
+
+
+def planning_caption(truck_name):
+    """'Planned for: 10-wheeler (fleet planning truck)' (D-052)."""
+    return f"Planned for: {truck_name} (fleet planning truck)"
+
+
 def search_hit_text(name, bucket_index, chain_position):
     return f"{name}: found in bucket {bucket_index}, position {chain_position}"
 
@@ -78,7 +101,7 @@ def search_miss_text(query):
 # --------------------------------------------------------------
 # SECTION: Table columns (same text as the metric tiles)
 # --------------------------------------------------------------
-KM_COLUMNS = ("km", "distance_km")
+KM_COLUMNS = ("km", "distance_km", "Route km")
 PLAIN_NUMBER_COLUMNS = ("stock_capacity_tons",)
 
 

@@ -1,16 +1,17 @@
 # ==============================================================
 # Mindanao Construction Supply Network Mapping System
 # File:        src/data_loader.py
-# Description: Reads nodes.csv, edges.csv, config.json (rates and
-#              truck types, D-042) and corridor_shapes.geojson into
-#              plain record objects.
+# Description: Reads nodes.csv, edges.csv, config.json, the rate
+#              tables trucks.csv / crew_rates.csv / corridor_fees.csv
+#              (D-050), corridor_shapes.geojson and mindanao_outline.json
+#              (D-055) into plain record objects, and validates them.
 #              The only module in src/ that opens files.
 # Group members: Feevol Into
 # ==============================================================
 
 import csv
-import dataclasses
 import json
+import math
 import os
 from dataclasses import dataclass, field
 
@@ -28,11 +29,19 @@ VALID_NODE_TYPES = ["Supplier", "Branch", "Depot", "Project site"]
 NODE_COLUMNS = ["name", "node_type", "city", "province", "lat", "lon",
                 "materials", "stock_capacity_tons"]
 EDGE_COLUMNS = ["from_name", "to_name", "distance_km", "verified"]
-# Numeric rate keys in config.json (D-042). Truck km/L and payload come from
-# the "truck_types" list instead, via "default_truck".
-CONFIG_RATE_KEYS = ["diesel_price_php_per_liter", "driver_php_per_km",
-                    "tolls_fees_php_per_km", "maintenance_php_per_km"]
-TRUCK_NUMBER_KEYS = ["payload_tons", "km_per_liter"]
+# config.json keys (D-050..D-052). The D-042 flat ₱/km rates are gone.
+CONFIG_NUMBER_KEYS = ["diesel_price_php_per_liter", "average_speed_kph",
+                      "driving_hours_per_day"]
+REMOVED_CONFIG_KEYS = ["driver_php_per_km", "tolls_fees_php_per_km",
+                       "maintenance_php_per_km", "truck_types", "default_truck",
+                       "other_cost_php_per_km"]
+TRUCK_COLUMNS = ["truck_type", "payload_tons", "km_per_liter",
+                 "maintenance_php_per_km", "drivers", "helpers", "verified"]
+CREW_COLUMNS = ["role", "daily_rate_php", "meal_allowance_php_per_day", "verified"]
+REQUIRED_CREW_ROLES = ["Driver", "Helper"]
+# corridor_fees.csv: these plus one fee_<truck> column per truck. 'note' may be empty.
+FEE_FIXED_COLUMNS = ["from_name", "to_name", "verified"]
+FEE_NOTE_COLUMN = "note"
 
 
 @dataclass
@@ -69,31 +78,46 @@ class CorridorShape:
 
 @dataclass(frozen=True)
 class TruckType:
-    """One truck option from config.json (D-042)."""
-    name: str
+    """One row of trucks.csv (D-050). Frozen so a UI edit makes a new one."""
+    truck_type: str
     payload_tons: float
     km_per_liter: float
+    maintenance_php_per_km: float
+    drivers: int
+    helpers: int
+    verified: bool = False
+
+
+@dataclass(frozen=True)
+class CrewRate:
+    """One row of crew_rates.csv: daily pay and meal allowance per role."""
+    role: str
+    daily_rate_php: float
+    meal_allowance_php_per_day: float
+    verified: bool = False
+
+
+@dataclass
+class CorridorFee:
+    """One row of corridor_fees.csv: ₱ per trip for each truck type,
+    as (truck_type, fee) pairs in trucks.csv order (a list, not a dict)."""
+    from_name: str
+    to_name: str
+    fees: list = field(default_factory=list)
+    note: str = ""
+    verified: bool = False
 
 
 @dataclass(frozen=True)
 class CostConfig:
-    """Every rate the cost model needs. Frozen (immutable and hashable) so
-    the UI can cache results per config, and so a what-if change always
-    makes a NEW config instead of editing a shared one (D-018)."""
+    """The global numbers of the cost model (D-050..D-052). Frozen
+    (immutable and hashable) so the UI can cache results per config, and a
+    what-if change always makes a NEW config (D-018). Truck, crew and fee
+    rates live in the rate tables (src/rates.py), not here."""
     diesel_price_php_per_liter: float
-    truck_km_per_liter: float          # from the chosen TruckType
-    payload_tons: float                # from the chosen TruckType
-    driver_php_per_km: float           # driver & helper
-    tolls_fees_php_per_km: float
-    maintenance_php_per_km: float
-    truck_name: str = ""               # name of the TruckType used
-
-    @property
-    def other_cost_php_per_km(self):
-        """Non-fuel ₱/km = driver + tolls/fees + maintenance (D-042).
-        Read-only, so the ₱/ton formula (D-004) keeps using one number."""
-        return (self.driver_php_per_km + self.tolls_fees_php_per_km
-                + self.maintenance_php_per_km)
+    average_speed_kph: float = 40.0
+    driving_hours_per_day: float = 10.0
+    planning_truck: str = "10-wheeler"
 
 
 # --------------------------------------------------------------
@@ -141,6 +165,13 @@ def _parse_via(text, path, line_number):
 def _read_csv_rows(path, expected_columns):
     """Open a CSV file, check its header, and return (line_number, row_dict)
     pairs. Line numbers count the header as line 1, like a text editor."""
+    _header, rows = _read_csv(path, expected_columns)
+    return rows
+
+
+def _read_csv(path, expected_columns):
+    """Like _read_csv_rows, but also returns the cleaned header, for files
+    whose columns depend on other data (corridor_fees.csv, D-050)."""
     if not os.path.isfile(path):
         raise DataError(f"{os.path.basename(path)}: file not found ({path})")
 
@@ -170,7 +201,7 @@ def _read_csv_rows(path, expected_columns):
                     raise DataError(f"{_where(path, line_number)}: "
                                     f"column '{column}' is empty")
             rows.append((line_number, values))
-        return rows
+        return header, rows
 
 
 # --------------------------------------------------------------
@@ -220,8 +251,7 @@ def load_edges(path):
 
 
 def _read_config_json(path):
-    """Open config.json and return its top-level dict (shared by
-    load_config and load_truck_types so both report errors the same way)."""
+    """Open config.json and return its top-level dict."""
     file_name = os.path.basename(path)
     if not os.path.isfile(path):
         raise DataError(f"{file_name}: file not found ({path})")
@@ -246,82 +276,283 @@ def _positive_number(value, label, file_name):
     return float(value)
 
 
-def _parse_truck_types(raw, file_name):
-    """Validate the "truck_types" list and "default_truck" (D-042).
-    Returns (trucks in file order, the default TruckType)."""
-    entries = raw.get("truck_types")
-    if not isinstance(entries, list) or not entries:
-        raise DataError(f"{file_name}: 'truck_types' must be a non-empty list")
-    trucks = []
-    for position, entry in enumerate(entries, start=1):
-        where = f"truck_types[{position}]"
-        if not isinstance(entry, dict):
-            raise DataError(f"{file_name}: {where} must be an object")
-        name = entry.get("name")
-        if not isinstance(name, str) or not name.strip():
-            raise DataError(f"{file_name}: {where} needs a 'name'")
-        name = name.strip()
-        for truck in trucks:
-            if truck.name == name:
-                raise DataError(f"{file_name}: duplicate truck name '{name}'")
-        numbers = []
-        for key in TRUCK_NUMBER_KEYS:
-            if key not in entry:
-                raise DataError(f"{file_name}: {where} missing key '{key}'")
-            numbers.append(_positive_number(entry[key], f"{where}.{key}", file_name))
-        trucks.append(TruckType(name=name, payload_tons=numbers[0],
-                                km_per_liter=numbers[1]))
-
-    default_name = raw.get("default_truck")
-    for truck in trucks:
-        if truck.name == default_name:
-            return trucks, truck
-    raise DataError(f"{file_name}: 'default_truck' {default_name!r} is not "
-                    f"in truck_types")
-
-
 def load_config(path):
-    """Read config.json into a CostConfig. Keys starting with '_' are notes.
-    km/L and payload come from the truck named by "default_truck" (D-042)."""
+    """Read config.json into a CostConfig (D-050..D-052).
+    Keys starting with '_' are notes. Whether planning_truck exists in
+    trucks.csv is checked by build_network, which has both files."""
     file_name = os.path.basename(path)
     raw = _read_config_json(path)
-    rates = []
-    for key in CONFIG_RATE_KEYS:
+    numbers = []
+    for key in CONFIG_NUMBER_KEYS:
         if key not in raw:
             hint = ""
-            if "other_cost_php_per_km" in raw:
-                # Old single-rate file (before D-042): say what replaced it.
-                hint = (" ('other_cost_php_per_km' was split into driver_php_per_km, "
-                        "tolls_fees_php_per_km and maintenance_php_per_km)")
+            old_keys = [old for old in REMOVED_CONFIG_KEYS if old in raw]
+            if old_keys:
+                # Old D-042 file: say where those rates went.
+                hint = (f" (old keys {old_keys} were replaced by trucks.csv, "
+                        "crew_rates.csv and corridor_fees.csv)")
             raise DataError(f"{file_name}: missing key '{key}'{hint}")
-        rates.append(_positive_number(raw[key], key, file_name))
-    _trucks, default_truck = _parse_truck_types(raw, file_name)
+        numbers.append(_positive_number(raw[key], key, file_name))
+    planning_truck = raw.get("planning_truck")
+    if not isinstance(planning_truck, str) or not planning_truck.strip():
+        raise DataError(f"{file_name}: 'planning_truck' must be a truck name "
+                        f"from trucks.csv, got {planning_truck!r}")
     return CostConfig(
-        diesel_price_php_per_liter=rates[0],
-        truck_km_per_liter=default_truck.km_per_liter,
-        payload_tons=default_truck.payload_tons,
-        driver_php_per_km=rates[1],
-        tolls_fees_php_per_km=rates[2],
-        maintenance_php_per_km=rates[3],
-        truck_name=default_truck.name,
+        diesel_price_php_per_liter=numbers[0],
+        average_speed_kph=numbers[1],
+        driving_hours_per_day=numbers[2],
+        planning_truck=planning_truck.strip(),
     )
 
 
-def load_truck_types(path):
-    """Read the "truck_types" list from config.json, in file order (D-042).
-    DataError if it is empty, a name repeats, a value is not positive, or
-    "default_truck" names no truck in the list."""
-    file_name = os.path.basename(path)
-    trucks, _default = _parse_truck_types(_read_config_json(path), file_name)
+# --------------------------------------------------------------
+# SECTION: Rate tables (D-050) - validation shared with RateTables
+# --------------------------------------------------------------
+# The validators below take records (not files) so src/rates.py can run the
+# SAME rules on tables edited in the UI (RateTables.with_overrides). `where`
+# is the text put in front of every message, e.g. "trucks.csv line 3".
+def _same_name(a, b):
+    """Names match ignoring case and extra spaces (same rule as HashTable)."""
+    return " ".join(a.split()).lower() == " ".join(b.split()).lower()
+
+
+def _require_number(value, label, where, allow_zero=False):
+    """value as float; DataError if not a number, negative, or zero
+    (zero only allowed when allow_zero, e.g. meal allowance or a fee)."""
+    if isinstance(value, bool):
+        raise DataError(f"{where}: '{label}' must be a number, got {value!r}")
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise DataError(f"{where}: '{label}' must be a number, got {value!r}") from None
+    if math.isnan(number) or math.isinf(number):
+        raise DataError(f"{where}: '{label}' must be a number, got {value!r}")
+    if number < 0 or (number == 0 and not allow_zero):
+        rule = "zero or more" if allow_zero else "positive"
+        raise DataError(f"{where}: '{label}' must be {rule}, got {value}")
+    return number
+
+
+def _require_whole(value, label, where, minimum):
+    """Crew counts must be whole numbers (1, 2, ... or 1.0 from an editor)."""
+    number = _require_number(value, label, where, allow_zero=True)
+    if not number.is_integer() or number < minimum:
+        raise DataError(f"{where}: '{label}' must be a whole number "
+                        f">= {minimum}, got {value}")
+    return int(number)
+
+
+def fee_column_name(truck_type):
+    """'10-wheeler' -> 'fee_10_wheeler', 'Trailer' -> 'fee_trailer' (D-050):
+    lowercase, spaces and hyphens become '_'."""
+    slug = truck_type.strip().lower().replace(" ", "_").replace("-", "_")
+    return "fee_" + slug
+
+
+def _clean_truck(truck, where):
+    """One TruckType checked and converted (floats, int crew counts)."""
+    name = str(truck.truck_type).strip()
+    if not name:
+        raise DataError(f"{where}: 'truck_type' is empty")
+    return TruckType(
+        truck_type=name,
+        payload_tons=_require_number(truck.payload_tons, "payload_tons", where),
+        km_per_liter=_require_number(truck.km_per_liter, "km_per_liter", where),
+        maintenance_php_per_km=_require_number(
+            truck.maintenance_php_per_km, "maintenance_php_per_km", where),
+        drivers=_require_whole(truck.drivers, "drivers", where, minimum=1),
+        helpers=_require_whole(truck.helpers, "helpers", where, minimum=0),
+        verified=bool(truck.verified),
+    )
+
+
+def _clean_crew_rate(rate, where):
+    """One CrewRate checked: daily rate > 0, meal allowance >= 0."""
+    role = str(rate.role).strip()
+    if not role:
+        raise DataError(f"{where}: 'role' is empty")
+    return CrewRate(
+        role=role,
+        daily_rate_php=_require_number(rate.daily_rate_php, "daily_rate_php", where),
+        meal_allowance_php_per_day=_require_number(
+            rate.meal_allowance_php_per_day, "meal_allowance_php_per_day",
+            where, allow_zero=True),
+        verified=bool(rate.verified),
+    )
+
+
+def _check_trucks(clean, label):
+    """Whole-list rules: at least one truck, no repeated name."""
+    if not clean:
+        raise DataError(f"{label}: needs at least one truck")
+    for position, truck in enumerate(clean):
+        for earlier in clean[:position]:
+            if _same_name(earlier.truck_type, truck.truck_type):
+                raise DataError(f"{label}: duplicate truck_type '{truck.truck_type}'")
+
+
+def _check_crew(clean, label):
+    """Whole-list rules: no repeated role, Driver and Helper present."""
+    for position, rate in enumerate(clean):
+        for earlier in clean[:position]:
+            if _same_name(earlier.role, rate.role):
+                raise DataError(f"{label}: duplicate role '{rate.role}'")
+    for required in REQUIRED_CREW_ROLES:
+        if not any(_same_name(rate.role, required) for rate in clean):
+            raise DataError(f"{label}: missing role '{required}'")
+
+
+def validate_trucks(trucks, where_prefix="trucks"):
+    """Check a list of TruckType; return a NEW list with clean values.
+    DataError on an empty list, a duplicate name, non-positive payload /
+    km/L / maintenance, drivers < 1, helpers < 0, or a non-whole crew count."""
+    clean = [_clean_truck(truck, f"{where_prefix} row {position}")
+             for position, truck in enumerate(trucks, start=1)]
+    _check_trucks(clean, where_prefix)
+    return clean
+
+
+def validate_crew_rates(crew, where_prefix="crew_rates"):
+    """Check a list of CrewRate; return a NEW clean list. DataError on a
+    duplicate role, non-positive daily rate, negative meal allowance, or a
+    missing Driver / Helper row."""
+    clean = [_clean_crew_rate(rate, f"{where_prefix} row {position}")
+             for position, rate in enumerate(crew, start=1)]
+    _check_crew(clean, where_prefix)
+    return clean
+
+
+def _fee_for_truck(fee_row, truck_type):
+    """The fee of `truck_type` in one CorridorFee, or None if it has none."""
+    for name, amount in fee_row.fees:
+        if _same_name(name, truck_type):
+            return amount
+    return None
+
+
+def validate_corridor_fees(fees, truck_types, corridors, where_prefix="corridor_fees"):
+    """Check a list of CorridorFee against the truck names and the corridors
+    (anything with from_name / to_name, e.g. EdgeRecord). Returns a NEW clean
+    list in the same row order, each row's fees in truck_types order.
+    DataError naming the missing truck or corridor; fees must be >= 0
+    (0 is allowed, D-050); a row for an unknown or repeated corridor is an error."""
+    clean = []
+    for position, row in enumerate(fees, start=1):
+        where = f"{where_prefix} row {position}"
+        known = any((_same_name(row.from_name, c.from_name) and _same_name(row.to_name, c.to_name))
+                    or (_same_name(row.from_name, c.to_name) and _same_name(row.to_name, c.from_name))
+                    for c in corridors)
+        if not known:
+            raise DataError(f"{where}: corridor '{row.from_name}' - '{row.to_name}' "
+                            f"is not in edges.csv")
+        for earlier in clean:
+            if ((_same_name(earlier.from_name, row.from_name) and _same_name(earlier.to_name, row.to_name))
+                    or (_same_name(earlier.from_name, row.to_name)
+                        and _same_name(earlier.to_name, row.from_name))):
+                raise DataError(f"{where}: duplicate corridor '{row.from_name}' - '{row.to_name}'")
+        pairs = []
+        for truck_type in truck_types:
+            amount = _fee_for_truck(row, truck_type)
+            if amount is None:
+                raise DataError(f"{where}: no fee for truck '{truck_type}' "
+                                f"(column '{fee_column_name(truck_type)}')")
+            pairs.append((truck_type, _require_number(
+                amount, fee_column_name(truck_type), where, allow_zero=True)))
+        clean.append(CorridorFee(from_name=row.from_name.strip(), to_name=row.to_name.strip(),
+                                 fees=pairs, note=str(row.note or "").strip(),
+                                 verified=bool(row.verified)))
+    for corridor in corridors:
+        found = any((_same_name(row.from_name, corridor.from_name) and _same_name(row.to_name, corridor.to_name))
+                    or (_same_name(row.from_name, corridor.to_name)
+                        and _same_name(row.to_name, corridor.from_name))
+                    for row in clean)
+        if not found:
+            raise DataError(f"{where_prefix}: missing corridor "
+                            f"'{corridor.from_name}' - '{corridor.to_name}'")
+    return clean
+
+
+# --------------------------------------------------------------
+# SECTION: Rate table loaders (D-050)
+# --------------------------------------------------------------
+def load_trucks(path):
+    """Read trucks.csv into a list of TruckType, in file order."""
+    trucks = []
+    for line_number, values in _read_csv_rows(path, TRUCK_COLUMNS):
+        raw = TruckType(
+            truck_type=values["truck_type"],
+            payload_tons=values["payload_tons"],
+            km_per_liter=values["km_per_liter"],
+            maintenance_php_per_km=values["maintenance_php_per_km"],
+            drivers=values["drivers"],
+            helpers=values["helpers"],
+            verified=_parse_bool(values["verified"], "verified", path, line_number),
+        )
+        trucks.append(_clean_truck(raw, _where(path, line_number)))
+    _check_trucks(trucks, os.path.basename(path))
     return trucks
 
 
-def config_for_truck(config, truck):
-    """Return a NEW CostConfig with this truck's km/L, payload and name;
-    every rate is kept. The input config is never changed (D-018)."""
-    return dataclasses.replace(config, truck_km_per_liter=truck.km_per_liter,
-                               payload_tons=truck.payload_tons,
-                               truck_name=truck.name)
+def load_crew_rates(path):
+    """Read crew_rates.csv into a list of CrewRate (must have Driver and Helper)."""
+    crew = []
+    for line_number, values in _read_csv_rows(path, CREW_COLUMNS):
+        raw = CrewRate(
+            role=values["role"],
+            daily_rate_php=values["daily_rate_php"],
+            meal_allowance_php_per_day=values["meal_allowance_php_per_day"],
+            verified=_parse_bool(values["verified"], "verified", path, line_number),
+        )
+        crew.append(_clean_crew_rate(raw, _where(path, line_number)))
+    _check_crew(crew, os.path.basename(path))
+    return crew
+
+
+def load_corridor_fees(path, truck_types, corridors):
+    """Read corridor_fees.csv (D-050). `truck_types` are the truck names from
+    trucks.csv; `corridors` are the EdgeRecords from edges.csv. Every truck
+    needs a fee_<truck> column and every corridor a row (either direction);
+    otherwise DataError naming the missing truck or corridor."""
+    file_name = os.path.basename(path)
+    header, rows = _read_csv(path, FEE_FIXED_COLUMNS)
+    if FEE_NOTE_COLUMN not in header:
+        raise DataError(f"{_where(path, 1)}: missing column '{FEE_NOTE_COLUMN}'")
+    for truck_type in truck_types:
+        column = fee_column_name(truck_type)
+        if column not in header:
+            raise DataError(f"{_where(path, 1)}: missing fee column '{column}' "
+                            f"for truck '{truck_type}'")
+
+    fees = []
+    line_numbers = []
+    for line_number, values in rows:
+        where = _where(path, line_number)
+        pairs = []
+        for truck_type in truck_types:
+            column = fee_column_name(truck_type)
+            if values[column] == "":
+                raise DataError(f"{where}: column '{column}' is empty")
+            pairs.append((truck_type, _require_number(values[column], column, where,
+                                                      allow_zero=True)))
+        fees.append(CorridorFee(
+            from_name=values["from_name"],
+            to_name=values["to_name"],
+            fees=pairs,
+            note=values[FEE_NOTE_COLUMN],
+            verified=_parse_bool(values["verified"], "verified", path, line_number),
+        ))
+        line_numbers.append(line_number)
+    try:
+        return validate_corridor_fees(fees, truck_types, corridors, where_prefix=file_name)
+    except DataError as error:
+        # Turn "corridor_fees.csv row N" into the real file line number.
+        message = str(error)
+        for position, line_number in enumerate(line_numbers, start=1):
+            row_text = f"{file_name} row {position}:"
+            if message.startswith(row_text):
+                message = f"{_where(path, line_number)}:" + message[len(row_text):]
+                break
+        raise DataError(message) from None
 
 
 def load_corridor_shapes(path):
@@ -366,3 +597,35 @@ def load_corridor_shapes(path):
             source_km=None if source_km is None else float(source_km),
         ))
     return shapes
+
+
+# --------------------------------------------------------------
+# SECTION: Mindanao outline for the intro (D-055)
+# --------------------------------------------------------------
+def load_outline(path):
+    """Read mindanao_outline.json into rings of (lat, lon) tuples.
+    A missing file is NOT an error: it returns [] and the intro skips the
+    outline. The first ring is the mainland (written that way by
+    tools/build_mindanao_outline.py)."""
+    file_name = os.path.basename(path)
+    if not os.path.isfile(path):
+        return []
+    with open(path, encoding="utf-8") as handle:
+        try:
+            raw = json.load(handle)
+        except json.JSONDecodeError as error:
+            raise DataError(f"{file_name} line {error.lineno}: invalid JSON "
+                            f"({error.msg})") from None
+    if not isinstance(raw, dict) or not isinstance(raw.get("rings"), list):
+        raise DataError(f"{file_name}: needs a 'rings' list")
+    rings = []
+    for ring_number, ring in enumerate(raw["rings"], start=1):
+        if not isinstance(ring, list) or len(ring) < 4:
+            raise DataError(f"{file_name}: ring {ring_number} needs at least 4 points")
+        points = []
+        for point in ring:
+            if not isinstance(point, list) or len(point) != 2:
+                raise DataError(f"{file_name}: ring {ring_number}: each point must be [lat, lon]")
+            points.append((float(point[0]), float(point[1])))
+        rings.append(points)
+    return rings

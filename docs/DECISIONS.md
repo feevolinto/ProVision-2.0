@@ -32,7 +32,7 @@ Entry format:
 - Impact: SPEC §3, §6.3; GUI route panel.
 
 ## D-004 — Edge weight = fuel-based ₱ per ton, real distances
-- Date: 2026-12-12 | Status: Accepted | Source: user
+- Date: 2026-12-12 | Status: Accepted (weight formula refined by D-052: per truck type, adds crew ₱/km and corridor fees; real distances stand) | Source: user
 - Decision: weight = distance_km × (diesel ₱/L ÷ km/L + other ₱/km) ÷ payload tons. Distances are real road km (Google Maps).
 - Reason: Realistic and explainable; fuel price is a live lever.
 - Impact: SPEC §5; `cost_model.py`; `edges.csv` has a `verified` column.
@@ -249,7 +249,7 @@ Entry format:
 - Impact: SPEC §6.0, §8, §13, §14; INTERFACES §5a (`edge_to_json` line); TASKS U8/U11/U12 done, R2 and UI2 acceptance; task UI2 (dev-ui) footer text.
 
 ## D-040 — ProVision 2.0 becomes one page (single-page planner)
-- Date: 2026-12-12 | Status: Accepted (tile mention "CartoDB Positron only" superseded by D-045) | Source: user (docs/UI_SINGLE_PAGE_PROMPT.md, Step 1)
+- Date: 2026-12-12 | Status: Accepted (tile mention "CartoDB Positron only" superseded by D-045; Plan-panel cost-rates contents superseded by D-050/D-053) | Source: user (docs/UI_SINGLE_PAGE_PROMPT.md, Step 1)
 - Decision: "ProVision 2.0 becomes ONE page: a slim top bar, a big map, a 'Plan a delivery' panel under the map (supplier, optional depot stop, destination, load, cost rates), a 'Generate plan' button, and results below. Supersedes the multipage layout, the 5-step tab stepper and the sidebar 'Cost conditions' (sidebar removed). The green 'workspace' visual style stays." Supersedes D-032 (pages; the KPIs become the top stat strip: hubs · corridors · contracted ₱/ton + savings % · diesel · km verified) and the palette part of D-034 (steel blue/orange → green workspace palette of SPEC §8; name "ProVision 2.0", subtitle and text-only brand stay). Footer `CMSC 122 · Feevol Into` (D-039) stays. The Settings page goes away: rates live in the Plan panel; the OpenStreetMap tile option is no longer exposed (CartoDB Positron only; D-029 otherwise stands). No `UI_REDESIGN_PROMPT.md` or `docs/design/ui-reference.png` exists in this project; the style is taken from the prompt's §3.3 text.
 - Reason: One screen with the map always visible is simpler to demo and fits a laptop (1366×768).
 - Impact: SPEC §1, §2, §6, §7, §8, §11; INTERFACES §11 (replaced); delete `app_pages/*`; new `ui/plan_panel.py`, `ui/results.py`, `ui/network_plan.py`, `ui/under_the_hood.py`; tasks SP4–SP10; UI1–UI9 retired (tag `provision-2.0-beta`). Branch `ui/single-page`.
@@ -262,13 +262,13 @@ Entry format:
 - Impact: INTERFACES §10; SPEC §6.3, §10; task SP3.
 
 ## D-042 — Trip-based order cost breakdown; other ₱/km split into three rates; truck types
-- Date: 2026-12-12 | Status: Accepted | Source: user (docs/UI_SINGLE_PAGE_PROMPT.md, Step 1)
+- Date: 2026-12-12 | Status: Superseded by D-050 (flat driver/tolls/maintenance ₱/km rates, truck_types/default_truck in config.json) and D-051/D-052 (crew per day, per-truck weight); trips = ceil(tons ÷ payload) stands | Source: user (docs/UI_SINGLE_PAGE_PROMPT.md, Step 1)
 - Decision: "Order cost is shown as a breakdown, not just ₱/ton. Rates: diesel ₱/L, truck type (sets km/L and payload tons), driver & helper ₱/km, tolls & fees ₱/km, maintenance ₱/km. Order cost is trip-based: trips = ceil(tons ÷ payload); fuel = trips × km ÷ km/L × diesel; each other cost = trips × km × its rate. The corridor weight used by Kruskal and Dijkstra stays ₱/ton (D-004), where other ₱/km = the sum of the three rates." Supersedes D-016 (defaults: `config.json` replaces `other_cost_php_per_km` with `driver_php_per_km` 12, `tolls_fees_php_per_km` 5, `maintenance_php_per_km` 8; adds `truck_types` 6-wheeler 8 t/5.0 km/L, 10-wheeler 15 t/3.5 km/L, Trailer 25 t/2.5 km/L and `default_truck` "10-wheeler"; all placeholders) and D-025 (validation now applies to each of the three rates: each must be > 0 — ask the user, see TASKS U13). D-004 is unchanged: with the defaults, every ₱/ton weight and the MST total are identical to before. D-014(b) still holds, but a diesel/rate change now applies when the user presses Generate plan.
 - Reason: A ₱ breakdown per trip is what a dispatcher actually reads; ₱/ton stays the graph weight so Kruskal/Dijkstra do not change.
 - Impact: INTERFACES §1, §2, §5, §5a; SPEC §5, §6.3; `data/config.json`, `src/data_loader.py`, `src/cost_model.py`, `src/network.py`, `src/serializers.py` + tests; tasks SP1, SP2.
 
 ## D-043 — Results only after "Generate plan"
-- Date: 2026-12-12 | Status: Accepted | Source: user (docs/UI_SINGLE_PAGE_PROMPT.md, Step 1)
+- Date: 2026-12-12 | Status: Accepted (results contents refined by D-050–D-053) | Source: user (docs/UI_SINGLE_PAGE_PROMPT.md, Step 1)
 - Decision: "Results appear only after 'Generate plan': cost summary, cost breakdown, route legs table, comparison with the contracted-corridors-only route, a cheaper-supplier tip, and CSV downloads." Before the first Generate the results area shows an empty-state card; defaults (Davao supplier → Butuan branch, 20 t) are pre-filled so one click gives a result.
 - Reason: Rate edits should not redraw everything on each keystroke; one explicit action is easier to demo.
 - Impact: SPEC §6.3–6.4; INTERFACES §11; tasks SP6, SP7.
@@ -313,3 +313,46 @@ Entry format:
 - Reason: The user wants hubs to read as real facilities in the 3D demo instead of abstract cylinders.
 - Course-rule check: OK — `tools/build_hub_models.py` uses the standard library only (`struct`, `json`, `math`, `pathlib`; no `urllib` needed, no third-party 3D libraries) and is never imported by any other layer; `ui/map3d.py` only references the model URLs as strings (no `tools` import, no file reading, no Python network call — the browser fetches the .glb from the app's own static route). No graph/hash/routing code involved. Original geometry, so no licensing issue in the public repo (D-031). pydeck itself is still pending instructor confirmation (U16).
 - Impact: SPEC §6.1, §6.8, §7, §8, §14, §15; INTERFACES §11 (hub-layer note + model-file contract); tasks SP15 (dev-core: `tools/build_hub_models.py`, `static/models/*.glb`, `tests/test_hub_models.py`), SP16 (dev-ui: `ui/map3d.py`, `tests/test_ui_logic.py`, `tests/test_app_pages.py`); Lead: `.streamlit/config.toml`, `scripts/check_restrictions.py` (scan `tools/build_hub_models.py`), CLAUDE.md ownership (already lists the dev-core files).
+- Implementation note (2026-12-13, PM): as built, the models carry their colours baked in (material "main" `baseColorFactor` = node-type colour) and `ui/map3d.py` passes `get_color` = white `[255, 255, 255, 255]`, so pydeck does not tint them. INTERFACES §11 corrected accordingly (no decision change).
+
+## D-050 — Four rate tables (trucks, crew, tolls & fees, maintenance) in data files
+- Date: 2026-12-13 | Status: Accepted | Source: user (docs/RATE_MATRICES_PROMPT.md, Step 1)
+- Decision: "Delivery costs come from four rate tables (matrices) stored in data files: 1. Truck matrix (data/trucks.csv): per truck type: payload tons, km per liter, maintenance ₱/km, drivers, helpers. 2. Crew matrix (data/crew_rates.csv): per role (Driver, Helper): daily rate ₱ and meal allowance ₱/day. 3. Tolls & fees matrix (data/corridor_fees.csv): per corridor × truck type: ₱ per trip. 4. Maintenance lives in the truck matrix (₱/km per truck type). Supersedes the flat driver/tolls/maintenance ₱/km rates from the single-page decision. Diesel price stays in config.json. All values are placeholders/estimates (verified=false) until the user checks them." Supersedes D-042 (flat ₱/km rates; `truck_types` / `default_truck` move out of `config.json` into `trucks.csv`; `TruckType.name` becomes `truck_type`; `load_truck_types` / `config_for_truck` are removed). `config.json` keeps `diesel_price_php_per_liter`, adds `average_speed_kph` 40, `driving_hours_per_day` 10, `planning_truck` "10-wheeler". Validation (PM interpretation of the prompt's tests and UI rules): payload, km/L, maintenance, daily rates, speed, hours > 0; meal allowance ≥ 0; drivers whole ≥ 1, helpers whole ≥ 0; corridor fees ≥ 0 (a fee of 0 is needed for the "fees 0 → shortest-km route" test). This makes U13 moot (no flat rates left). Edits in the UI live in session state only; the app never writes to `data/` (Streamlit Cloud does not keep file changes).
+- Reason: One flat ₱/km per cost type hides real differences between trucks and corridors; tables are what a dispatcher actually maintains.
+- Course-rule check: OK — `src/` stays standard library only; files are read only by `data_loader.py` (D-018); the UI never writes files.
+- Impact: SPEC §5, §6.3, §6.4, §6.5, §7; INTERFACES §1, §2, §5, §5a, §11, new §14; `data/trucks.csv`, `data/crew_rates.csv`, `data/corridor_fees.csv`, `data/config.json`; tasks RM1–RM8; Needs-the-user U17–U20 (replace U13/U14).
+
+## D-051 — Crew pay is per day; converted to ₱/km for corridor weights
+- Date: 2026-12-13 | Status: Accepted | Source: user (docs/RATE_MATRICES_PROMPT.md, Step 1)
+- Decision: "Crew pay is per day, not per km. Trip days = ceil(route km ÷ (average speed × driving hours per day)). For corridor weights (Kruskal/Dijkstra need one number per corridor), crew cost is converted to an equivalent ₱/km = daily crew cost ÷ (average speed × driving hours per day). Defaults: 40 km/h, 10 h/day (config.json)." Daily crew cost = drivers × (driver daily rate + meal) + helpers × (helper daily rate + meal). Supersedes the driver ₱/km part of D-042.
+- Reason: Drivers and helpers are paid by the day in practice; the graph still needs one number per corridor.
+- Course-rule check: OK — arithmetic only.
+- Impact: SPEC §5; INTERFACES §2 (`crew_cost_per_km`, `trip_breakdown`), §14 (`daily_crew_cost`); tasks RM2, RM3.
+
+## D-052 — Corridor weight depends on the truck type; MST uses the planning truck
+- Date: 2026-12-13 | Status: Accepted | Source: user (docs/RATE_MATRICES_PROMPT.md, Step 1)
+- Decision: "Corridor weight (₱/ton) now depends on the truck type: weight = [km × (diesel ÷ km/L + maintenance ₱/km + crew ₱/km) + toll/fee per trip] ÷ payload tons. Because fees differ by corridor, the cheapest route is no longer always the shortest one. The contracted network (MST) uses the fleet's planning truck (config "planning_truck", default 10-wheeler). Delivery routes use the truck the user picks." Refines D-004 (formula only; distances stay real road km). The contracted-only comparison route (D-002) uses the planning-truck MST corridors, priced with the chosen truck's weights (mapped by `edge_id`). The stat strip and Network plan stay on the planning truck.
+- Reason: A per-trip fee makes some corridors expensive regardless of distance; one fixed planning truck keeps the contracted network stable while each order uses its own truck.
+- Course-rule check: OK — Kruskal and Dijkstra unchanged (still hand-built); only the weights change. All weights stay > 0 (fuel term > 0), so Dijkstra remains valid.
+- Impact: SPEC §5, §6.2, §6.3; INTERFACES §2, §5, new §15; tasks RM3, RM4, RM5, RM8.
+
+## D-053 — "Recommend truck" option in the Plan panel
+- Date: 2026-12-13 | Status: Accepted | Source: user (docs/RATE_MATRICES_PROMPT.md, Step 1)
+- Decision: "The Plan panel gets a 'Recommend truck' option that prices the same delivery with every truck type and suggests the cheapest one." Sorted by total ₱ (ties: fewer trips first); the cheapest row is tagged "Recommended" with a **Use this truck** button. One truck type per order still (mixed fleets stay out of scope, SPEC §10).
+- Reason: The best truck depends on load and route (trips × fees), which the user cannot see at a glance.
+- Course-rule check: OK — each option runs our own Dijkstra on a reweighted copy.
+- Impact: SPEC §6.3, §6.4; INTERFACES §15 (`recommend_truck`, `TruckOption`); tasks RM5, RM7.
+
+## D-054 — Truck types and corridor fees are looked up through our HashTable
+- Date: 2026-12-13 | Status: Accepted | Source: user (docs/RATE_MATRICES_PROMPT.md, Step 1)
+- Decision: "Truck types and corridor fees are looked up through our own HashTable (keys: truck name, and the corridor key "A|B" with the two names in sorted order). This is a second real use of hashing in the project." Crew roles also go through a `HashTable`. New `src/rates.py` (`RateTables`, `corridor_key`, `build_rate_tables`) is a data-structure file: no dict/set.
+- Reason: Shows hashing in a second real use, with a composite key.
+- Course-rule check: OK — hand-built `HashTable` (D-010, D-022); `scripts/check_restrictions.py` must add `src/rates.py` to the no-dict/set file list (Lead).
+- Impact: SPEC §5, §6.5, §7, §14; INTERFACES new §14; tasks RM2; Lead: `scripts/check_restrictions.py`.
+
+## D-055 — Intro animation "Mindanao draws itself"
+- Date: 2026-12-13 | Status: Accepted | Source: user (docs/INTRO_ANIMATION_PROMPT.md, Step 1)
+- Decision: "Add an intro animation shown once per browser session: Mindanao outline draws → hubs appear → corridor lines connect them → "ProVision 2.0" + subtitle → fade into the dashboard. It is a pure SVG + CSS overlay (no JavaScript, no iframe, no time.sleep): the dashboard renders underneath while the intro plays, so the intro also covers the real loading time. The Mindanao outline comes from Natural Earth (public domain), prepared once by a data-prep tool and stored in data/. Respects reduced-motion settings; skippable; replayable from the footer." About 5.5 s; `?intro=off` disables it; session flag `intro_shown`.
+- Reason: A polished opening for the demo that also hides the first load time.
+- Course-rule check: OK — `tools/build_mindanao_outline.py` is a data-prep tool (stdlib + `urllib`, own Ramer–Douglas–Peucker, never imported by the app); `ui/intro.py` is UI layer (no network calls, no JS); hubs/corridors/MST come from `network` and `kruskal_mst`. Natural Earth is public domain, fine for the public repo (D-031).
+- Impact: SPEC §6.0, §6.9 (new), §7, §8, §14, §15; INTERFACES §1 (`load_outline`), §11 (`ui/intro.py`); `data/mindanao_outline.json`; tasks IN1–IN5; Lead: `scripts/check_restrictions.py` (tool + UI file lists).

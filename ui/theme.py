@@ -39,11 +39,11 @@ PROJECT_COLOR = "#B5523B"
 CORRIDOR_COLOR = "#A9B5AA"
 REJECTED_COLOR = PROJECT_COLOR          # dashed terracotta (rejected Kruskal step)
 
-# Cost breakdown bar colours (fuel, driver, tolls, maintenance).
+# Cost breakdown bar colours (fuel, crew, maintenance, tolls & fees; SPEC §6.4).
 FUEL_COLOR = PRIMARY
-DRIVER_COLOR = BRANCH_COLOR
-TOLLS_COLOR = DEPOT_COLOR
+CREW_COLOR = BRANCH_COLOR
 MAINTENANCE_COLOR = PROJECT_COLOR
+TOLLS_COLOR = DEPOT_COLOR
 
 NODE_TYPES = ["Supplier", "Branch", "Depot", "Project site"]
 
@@ -184,6 +184,28 @@ header[data-testid="stHeader"] * {{ pointer-events: auto; }}
 .pv-footer {{ margin-top: 28px; padding-top: 10px; border-top: 1px solid {BORDER}; font-size: 12px;
   color: {MUTED}; text-align: center; }}
 
+/* Rate tables: Streamlit tabs drawn as pill tabs (D-050; react-aria tabs in 1.68) */
+.st-key-rate_tables [role="tablist"] {{ gap: 8px; flex-wrap: wrap; height: auto;
+  border-bottom: none !important; box-shadow: none !important; padding-bottom: 4px; }}
+.st-key-rate_tables [role="tablist"]::before, .st-key-rate_tables [role="tablist"]::after {{
+  display: none !important; }}
+.st-key-rate_tables [role="tab"] {{ border: 1px solid {BORDER}; border-radius: 999px;
+  background: {WHITE}; padding: 3px 16px; height: auto; color: {TEXT}; margin: 0; }}
+.st-key-rate_tables [role="tab"] > div:not([data-testid]) {{ display: none; }}
+.st-key-rate_tables [role="tab"][aria-selected="true"] {{ background: {PRIMARY};
+  border-color: {PRIMARY}; color: {WHITE}; }}
+.st-key-rate_tables [role="tab"][aria-selected="true"] p {{ color: {WHITE}; font-weight: 600; }}
+.pv-tag {{ display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: 11px;
+  font-weight: 700; letter-spacing: 0.04em; vertical-align: 1px; }}
+.pv-tag-muted {{ background: {PANEL}; color: {MUTED}; }}
+.pv-tag-accent {{ background: {ACCENT}; color: {WHITE}; }}
+.pv-hbar {{ display: flex; align-items: center; gap: 10px; margin: 4px 0; font-size: 0.92rem; }}
+.pv-hbar-name {{ width: 92px; color: {TEXT}; }}
+.pv-hbar-track {{ flex: 1; background: {PANEL}; border-radius: 6px; height: 16px; overflow: hidden; }}
+.pv-hbar-fill {{ height: 16px; background: {MAINTENANCE_COLOR}; border-radius: 6px; }}
+.pv-hbar-value {{ width: 90px; text-align: right; color: {INK}; font-weight: 600; }}
+.pv-rec-head {{ color: {MUTED}; font-size: 0.85rem; font-weight: 700; }}
+
 /* Laptop fit (1366x768): plan cards two per row, shorter map */
 @media (max-width: 1200px) {{
   .st-key-plan_cards [data-testid="stHorizontalBlock"] {{ flex-wrap: wrap; row-gap: 0.6rem; }}
@@ -195,9 +217,9 @@ header[data-testid="stHeader"] * {{ pointer-events: auto; }}
   .st-key-main_map_card [data-testid="stCustomComponentV1"] {{ height: 460px !important; }}
   .st-key-map_layer [data-testid="stButtonGroup"] > div {{ flex-wrap: wrap; row-gap: 4px; }}
   .st-key-map_layer button {{ padding-left: 8px; padding-right: 8px; font-size: 0.88rem; }}
-  .st-key-main_map_card .st-key-main_map_3d {{ flex: 0 0 460px !important; }}
-  .st-key-main_map_card .st-key-main_map_3d,
-  .st-key-main_map_card .st-key-main_map_3d [data-testid="stFullScreenFrame"],
+  .st-key-main_map_card [class*="st-key-main_map_3d"] {{ flex: 0 0 460px !important; }}
+  .st-key-main_map_card [class*="st-key-main_map_3d"],
+  .st-key-main_map_card [class*="st-key-main_map_3d"] [data-testid="stFullScreenFrame"],
   .st-key-main_map_card [data-testid="stDeckGlJsonChart"] {{ height: 460px !important; }}
 }}
 """
@@ -249,6 +271,25 @@ def stacked_bar_html(segments):
             + "".join(legend) + "</div>")
 
 
+def tag_html(text, tone="muted"):
+    """Small rounded tag: tone 'muted' (grey 'estimate') or 'accent' ('Recommended')."""
+    return f'<span class="pv-tag pv-tag-{tone}">{text}</span>'
+
+
+def hbar_chart_html(items, unit_text=""):
+    """Horizontal bars: items = list of (label, value, value text). Widths are
+    each value's share of the largest one (Maintenance tab)."""
+    largest = max([value for _label, value, _text in items] + [0])
+    rows = []
+    for label, value, text in items:
+        share = (value / largest * 100) if largest > 0 else 0
+        rows.append(f'<div class="pv-hbar"><span class="pv-hbar-name">{label}</span>'
+                    f'<span class="pv-hbar-track"><span class="pv-hbar-fill" '
+                    f'style="display:block;width:{share:.1f}%;"></span></span>'
+                    f'<span class="pv-hbar-value">{text}{unit_text}</span></div>')
+    return "<div>" + "".join(rows) + "</div>"
+
+
 def pill_html(text):
     return (f'<span style="display:inline-block;background:{PANEL};color:{INK};border-radius:999px;'
             f'padding:1px 8px;margin:2px 3px 0 0;font-size:11px;">{text}</span>')
@@ -289,13 +330,22 @@ def _legend_line(color, label, dashed=False):
             f'</span>{label}</div>')
 
 
-def legend_rows(layer="all", dashed_contracted=True):
+def planning_truck_note_html(planning_truck):
+    """'Planned for: 10-wheeler (fleet planning truck)' as a muted legend row (D-052)."""
+    from ui.formatters import planning_caption
+    return f'<div style="color:{MUTED};">{planning_caption(planning_truck)}</div>'
+
+
+def legend_rows(layer="all", dashed_contracted=True, planning_truck=None):
     """Legend rows (node dots + line keys) for the layer shown. The 3D map
-    draws the contracted-only route solid (dashed_contracted=False)."""
+    draws the contracted-only route solid (dashed_contracted=False). On the
+    contracted layer, planning_truck adds the 'Planned for: …' note."""
     rows = [_legend_dot(node_style(node_type)["color"], node_type) for node_type in NODE_TYPES]
     if layer == "contracted":
         rows += [_legend_line(PRIMARY, "Contracted corridor (MST)"),
                  _legend_line(CORRIDOR_COLOR, "Other corridor")]
+        if planning_truck:
+            rows.append(planning_truck_note_html(planning_truck))
     elif layer == "route":
         rows += [_legend_line(ACCENT, "Cheapest route"),
                  _legend_line(INK, "Contracted-only route", dashed=dashed_contracted),
@@ -309,9 +359,9 @@ def legend_rows(layer="all", dashed_contracted=True):
     return rows
 
 
-def legend_html(layer="all"):
+def legend_html(layer="all", planning_truck=None):
     """Legend box in the map's bottom-left corner, rows for the layer shown."""
-    rows = legend_rows(layer)
+    rows = legend_rows(layer, planning_truck=planning_truck)
     return ('<div style="position:fixed;bottom:22px;left:14px;z-index:9999;'
             f'background:{WHITE};border:1px solid {BORDER};border-radius:12px;'
             f'padding:8px 12px;font-size:12px;color:{TEXT};font-family:Source Sans 3,sans-serif;'
@@ -323,10 +373,10 @@ LEGEND_3D_NOTE = "Model size = stock capacity (tons)"
 ROTATE_HINT = "Right-drag / Ctrl-drag to rotate · scroll to zoom"
 
 
-def legend_3d_html(layer="all"):
+def legend_3d_html(layer="all", planning_truck=None):
     """Legend strip under the 3D map (in the page, not inside the chart):
     the same rows as the 2D legend, the model-size note and the rotate hint."""
-    rows = legend_rows(layer, dashed_contracted=False)
+    rows = legend_rows(layer, dashed_contracted=False, planning_truck=planning_truck)
     rows.append(f'<div style="color:{MUTED};">{LEGEND_3D_NOTE}</div>')
     return ('<div class="pv-legend3d" style="display:flex;flex-wrap:wrap;gap:4px 16px;'
             f'align-items:center;background:{WHITE};border:1px solid {BORDER};'

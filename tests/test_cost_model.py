@@ -1,162 +1,191 @@
 # ==============================================================
 # Mindanao Construction Supply Network Mapping System
 # File:        tests/test_cost_model.py
-# Description: Unit tests for src/cost_model.py (hand-computed ₱/ton
-#              and the trip-based cost breakdown, D-042).
+# Description: Hand-computed checks for src/cost_model.py (D-050..D-052):
+#              crew ₱/km, the per-truck corridor weight, the trip
+#              breakdown and the per-leg breakdowns that add up to it.
 # Group members: Feevol Into
 # ==============================================================
 
+import os
 import unittest
 
-from src.cost_model import (CostBreakdown, cost_breakdown, cost_per_ton,
-                            leg_breakdowns, trips_needed)
-from src.data_loader import CostConfig
+from src.cost_model import (CostBreakdown, crew_cost_per_km, edge_cost_per_ton,
+                            leg_breakdowns, trip_breakdown, trip_days_for, trips_needed)
+from src.data_loader import CorridorFee, CostConfig, CrewRate, DataError, TruckType
 from src.graph import Graph
+from src.network import build_network
+from src.rates import RateTables
 
-
-def make_config(diesel=70.0, km_per_liter=3.5, payload=15.0,
-                driver=12.0, tolls=5.0, maintenance=8.0, name="10-wheeler"):
-    return CostConfig(diesel_price_php_per_liter=diesel, truck_km_per_liter=km_per_liter,
-                      payload_tons=payload, driver_php_per_km=driver,
-                      tolls_fees_php_per_km=tolls, maintenance_php_per_km=maintenance,
-                      truck_name=name)
+DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+CONFIG = CostConfig(diesel_price_php_per_liter=60.0, average_speed_kph=40.0,
+                    driving_hours_per_day=10.0, planning_truck="10-wheeler")
+SUMMED_FIELDS = ["route_km", "fuel_liters", "fuel_cost", "driver_cost", "helper_cost",
+                 "meal_cost", "crew_cost", "maintenance_cost", "tolls_fees_cost",
+                 "total_cost", "cost_per_ton"]
 
 
 # --------------------------------------------------------------
-# SECTION: ₱/ton graph weight (D-004)
+# SECTION: Small hand-made fixture
 # --------------------------------------------------------------
-class TestCostPerTon(unittest.TestCase):
+# A -- 100 km -- B -- 350 km -- C, the rate tables from the data files
+# (placeholders) except the B-C fee for the 10-wheeler is 200.
+def make_rates():
+    trucks = [TruckType("6-wheeler", 8.0, 5.0, 6.0, 1, 1, False),
+              TruckType("10-wheeler", 15.0, 3.5, 9.0, 1, 2, False)]
+    crew = [CrewRate("Driver", 1000.0, 300.0, False), CrewRate("Helper", 700.0, 300.0, False)]
+    fees = [CorridorFee("A", "B", [("6-wheeler", 100.0), ("10-wheeler", 150.0)], "", False),
+            CorridorFee("B", "C", [("6-wheeler", 100.0), ("10-wheeler", 200.0)], "", False)]
+    return RateTables(trucks, crew, fees)
+
+
+class SmallNetwork:
+    """Only .graph is used by trip_breakdown / leg_breakdowns."""
+
+    def __init__(self):
+        self.graph = Graph()
+        for name in ("A", "B", "C"):
+            self.graph.add_node(name)
+        self.ab = self.graph.add_edge(0, 1, 1.0, 100.0)
+        self.bc = self.graph.add_edge(1, 2, 1.0, 350.0)
+
+
+# --------------------------------------------------------------
+# SECTION: Crew ₱/km and the corridor weight
+# --------------------------------------------------------------
+class TestCorridorWeight(unittest.TestCase):
     def setUp(self):
-        self.config = make_config()
+        self.rates = make_rates()
 
-    def test_other_cost_is_sum_of_three_rates(self):
-        self.assertEqual(self.config.other_cost_php_per_km, 25.0)
+    def test_crew_cost_per_km_10_wheeler(self):
+        # daily crew 3300 ÷ (40 km/h × 10 h) = 3300 ÷ 400 = 8.25
+        truck = self.rates.truck("10-wheeler")
+        self.assertAlmostEqual(crew_cost_per_km(truck, self.rates, CONFIG), 8.25)
 
-    def test_hand_computed_example(self):
-        # 70 / 3.5 = 20 ₱/km fuel; + 25 = 45 ₱/km; × 100 km = 4500; ÷ 15 t = 300.00
-        self.assertEqual(cost_per_ton(100, self.config), 300.00)
+    def test_edge_cost_per_ton_by_hand(self):
+        # per km = 60 ÷ 3.5 + 9 + 8.25 = 34.392857...
+        # (100 × 34.392857 + 150) ÷ 15 = 3589.2857 ÷ 15 = 239.2857 -> 239.29
+        self.assertEqual(edge_cost_per_ton(100.0, "A", "B", "10-wheeler", self.rates, CONFIG),
+                         239.29)
+        # 6-wheeler: per km = 12 + 6 + 2300/400 = 23.75; (100 × 23.75 + 100) ÷ 8 = 309.375
+        self.assertEqual(edge_cost_per_ton(100.0, "B", "A", "6-wheeler", self.rates, CONFIG),
+                         309.38)
 
-    def test_rounds_to_two_decimals(self):
-        # 60 / 3.5 + 25 = 42.142857...; × 55 ÷ 15 = 154.5238... -> 154.52
-        self.assertEqual(cost_per_ton(55, make_config(diesel=60.0)), 154.52)
+    def test_fee_changes_the_weight(self):
+        cheap = edge_cost_per_ton(100.0, "A", "B", "10-wheeler", self.rates, CONFIG)
+        dear = edge_cost_per_ton(100.0, "B", "C", "10-wheeler", self.rates, CONFIG)
+        self.assertAlmostEqual(dear - cheap, 50.0 / 15.0, places=1)
 
-    def test_split_rates_give_same_weight_as_one_rate(self):
-        # Any split that sums to 25 gives the same ₱/ton (D-042).
-        self.assertEqual(cost_per_ton(55, make_config(driver=20.0, tolls=2.0, maintenance=3.0)),
-                         cost_per_ton(55, make_config()))
+    def test_zero_fee_is_allowed(self):
+        rates = self.rates.with_overrides(fees=[
+            CorridorFee("A", "B", [("6-wheeler", 0.0), ("10-wheeler", 0.0)]),
+            CorridorFee("B", "C", [("6-wheeler", 0.0), ("10-wheeler", 0.0)])])
+        self.assertEqual(edge_cost_per_ton(100.0, "A", "B", "10-wheeler", rates, CONFIG),
+                         round(3439.2857142857 / 15, 2))
 
-    def test_non_positive_inputs_raise(self):
+    def test_bad_inputs(self):
         with self.assertRaises(ValueError):
-            cost_per_ton(0, self.config)
+            edge_cost_per_ton(0, "A", "B", "10-wheeler", self.rates, CONFIG)
         with self.assertRaises(ValueError):
-            cost_per_ton(-5, self.config)
+            edge_cost_per_ton(10, "A", "B", "10-wheeler", self.rates,
+                              CostConfig(0.0, 40.0, 10.0, "10-wheeler"))
         with self.assertRaises(ValueError):
-            cost_per_ton(10, make_config(payload=0.0))
-        with self.assertRaises(ValueError):
-            cost_per_ton(10, make_config(diesel=-1.0))
+            edge_cost_per_ton(10, "A", "B", "10-wheeler", self.rates,
+                              CostConfig(60.0, 40.0, 0.0, "10-wheeler"))
+        with self.assertRaises(DataError):
+            edge_cost_per_ton(10, "A", "B", "Jeepney", self.rates, CONFIG)
+        with self.assertRaises(DataError):
+            edge_cost_per_ton(10, "A", "C", "10-wheeler", self.rates, CONFIG)
 
-    def test_each_split_rate_must_be_positive(self):
-        # D-025 as refined by D-042: a 0 in any one rate is rejected.
-        for bad in (make_config(driver=0.0, tolls=13.0),
-                    make_config(tolls=0.0, maintenance=13.0),
-                    make_config(maintenance=0.0, driver=20.0)):
+
+# --------------------------------------------------------------
+# SECTION: Trips and days
+# --------------------------------------------------------------
+class TestTripsAndDays(unittest.TestCase):
+    def test_trips(self):
+        self.assertEqual(trips_needed(16, 8), 2)
+        self.assertEqual(trips_needed(15, 15), 1)
+        self.assertEqual(trips_needed(15.01, 15), 2)
+        self.assertEqual(trips_needed(0.3, 0.1), 3)   # float noise must not add a trip
+
+    def test_trip_days(self):
+        self.assertEqual(trip_days_for(0, CONFIG), 0)
+        self.assertEqual(trip_days_for(1, CONFIG), 1)
+        self.assertEqual(trip_days_for(400, CONFIG), 1)
+        self.assertEqual(trip_days_for(401, CONFIG), 2)
+        self.assertEqual(trip_days_for(450, CONFIG), 2)
+
+
+# --------------------------------------------------------------
+# SECTION: Trip breakdown and legs
+# --------------------------------------------------------------
+class TestTripBreakdown(unittest.TestCase):
+    def setUp(self):
+        self.rates = make_rates()
+        self.network = SmallNetwork()
+        self.path = [self.network.ab, self.network.bc]
+
+    def test_hand_computed_20_tons_10_wheeler(self):
+        b = trip_breakdown(self.path, self.network, 20.0, "10-wheeler", self.rates, CONFIG)
+        self.assertIsInstance(b, CostBreakdown)
+        self.assertEqual(b.truck_type, "10-wheeler")
+        self.assertEqual(b.trips, 2)                       # ceil(20 ÷ 15)
+        self.assertEqual(b.route_km, 450.0)
+        self.assertEqual(b.trip_days, 2)                   # ceil(450 ÷ 400)
+        self.assertAlmostEqual(b.fuel_liters, 2 * 450 / 3.5)            # 257.14
+        self.assertAlmostEqual(b.fuel_cost, 2 * 450 / 3.5 * 60)          # 15428.57
+        self.assertAlmostEqual(b.maintenance_cost, 2 * 450 * 9)          # 8100
+        self.assertAlmostEqual(b.driver_cost, 2 * 2 * 1 * 1000)          # 4000
+        self.assertAlmostEqual(b.helper_cost, 2 * 2 * 2 * 700)           # 5600
+        self.assertAlmostEqual(b.meal_cost, 2 * 2 * (300 + 2 * 300))     # 3600
+        self.assertAlmostEqual(b.crew_cost, 13200)
+        self.assertAlmostEqual(b.tolls_fees_cost, 2 * (150 + 200))       # 700
+        self.assertAlmostEqual(b.total_cost, 15428.571428571 + 13200 + 8100 + 700, places=5)
+        self.assertAlmostEqual(b.cost_per_ton, b.total_cost / 20)
+
+    def test_16_tons_on_8_ton_truck_is_two_trips(self):
+        b = trip_breakdown(self.path, self.network, 16.0, "6-wheeler", self.rates, CONFIG)
+        self.assertEqual(b.trips, 2)
+        self.assertAlmostEqual(b.tolls_fees_cost, 2 * (100 + 100))
+
+    def test_empty_route_costs_nothing(self):
+        b = trip_breakdown([], self.network, 5.0, "10-wheeler", self.rates, CONFIG)
+        self.assertEqual((b.route_km, b.trip_days, b.total_cost), (0, 0, 0))
+
+    def test_tons_must_be_positive(self):
+        for tons in (0, -1):
             with self.assertRaises(ValueError):
-                cost_per_ton(10, bad)
+                trip_breakdown(self.path, self.network, tons, "10-wheeler", self.rates, CONFIG)
+            with self.assertRaises(ValueError):
+                leg_breakdowns(self.path, self.network, tons, "10-wheeler", self.rates, CONFIG)
 
-    def test_config_is_frozen_and_hashable(self):
-        with self.assertRaises(Exception):
-            self.config.diesel_price_php_per_liter = 1.0
-        self.assertEqual(hash(make_config()), hash(make_config()))
+    def test_legs_add_up_to_the_trip(self):
+        for truck, tons in (("10-wheeler", 20.0), ("6-wheeler", 7.0), ("10-wheeler", 45.0)):
+            total = trip_breakdown(self.path, self.network, tons, truck, self.rates, CONFIG)
+            legs = leg_breakdowns(self.path, self.network, tons, truck, self.rates, CONFIG)
+            self.assertEqual(len(legs), 2)
+            for leg in legs:
+                self.assertEqual((leg.trips, leg.trip_days, leg.tons, leg.truck_type),
+                                 (total.trips, total.trip_days, total.tons, total.truck_type))
+            for name in SUMMED_FIELDS:
+                self.assertAlmostEqual(sum(getattr(leg, name) for leg in legs),
+                                       getattr(total, name), places=6, msg=name)
 
+    def test_crew_is_split_by_km_share(self):
+        legs = leg_breakdowns(self.path, self.network, 20.0, "10-wheeler", self.rates, CONFIG)
+        self.assertAlmostEqual(legs[0].crew_cost, 13200 * 100 / 450)
+        self.assertAlmostEqual(legs[1].crew_cost, 13200 * 350 / 450)
+        self.assertAlmostEqual(legs[1].tolls_fees_cost, 2 * 200)
 
-# --------------------------------------------------------------
-# SECTION: Trip-based cost breakdown (D-042)
-# --------------------------------------------------------------
-class TestCostBreakdown(unittest.TestCase):
-    def setUp(self):
-        self.config = make_config()
-
-    def test_hand_computed_example(self):
-        # 20 t on 15 t trucks -> 2 trips; 2 × 100 km = 200 truck-km.
-        # fuel: 200 / 3.5 = 57.142857 L × ₱70 = ₱4,000
-        # driver 200 × 12 = 2,400; tolls 200 × 5 = 1,000; maintenance 200 × 8 = 1,600
-        # other 5,000; total 9,000; per ton 9,000 / 20 = 450
-        result = cost_breakdown(100, 20, self.config)
-        self.assertIsInstance(result, CostBreakdown)
-        self.assertEqual(result.trips, 2)
-        self.assertAlmostEqual(result.fuel_liters, 200 / 3.5)
-        self.assertAlmostEqual(result.fuel_cost, 4000.0)
-        self.assertAlmostEqual(result.driver_cost, 2400.0)
-        self.assertAlmostEqual(result.tolls_fees_cost, 1000.0)
-        self.assertAlmostEqual(result.maintenance_cost, 1600.0)
-        self.assertAlmostEqual(result.other_cost, 5000.0)
-        self.assertAlmostEqual(result.total_cost, 9000.0)
-        self.assertAlmostEqual(result.cost_per_ton, 450.0)
-        self.assertEqual(result.distance_km, 100)
-        self.assertEqual(result.tons, 20)
-
-    def test_full_truck_matches_cost_per_ton(self):
-        # Exactly one full truck: breakdown ₱/ton == graph weight.
-        result = cost_breakdown(100, 15, self.config)
-        self.assertEqual(result.trips, 1)
-        self.assertAlmostEqual(result.cost_per_ton, cost_per_ton(100, self.config))
-
-    def test_trips_round_up(self):
-        self.assertEqual(cost_breakdown(10, 16, self.config).trips, 2)   # 16 t / 15 t
-        self.assertEqual(cost_breakdown(10, 15, self.config).trips, 1)
-        self.assertEqual(cost_breakdown(10, 30, self.config).trips, 2)
-        self.assertEqual(cost_breakdown(10, 0.5, self.config).trips, 1)
-        self.assertEqual(cost_breakdown(10, 31, self.config).trips, 3)
-
-    def test_trips_ignore_float_noise(self):
-        # 0.3 / 0.1 = 2.9999999999999996 in floating point -> still 3 trips.
-        self.assertEqual(trips_needed(0.3, 0.1), 3)
-        self.assertEqual(trips_needed(0.30000000000000004, 0.1), 3)
-
-    def test_zero_distance_gives_zero_costs(self):
-        result = cost_breakdown(0, 20, self.config)
-        self.assertEqual(result.trips, 2)
-        self.assertEqual(result.total_cost, 0)
-        self.assertEqual(result.cost_per_ton, 0)
-
-    def test_bad_inputs_raise(self):
-        with self.assertRaises(ValueError):
-            cost_breakdown(-1, 20, self.config)
-        with self.assertRaises(ValueError):
-            cost_breakdown(10, 0, self.config)
-        with self.assertRaises(ValueError):
-            cost_breakdown(10, -3, self.config)
-        with self.assertRaises(ValueError):
-            cost_breakdown(10, 20, make_config(tolls=0.0))
-        with self.assertRaises(ValueError):
-            cost_breakdown(10, 20, make_config(payload=0.0))
-
-
-class TestLegBreakdowns(unittest.TestCase):
-    def setUp(self):
-        self.config = make_config(diesel=60.0)
-        graph = Graph()
-        for name in ("A", "B", "C", "D"):
-            graph.add_node(name)
-        self.edges = [graph.add_edge(0, 1, 1.0, 55.0),
-                      graph.add_edge(1, 2, 1.0, 120.5),
-                      graph.add_edge(2, 3, 1.0, 73.0)]
-
-    def test_one_breakdown_per_leg_in_order(self):
-        legs = leg_breakdowns(self.edges, 16, self.config)
-        self.assertEqual([leg.distance_km for leg in legs], [55.0, 120.5, 73.0])
-        self.assertTrue(all(leg.trips == 2 for leg in legs))
-
-    def test_leg_totals_sum_to_route_total(self):
-        legs = leg_breakdowns(self.edges, 16, self.config)
-        whole = cost_breakdown(55.0 + 120.5 + 73.0, 16, self.config)
-        for field in ("fuel_liters", "fuel_cost", "driver_cost", "tolls_fees_cost",
-                      "maintenance_cost", "other_cost", "total_cost", "cost_per_ton"):
-            self.assertAlmostEqual(sum(getattr(leg, field) for leg in legs),
-                                   getattr(whole, field), places=6, msg=field)
-
-    def test_empty_path(self):
-        self.assertEqual(leg_breakdowns([], 20, self.config), [])
+    def test_real_network_legs_add_up(self):
+        network = build_network(DATA_DIR)
+        path = network.graph.edge_list()[:4]   # any edges work for the sum check
+        for truck in network.rates.truck_names():
+            total = trip_breakdown(path, network, 33.0, truck, network.rates, network.config)
+            legs = leg_breakdowns(path, network, 33.0, truck, network.rates, network.config)
+            for name in SUMMED_FIELDS:
+                self.assertAlmostEqual(sum(getattr(leg, name) for leg in legs),
+                                       getattr(total, name), places=6, msg=name)
 
 
 if __name__ == "__main__":

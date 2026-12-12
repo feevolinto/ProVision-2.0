@@ -2,10 +2,12 @@
 # Mindanao Construction Supply Network Mapping System
 # File:        main.py
 # Description: Command-line headless self-test (--selftest): builds
-#              the network, runs Kruskal, one route comparison, the
-#              trip-based cost breakdown (D-042), a via-depot route
-#              (D-041) and the cheapest-supplier finder, prints them,
-#              exits 0 or 1. Standard library + src/ + pure ui helpers.
+#              the network, runs Kruskal on the planning truck (D-052),
+#              one route comparison, the trip-based cost breakdown from
+#              the rate tables (D-050, src.planner), Recommend truck
+#              (D-053), a via-depot route (D-041) and the cheapest-
+#              supplier finder, prints them, exits 0 or 1.
+#              Standard library + src/ + pure ui helpers.
 #              The dashboard itself runs with: streamlit run streamlit_app.py
 # Group members: Feevol Into
 # ==============================================================
@@ -19,9 +21,9 @@ import traceback
 
 from src.kruskal import kruskal_mst
 from src.network import build_network
-from src.cost_model import cost_breakdown
+from src.planner import plan_delivery, recommend_truck
 from src.routing import cheapest_supplier, compare_routes, compare_routes_via, order_total
-from ui.formatters import comparison_text, km, peso, percent, tons
+from ui.formatters import comparison_text, km, peso, percent, tons, trips_days_text
 from ui.logic import pick_sample_route, same_route
 
 SAMPLE_TONS = 10.0
@@ -42,17 +44,21 @@ def print_path(graph, path, indent="  "):
 
 
 def print_breakdown(breakdown, indent="  "):
-    print(f"{indent}Trips:        {breakdown.trips}")
+    print(f"{indent}Truck:        {breakdown.truck_type}")
+    print(f"{indent}Trips × days: {trips_days_text(breakdown.trips, breakdown.trip_days)}")
     print(f"{indent}Fuel:         {peso(breakdown.fuel_cost)} ({breakdown.fuel_liters:,.1f} L)")
-    print(f"{indent}Driver:       {peso(breakdown.driver_cost)}")
-    print(f"{indent}Tolls & fees: {peso(breakdown.tolls_fees_cost)}")
+    print(f"{indent}Crew:         {peso(breakdown.crew_cost)} (driver "
+          f"{peso(breakdown.driver_cost)}, helpers {peso(breakdown.helper_cost)}, "
+          f"meals {peso(breakdown.meal_cost)})")
     print(f"{indent}Maintenance:  {peso(breakdown.maintenance_cost)}")
+    print(f"{indent}Tolls & fees: {peso(breakdown.tolls_fees_cost)}")
     print(f"{indent}Total:        {peso(breakdown.total_cost)} "
           f"({peso(breakdown.cost_per_ton)}/ton)")
 
 
-def print_default_plan(network, mst):
-    """The page's default plan, then the same order via the first depot."""
+def print_default_plan(network):
+    """The page's default plan priced with the planning truck (src.planner),
+    the same order via the first depot, and Recommend truck."""
     source_name, target_name, order_tons = DEFAULT_PLAN
     source = network.find(source_name)
     target = network.find(target_name)
@@ -60,19 +66,35 @@ def print_default_plan(network, mst):
         print("DEFAULT PLAN: hubs not in this data set, skipped")
         return
     config = network.config
-    comparison = compare_routes_via(network.graph, mst, source.index, None, target.index)
-    breakdown = cost_breakdown(comparison.cheapest.total_distance_km, order_tons, config)
+    rates = network.rates
+    truck_name = config.planning_truck
+    option = plan_delivery(network, config, rates, source.index, None, target.index,
+                           order_tons, truck_name)
+    breakdown = option.breakdown
+    if abs(breakdown.total_cost - (breakdown.fuel_cost + breakdown.crew_cost
+                                   + breakdown.maintenance_cost
+                                   + breakdown.tolls_fees_cost)) > 0.01:
+        raise RuntimeError("cost breakdown parts do not add up to the total")
     print(f"DEFAULT PLAN: {source_name} → {target_name}, {tons(order_tons)}, "
-          f"{config.truck_name}, {km(breakdown.distance_km)}")
+          f"{truck_name}, {km(breakdown.route_km)}")
     print_breakdown(breakdown)
     depots = network.indices_of_type("Depot")
     if depots:
         via = depots[0]
-        via_comparison = compare_routes_via(network.graph, mst, source.index, via, target.index)
-        via_breakdown = cost_breakdown(via_comparison.cheapest.total_distance_km, order_tons,
-                                       config)
-        print(f"  Via {network.graph.name_of(via)}: {km(via_breakdown.distance_km)}, "
-              f"{peso(via_breakdown.total_cost)}")
+        via_option = plan_delivery(network, config, rates, source.index, via, target.index,
+                                   order_tons, truck_name)
+        print(f"  Via {network.graph.name_of(via)}: {km(via_option.breakdown.route_km)}, "
+              f"{peso(via_option.breakdown.total_cost)}")
+    options = recommend_truck(network, config, rates, source.index, None, target.index,
+                              order_tons)
+    if len(options) != len(rates.truck_names()):
+        raise RuntimeError("recommend_truck did not price every truck type")
+    print(f"RECOMMEND TRUCK ({tons(order_tons)}, cheapest first)")
+    for option in options:
+        mark = "  <- recommended" if option is options[0] else ""
+        print(f"  {option.truck_type:<11} {option.breakdown.trips} trip(s), "
+              f"{peso(option.breakdown.total_cost)} ({peso(option.breakdown.cost_per_ton)}/ton)"
+              f"{mark}")
 
 
 def print_kpis(graph, mst, network):
@@ -109,13 +131,15 @@ def run_selftest(data_dir):
     for node_type, plural in NODE_TYPE_PLURALS:
         print(f"  {plural + ':':<15}{len(network.indices_of_type(node_type))}")
     print(f"Diesel:     {peso(network.config.diesel_price_php_per_liter)}/L")
+    print(f"Trucks:     {', '.join(network.rates.truck_names())}")
+    print(f"Planning truck: {network.truck_name} (contracted network weights, D-052)")
     print(f"Data:       {data_dir}/")
     if not connected:
         raise RuntimeError("network is not connected")
 
     print()
     mst = kruskal_mst(graph)
-    print(f"MST: {len(mst.edges)} contracted corridors, "
+    print(f"MST ({network.truck_name}): {len(mst.edges)} contracted corridors, "
           f"total {peso(mst.total_cost)}/ton, {km(mst.total_distance_km)}")
     if len(mst.edges) != graph.node_count() - 1:
         raise RuntimeError("MST does not have n - 1 edges")
@@ -123,7 +147,7 @@ def run_selftest(data_dir):
     print()
     print_kpis(graph, mst, network)
     print()
-    print_default_plan(network, mst)
+    print_default_plan(network)
 
     # Sample route: names resolved through the hash table like the pages do.
     sample = pick_sample_route(network, mst, compare_routes)
@@ -174,7 +198,7 @@ def parse_arguments(argv):
     parser.add_argument("--selftest", action="store_true",
                         help="run a headless check and exit (0 = ok, 1 = error)")
     parser.add_argument("--data-dir", default="data",
-                        help="folder with nodes.csv, edges.csv, config.json")
+                        help="folder with nodes.csv, edges.csv, config.json and the rate tables")
     return parser.parse_args(argv)
 
 

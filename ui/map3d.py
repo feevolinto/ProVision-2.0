@@ -290,6 +290,21 @@ def build_deck(network, layer, plan, mst, focus=None):
 
 
 # --------------------------------------------------------------
+# SECTION: Chart key (RM10: remount after a click)
+# --------------------------------------------------------------
+CHART_KEY = "main_map_3d"
+
+
+def chart_key(remount_count):
+    """Widget key of the 3D chart. ui/state.py raises remount_count after a
+    picked hub is applied, so the chart is drawn fresh (no selection
+    dimming). 0 -> 'main_map_3d', n -> 'main_map_3d_n'."""
+    if not remount_count:
+        return CHART_KEY
+    return f"{CHART_KEY}_{int(remount_count)}"
+
+
+# --------------------------------------------------------------
 # SECTION: Click selection -> hub name
 # --------------------------------------------------------------
 def selected_hub_name(selection_state):

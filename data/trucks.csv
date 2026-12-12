@@ -1,0 +1,4 @@
+truck_type,payload_tons,km_per_liter,maintenance_php_per_km,drivers,helpers,verified
+6-wheeler,8,5.0,6.00,1,1,false
+10-wheeler,15,3.5,9.00,1,2,false
+Trailer,25,2.5,14.00,1,2,false
