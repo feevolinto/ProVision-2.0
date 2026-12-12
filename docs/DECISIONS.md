@@ -98,7 +98,7 @@ Entry format:
 - Impact: `routing.py`, `network.py`, `gui.py`.
 
 ## D-015 — Stretch features added in the build plan
-- Date: 2026-12-12 | Status: Proposed | Source: lead
+- Date: 2026-12-12 | Status: Superseded by D-026 | Source: lead
 - Decision: (a) Kruskal step-through (Next/Play). (b) Order quantity (tons) → order total ₱. (c) Hash-table bucket view showing chains. Built in Phase 3 only, after the core passes the gate.
 - Reason: Makes the algorithms visible during the defense. Safe to drop.
 - Impact: `gui.py`, `canvas_view.py`.
@@ -162,3 +162,15 @@ Entry format:
 - Decision: `cost_per_ton` keeps raising `ValueError` on any non-positive input, including `other_cost_php_per_km = 0`. No code change.
 - Reason: A real truck always has non-fuel costs; rejecting 0 keeps validation simple and catches typos.
 - Impact: none (confirms INTERFACES §2 as is); task U6 closed.
+
+## D-026 — Stretch features D-015 built
+- Date: 2026-12-12 | Status: Accepted | Source: user ("start phase 3")
+- Decision: Supersedes D-015 (accepts it as built). The Phase 3 stretch features are in the app: (a) Kruskal step-through with Step / Play / Reset in the Contracted tab (G8); (b) order quantity (tons) → order total ₱, which was already core per SPEC §6.3 (G4 + A6 `order_total`); (c) hash bucket view via "Show hash buckets" in the Lookup tab (G9). Phase 3 gate passed: 166 tests OK, `check_restrictions` OK, `python3 main.py --selftest` exit 0 on real data and with `--fixtures`.
+- Reason: The user started Phase 3 after the core passed the Phase 2 gate, as D-015 required.
+- Impact: SPEC §6.2, §6.5; `src/gui.py`, `src/canvas_view.py`; tasks G8, G9 done.
+
+## D-027 — City keys are added after edges are resolved
+- Date: 2026-12-12 | Status: Accepted | Source: agent
+- Decision: Refines D-024. In `build_network` (`src/network.py`) the city keys are `put` into `Network.lookup` only **after** every edge has been resolved and the connectivity check has passed (`add_city_keys(lookup, nodes)` is the last step before `Network(...)` is returned). So `edges.csv` still accepts facility names only (INTERFACES §1); a city name in `edges.csv` raises `DataError` "unknown node". Also recorded: `pick_capacity` skips 37 by taking the next prime after it, so a requested capacity whose next prime is 37 gets 41 (e.g. `HashTable(32)` → capacity 41).
+- Reason: Keeps the data-file contract strict and unambiguous (one name per node in the data), while users can still search by city in the app.
+- Impact: SPEC §6.5 (note only); no INTERFACES signature change (§1 already says facility names only); no code change (C11 already implements this order).

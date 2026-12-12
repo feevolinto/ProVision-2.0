@@ -31,7 +31,7 @@ class MSTResult:
 
 
 # --------------------------------------------------------------
-# SECTION: Edge ordering (D-012)
+# SECTION: Edge ordering (D-023)
 # --------------------------------------------------------------
 def edge_sort_key(edge):
     return (edge.weight, edge.u, edge.v)
@@ -39,8 +39,8 @@ def edge_sort_key(edge):
 
 def order_edges(edges):
     """Return edges in ascending (weight, u, v) order.
-    D-012: uses built-in sorted(); replace only this function with a
-    merge sort if the instructor rejects sorted()."""
+    D-023 (supersedes D-012): built-in sorted() is approved by the
+    instructor for Kruskal edge ordering."""
     return sorted(edges, key=edge_sort_key)
 
 

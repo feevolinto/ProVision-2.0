@@ -1,6 +1,6 @@
 # SPEC — Mindanao Construction Supply Network Mapping System
 
-Owner: `project-manager`. Last updated from decisions D-001 to D-025.
+Owner: `project-manager`. Last updated from decisions D-001 to D-027.
 
 ## 1. Problem statement
 A construction company is setting up a materials distribution network across mainland Mindanao. Hardware **suppliers** send materials to company **branches** (restock) and to **project sites**, sometimes through **depots**. The company must:
@@ -69,7 +69,7 @@ Changing the diesel price in the GUI builds a new weighted network with `Network
 All nodes and corridors drawn. Node colour/shape by type; legend. Edge labels show ₱/ton (toggle to km).
 ### 6.2 MST — "Contracted corridors" (Kruskal)
 - Button **Compute contracted network** → MST edges highlighted, others dimmed; panel lists chosen corridors and **total network cost (₱/ton sum)** and total km.
-- **Step-through** (stretch, D-015): Next / Play buttons show Kruskal considering edges in ascending order, marking each *accepted* or *rejected (would form a cycle)*.
+- **Step-through** (built, D-015/D-026): Step / Play / Reset buttons show Kruskal considering edges in ascending order, marking each *accepted* or *rejected (would form a cycle)*.
 ### 6.3 Cheapest delivery route (Dijkstra)
 - Inputs: **Supplier** (dropdown, Suppliers only), **Delivery type** (radio: *Branch restock* / *Project site*), **Destination** (dropdown filtered by type), **Order quantity (tons)** (optional, default 1).
 - Output: path highlighted; hop list with per-leg ₱/ton; **total ₱/ton**, total km, **order total = ₱/ton × tons**.
@@ -78,10 +78,10 @@ All nodes and corridors drawn. Node colour/shape by type; legend. Edge labels sh
 Pick a destination only → runs Dijkstra from the destination, lists every supplier with its cost, highlights the cheapest route.
 ### 6.5 Node lookup (hash table)
 - Search box (case- and space-insensitive) and click-on-node both trigger lookup.
-- **Keys (D-024):** facility names *and* city names both work (e.g. "Davao Main Supply", "Davao City", "Davao", "cagayan de oro"). `build_network` puts the 15 facility names first, then each node's city, plus the short form of any city ending in " City" — all into the same `HashTable`, pointing to the same `NodeInfo`. A city key is skipped if the key already exists, so facility names always win and the first node with a city wins. Real data: 34 keys; the table grows from 31 to 67 buckets.
+- **Keys (D-024):** facility names *and* city names both work (e.g. "Davao Main Supply", "Davao City", "Davao", "cagayan de oro"). `build_network` puts the 15 facility names first, then each node's city, plus the short form of any city ending in " City" — all into the same `HashTable`, pointing to the same `NodeInfo`. A city key is skipped if the key already exists, so facility names always win and the first node with a city wins. Real data: 34 keys; the table grows from 31 to 67 buckets. City keys are added only **after** all edges are resolved and connectivity is checked (D-027), so `edges.csv` still accepts facility names only.
 - Shows: name, type, city/province, materials, stock capacity, which key matched (facility name or city), **bucket index and chain position of the typed key** (to demonstrate hashing).
-- **Hash function (D-022):** polynomial rolling hash, base 37, on the normalized key, reduced mod capacity at each step. Capacity is a prime and never equal to the base (with base 31 and capacity 31 only the last character mattered).
-- **Hash table view** (stretch): bucket list showing chain lengths so collisions are visible (facility and city keys both appear).
+- **Hash function (D-022):** polynomial rolling hash, base 37, on the normalized key, reduced mod capacity at each step. Capacity is a prime and never equal to the base (with base 31 and capacity 31 only the last character mattered). If the next prime would be 37, the next prime after it is used (e.g. `HashTable(32)` → 41) (D-027).
+- **Hash table view** (built, D-026): "Show hash buckets" button lists every bucket with its chain and chain length (bucket of the last lookup marked `>>`), so collisions are visible; also capacity, keys stored, load factor, longest chain so collisions are visible (facility and city keys both appear).
 ### 6.6 Cost settings
 Diesel price field + **Recompute** button (D-014).
 ### 6.7 Headless self-test
