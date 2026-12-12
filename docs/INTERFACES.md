@@ -270,6 +270,7 @@ streamlit_app.py        the single page: calls the sections in order
 ui/theme.py             palette, inject_global_css(), render_top_bar(), section_label(), card helpers
 ui/state.py             cached network/MST per rates, plan inputs, generated plan, selected hub, layer
 ui/map_view.py          build_map(network, layer, plan, mst, focus) + legend
+ui/map3d.py             build_deck(network, layer, plan, mst, focus) -> pydeck.Deck (3D view)  # changed in D-048
 ui/plan_panel.py        the Plan a delivery panel + cost rates + Generate
 ui/results.py           metric tiles, stacked cost bar, callouts, legs table, downloads
 ui/network_plan.py      Kruskal expander
@@ -289,6 +290,18 @@ def build_map(network: Network, layer: str, plan: dict | None, mst: MSTResult,
     # centre/zoom on with its popup open
     # tiles: folium.Map(tiles="OpenStreetMap") — standard OSM tiles, attribution "© OpenStreetMap contributors"  # changed in D-045
     # kept visible; no CartoDB, no API key; softening is a CSS filter on .leaflet-tile-pane (ui/theme.py), not in Python  # changed in D-045
+# ui/map3d.py  # changed in D-048
+def build_deck(network: Network, layer: str, plan: dict | None, mst: MSTResult,  # changed in D-048
+               focus: str | None = None) -> pydeck.Deck  # changed in D-048
+    # same layer / plan / mst / focus meaning as build_map. Pure builder: no st.* calls (rendered by the caller with  # changed in D-048
+    # st.pydeck_chart(deck, on_select="rerun", selection_mode="single-object", height=<same as 2D>)).  # changed in D-048
+    # ViewState: pitch ~45, bearing 0, centre (7.6, 124.9) zoom ~6.5; focus -> centre on that hub, zoom ~9.  # changed in D-048
+    # Layers: ColumnLayer hubs (id "hubs", colour by type, elevation ∝ stock_capacity_tons, pickable, each row carries  # changed in D-048
+    #   the exact node "name" used for click-to-fill); PathLayer corridors along network.shape_of(edge) as [lon, lat];  # changed in D-048
+    #   route layer: cheapest path ACCENT raised/thicker, contracted-only path INK; via depot highlighted.  # changed in D-048
+    # Tooltip text from network.find(name) (hubs) / edge data (corridors). map_style = CARTO Positron vector style  # changed in D-048
+    # "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json" (no API key). Click selection -> picked name ->  # changed in D-048
+    # network.find() -> same Plan-panel fill helper as 2D.  # changed in D-048
 # ui/state.py
 def get_base_network() -> Network                 # @st.cache_resource, build_network("data")
 def get_network(config: CostConfig) -> Network    # base.reweighted(config), cached per config values
@@ -300,6 +313,7 @@ def get_mst(config: CostConfig) -> MSTResult      # kruskal_mst(get_network(conf
 **Behaviour summary**  # changed in D-040, D-043, D-044
 - Top bar: `⬢ ProVision 2.0` + subtitle, search box (→ `network.find()`; hit = focus map + toast "Found in bucket b, position p" from `lookup.locate(query)`; miss = "No hub named …"), layer selector (`st.segmented_control`, else horizontal `st.radio`). Stat strip below: hubs · corridors · contracted ₱/ton (saves %) · diesel ₱/L · km verified (from `compute_kpis` + `network.edges`).
   - Search is a type-ahead dropdown of the 15 hubs ("<name> · <Type>", from `network.nodes`, display only) that also accepts free text; the type label is stripped and the name/text goes to `network.find()` + `lookup.locate()` unchanged.  # changed in D-047
+- 3D view toggle beside the layer selector (default off = 2D `build_map`; on = `build_deck` in the same card/height); state key constant in `ui/state.py`; kept across Generate / Clear route; click-to-fill and search focus work in both modes.  # changed in D-048
 - Clear route (shown only while a plan exists): deletes the plan key from `st.session_state`, sets layer to All corridors; inputs kept; Results show the empty-state card; My route with no plan draws no route lines.  # changed in D-046
 - Map (~540 px; ~460 px under 1200 px wide): layers All / Contracted network / My route (cheapest = `ACCENT` AntPath, contracted-only = dashed `INK`, via depot = ring marker; Generate switches to My route). Popups built from the hash lookup; click (`returned_objects=["last_object_clicked_tooltip"]`) → `network.find()` → fills From (supplier) / Via (depot) / To + delivery type (branch, project site).
 - Plan panel: ① From, ② Via (default "Direct (no depot)"), ③ To filtered by delivery type, ④ Load tons; rates: diesel, truck (shows payload · km/L muted), driver, tolls & fees, maintenance; Reset rates; Generate plan. Nothing recomputes until Generate (D-043). Defaults: Davao supplier → Butuan branch, 20 t.
@@ -321,7 +335,7 @@ def get_mst(config: CostConfig) -> MSTResult      # kruskal_mst(get_network(conf
 | Via depot | ring marker |
 Every corridor is drawn with `network.shape_of(edge)` (D-030). Node tooltip = the exact node name (resolved through `network.find`). Corridor tooltip: `"<A> – <B> · <km> km · ₱<cost>/ton"`.
 
-**UI rules (D-035):** the UI never computes paths, spanning trees, hashes or cost formulas; it calls `build_network`, `network.find`, `network.reweighted`, `config_for_truck`, `kruskal_mst`, `compare_routes_via`, `cheapest_supplier`, `cost_breakdown`, `leg_breakdowns`, `compute_kpis`, `serializers` and draws the results. Every typed, selected or clicked node name goes through `network.find()`. Allowed imports: streamlit, folium, folium.plugins, streamlit_folium, branca, pandas, json, math, src.*, ui.*. No network calls from Python (web fonts and tiles are loaded by the browser).  # changed in D-040
+**UI rules (D-035):** the UI never computes paths, spanning trees, hashes or cost formulas; it calls `build_network`, `network.find`, `network.reweighted`, `config_for_truck`, `kruskal_mst`, `compare_routes_via`, `cheapest_supplier`, `cost_breakdown`, `leg_breakdowns`, `compute_kpis`, `serializers` and draws the results. Every typed, selected or clicked node name goes through `network.find()`. Allowed imports: streamlit, folium, folium.plugins, streamlit_folium, branca, pandas, pydeck, json, math, src.*, ui.*. No network calls from Python (web fonts, tiles and the 3D map style are loaded by the browser).  # changed in D-040, D-048
 
 ## §12 Fake graph for parallel work (dev-algorithms)
 `tests/fake_graph.py` provides `FakeGraph` and `FakeEdge` with exactly the `Graph`/`Edge` methods algorithms use: `node_count`, `neighbors`, `edge_list`, `name_of`, `is_connected`, `subgraph_from_edges`. Once `src/graph.py` exists, the same tests also run against the real `Graph`. `FakeEdge` also gets `edge_id` (task R4).  # changed in D-030

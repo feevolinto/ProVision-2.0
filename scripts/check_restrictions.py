@@ -20,7 +20,7 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CORE_FORBIDDEN = [
     "networkx", "igraph", "scipy", "numpy", "heapq", "queue",
     "graphlib", "collections", "matplotlib", "PIL", "tkinter",
-    "streamlit", "streamlit_folium", "folium", "branca", "pandas",
+    "streamlit", "streamlit_folium", "folium", "branca", "pandas", "pydeck",
     "requests", "urllib", "httpx", "tools",
 ]
 

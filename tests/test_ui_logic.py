@@ -3,7 +3,8 @@
 # File:        tests/test_ui_logic.py
 # Description: Unit tests for the pure UI helpers of the single page:
 #              formatters, theme HTML, view logic (ui/logic.py) and the
-#              folium map builders (skipped without the UI venv).
+#              folium map builders and the 3D pydeck deck (SP14)
+#              (map tests skipped without the UI venv).
 # Group members: Feevol Into
 # ==============================================================
 
@@ -17,6 +18,7 @@ from src.routing import cheapest_supplier, compare_routes, compare_routes_via
 from ui import formatters, logic, theme
 
 HAS_FOLIUM = importlib.util.find_spec("folium") is not None
+HAS_PYDECK = HAS_FOLIUM and importlib.util.find_spec("pydeck") is not None
 
 
 # --------------------------------------------------------------
@@ -413,6 +415,125 @@ class MapViewTests(unittest.TestCase):
         html = self.render(self.map_view.build_kruskal_map(self.network, accepted, current))
         self.assertEqual(html.count("L.polyline("), 22 + 1)  # all corridors + current on top
         self.assertIn("Current: added", html)
+
+
+# --------------------------------------------------------------
+# SECTION: 3D map (pydeck, SP14; skipped without the UI venv)
+# --------------------------------------------------------------
+@unittest.skipUnless(HAS_PYDECK, "pydeck not installed (use .venv/bin/python)")
+class Map3DTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from ui import map3d
+        cls.map3d = map3d
+        cls.network = build_network("data")
+        cls.graph = cls.network.graph
+        cls.mst = kruskal_mst(cls.graph)
+
+    def plan(self, source, via, target):
+        find = self.network.find
+        via_index = find(via).index if via else None
+        comparison = compare_routes_via(self.graph, self.mst, find(source).index, via_index,
+                                        find(target).index)
+        return {"comparison": comparison, "via": via_index}
+
+    def layers(self, deck):
+        return {layer.id: layer for layer in deck.layers}
+
+    def test_colours_and_elevation_scaling(self):
+        self.assertEqual(self.map3d.hex_to_rgba("#2F5D46"), [47, 93, 70, 255])
+        self.assertEqual(self.map3d.hex_to_rgba("#C8742F", 100), [200, 116, 47, 100])
+        low, high = self.map3d.MIN_COLUMN_M, self.map3d.MAX_COLUMN_M
+        self.assertEqual(self.map3d.column_elevation(5000, 5000), high)
+        self.assertEqual(self.map3d.column_elevation(0, 5000), low)
+        self.assertAlmostEqual(self.map3d.column_elevation(2500, 5000), (low + high) / 2)
+        self.assertEqual(self.map3d.column_elevation(10, 0), low)
+        rows = self.map3d.hub_rows(self.network)
+        self.assertEqual(len(rows), 15)
+        tallest = max(rows, key=lambda row: row["elevation"])
+        self.assertEqual(tallest["name"], "Davao Main Supply")     # 5,000 t, the largest
+        self.assertEqual(tallest["elevation"], high)
+        self.assertLessEqual(high, 80000)                          # never hides the island
+        supplier = [row for row in rows if row["name"] == "Davao Main Supply"][0]
+        self.assertEqual(supplier["color"][:3], self.map3d.hex_to_rgba(theme.SUPPLIER_COLOR)[:3])
+        self.assertEqual(supplier["title"], "Davao Main Supply")
+        self.assertIn("Stock capacity: 5,000 tons", supplier["line2"])
+        self.assertNotIn("<", supplier["line1"] + supplier["line2"])     # plain text only
+
+    def test_all_layer(self):
+        deck = self.map3d.build_deck(self.network, "all", None, self.mst)
+        layers = self.layers(deck)
+        self.assertEqual(list(layers), ["corridors_all", "hubs"])
+        self.assertEqual(layers["hubs"].type, "ColumnLayer")
+        self.assertEqual(len(layers["corridors_all"].data), 22)
+        self.assertEqual(len(layers["hubs"].data), 15)
+        self.assertEqual(deck.map_style, self.map3d.MAP_STYLE)
+        self.assertIn("basemaps.cartocdn.com", deck.to_json())
+        self.assertNotIn("apikey", deck.to_json().lower())
+        self.assertEqual(deck.initial_view_state.pitch, self.map3d.PITCH)
+        corridor = layers["corridors_all"].data[0]
+        self.assertIn(" – ", corridor["title"])                  # A – B
+        self.assertIn(" km · ₱", corridor["line1"])              # km · ₱/ton
+
+    def test_contracted_layer(self):
+        layers = self.layers(self.map3d.build_deck(self.network, "contracted", None, self.mst))
+        self.assertEqual(list(layers), ["corridors_other", "corridors_mst", "hubs"])
+        self.assertEqual(len(layers["corridors_mst"].data), len(self.mst.edges))
+        self.assertEqual(len(layers["corridors_other"].data) + len(self.mst.edges), 22)
+        self.assertEqual(layers["corridors_mst"].data[0]["color"][:3],
+                         self.map3d.hex_to_rgba(theme.PRIMARY)[:3])
+
+    def test_route_layer_floats_above_roads(self):
+        plan = self.plan("Cagayan de Oro Supply Hub", "Cotabato Depot", "Koronadal Branch")
+        layers = self.layers(self.map3d.build_deck(self.network, "route", plan, self.mst))
+        self.assertIn("route_cheapest", layers)
+        self.assertIn("via_ring", layers)
+        route = layers["route_cheapest"].data[0]
+        self.assertEqual(route["color"][:3], self.map3d.hex_to_rgba(theme.ACCENT)[:3])
+        heights = [point[2] for point in route["path"]]
+        self.assertEqual(set(heights), {float(self.map3d.ROUTE_Z_M)})
+        self.assertTrue(all(len(point) == 3 for point in route["path"]))
+        road_heights = [point[2] for row in layers["corridors_other"].data for point in row["path"]]
+        self.assertTrue(max(road_heights) < self.map3d.ROUTE_Z_M)
+        plan = self.plan("Cagayan de Oro Supply Hub", None, "Koronadal Branch")
+        layers = self.layers(self.map3d.build_deck(self.network, "route", plan, self.mst))
+        self.assertIn("route_contracted", layers)                # differs from the cheapest
+        self.assertNotIn("via_ring", layers)
+
+    def test_route_layer_without_plan_falls_back(self):
+        layers = self.layers(self.map3d.build_deck(self.network, "route", None, self.mst))
+        self.assertEqual(list(layers), ["corridors_all", "hubs"])
+
+    def test_focus_changes_the_view(self):
+        whole = self.map3d.build_deck(self.network, "all", None, self.mst).initial_view_state
+        focused = self.map3d.build_deck(self.network, "all", None, self.mst,
+                                        focus="  davao MAIN supply ")
+        view = focused.initial_view_state
+        record = self.network.find("Davao Main Supply").record
+        self.assertEqual((view.latitude, view.longitude), (record.lat, record.lon))
+        self.assertGreater(view.zoom, whole.zoom)
+        self.assertIn("focus_ring", self.layers(focused))
+        missing = self.map3d.build_deck(self.network, "all", None, self.mst, focus="Atlantis")
+        self.assertEqual(missing.initial_view_state.zoom, whole.zoom)
+
+    def test_fit_zoom_and_selected_hub(self):
+        bounds = logic.bounds_of(self.map3d.network_points(self.network))
+        zoom = self.map3d.fit_zoom(bounds)
+        self.assertTrue(5.5 < zoom < 7.5)
+        self.assertGreater(self.map3d.fit_zoom([(7.0, 125.0), (7.5, 125.5)]), zoom)
+        state = {"selection": {"indices": {"hubs": [3]},
+                               "objects": {"hubs": [{"name": "Butuan Branch"}]}}}
+        self.assertEqual(self.map3d.selected_hub_name(state), "Butuan Branch")
+        self.assertIsNone(self.map3d.selected_hub_name({"selection": {"objects": {}}}))
+        self.assertIsNone(self.map3d.selected_hub_name(None))
+
+    def test_legend_3d(self):
+        html = theme.legend_3d_html("route")
+        self.assertIn("Cheapest route", html)
+        self.assertIn(theme.LEGEND_3D_NOTE, html)
+        self.assertIn("rotate", html)
+        self.assertNotIn("position:fixed", html)
+        self.assertNotIn("\n\n", html)
 
 
 if __name__ == "__main__":

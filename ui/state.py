@@ -35,6 +35,7 @@ KEY_MAINTENANCE = "rate_maintenance"
 KEY_PLAN = "generated_plan"          # inputs stored by Generate plan (D-043)
 KEY_ACTIVE_RATES = "active_rates"    # rates the map/stat strip use (last Generate)
 KEY_LAYER = "map_layer"
+KEY_3D = "map_3d"                    # 3D view toggle (SP14)
 KEY_FOCUS = "focus_hub"
 KEY_SEARCH = "hub_search"
 KEY_SEARCH_QUERY = "search_query"   # raw text of the last search (before resolving)
@@ -128,6 +129,7 @@ def init_state():
     state.setdefault(KEY_TONS, DEFAULT_TONS)
     reset_rates(only_missing=True)
     state.setdefault(KEY_LAYER, "all")
+    state.setdefault(KEY_3D, False)
 
 
 def reset_rates(only_missing=False):

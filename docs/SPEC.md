@@ -1,6 +1,6 @@
 # SPEC — ProVision 2.0 · Mindanao Construction Supply Network Mapping System
 
-Owner: `project-manager`. Last updated from decisions D-001 to D-047 (ProVision 2.0 pivot: D-028 to D-039; Tkinter-only text removed by D-038; single-page planner: D-040 to D-044; OpenStreetMap tiles: D-045; Clear route: D-046; search dropdown: D-047).
+Owner: `project-manager`. Last updated from decisions D-001 to D-048 (ProVision 2.0 pivot: D-028 to D-039; Tkinter-only text removed by D-038; single-page planner: D-040 to D-044; OpenStreetMap tiles: D-045; Clear route: D-046; search dropdown: D-047; 2D/3D map toggle: D-048).
 
 ## 1. Problem statement
 A construction company is setting up a materials distribution network across mainland Mindanao. Hardware **suppliers** send materials to company **branches** (restock) and to **project sites**, sometimes through **depots**. The company must:
@@ -84,7 +84,7 @@ Rates are edited in the Plan panel and applied only on **Generate plan** (D-043)
 
 ## 6. Features (one page, D-040)
 ### 6.0 Page layout (top to bottom)
-1. **Top bar:** `⬢` + **ProVision** + `2.0` (in `PRIMARY`), subtitle in small muted text, hub search dropdown with free text (§6.5, D-047), layer selector *All corridors / Contracted network / My route* (`st.segmented_control`, else horizontal `st.radio`). No sidebar, no page navigation (`initial_sidebar_state="collapsed"`, sidebar and default nav hidden with CSS).
+1. **Top bar:** `⬢` + **ProVision** + `2.0` (in `PRIMARY`), subtitle in small muted text, hub search dropdown with free text (§6.5, D-047), layer selector *All corridors / Contracted network / My route* (`st.segmented_control`, else horizontal `st.radio`), and beside it a **3D view** toggle (`st.toggle`, default off = 2D, D-048). No sidebar, no page navigation (`initial_sidebar_state="collapsed"`, sidebar and default nav hidden with CSS).
 2. **Stat strip** (replaces the Overview KPIs, D-040): `15 hubs · 22 corridors │ Contracted network ₱X/ton (saves Y%) │ Diesel ₱Z/L │ n/22 km verified`, from `compute_kpis`, `network.config` and `network.edges` (`verified`). Numbers must match `main.py --selftest`.
 3. **Big map** (§6.1), full width.
 4. **Plan a delivery panel** (§6.3) with cost rates and **Generate plan**.
@@ -96,6 +96,13 @@ Rates are edited in the Plan panel and applied only on **Generate plan** (D-043)
 - *All corridors*: every corridor grey. *Contracted network*: MST in `PRIMARY`, others dimmed. *My route* (after Generate; Generate switches to it): cheapest route `ACCENT` AntPath, contracted-only route dashed `INK`, via depot ring marker. With no plan (before Generate or after **Clear route**, D-046) *My route* draws no route lines.
 - **Popups** are built from the hash lookup (`network.find`): name, type, city/province, materials as pills, capacity, plus a one-line hint ("Set as supplier" etc.).
 - **Click-to-fill (D-044, replaces D-033):** clicking a marker (`returned_objects=["last_object_clicked_tooltip"]`) resolves the tooltip with `network.find()` and fills the Plan panel: supplier → ① From, depot → ② Via, branch / project site → ③ To with the delivery type set.
+- **3D view (D-048):** the **3D view** toggle (top bar, default off) swaps the 2D folium map for a pydeck (deck.gl) map from `ui/map3d.py` `build_deck` in the same card and height; the 2D map is unchanged and remains the default. The toggle state lives in `st.session_state` (constant in `ui/state.py`) and survives Generate / Clear route.
+  - View: centre about (7.6, 124.9), zoom ~6.5, **pitch ~45°**, rotatable (drag/right-drag), `map_style` = CARTO Positron vector style `https://basemaps.cartocdn.com/gl/positron-gl-style/style.json` (browser-loaded, no API key).
+  - Hubs: `ColumnLayer`, one column per node, colour = node-type colour (§8 table), height proportional to `stock_capacity_tons` (scaled so the largest hub is clearly tall but no column hides the others; a minimum height so small hubs stay visible), `pickable=True`.
+  - Corridors: `PathLayer` along `network.shape_of(edge)` ([lon, lat] order). Same layer rules as 2D: *All corridors* grey `#A9B5AA`; *Contracted network* MST `PRIMARY`, others dimmed; *My route* cheapest route as a raised (thicker, elevated / drawn on top) `ACCENT` path and contracted-only route as an `INK` path; via depot highlighted (e.g. ring/halo `ScatterplotLayer` or highlighted column). No plan → no route paths.
+  - Tooltips (hover): built from the hash lookup (`network.find(name)`): name, type, city/province, capacity; corridor tooltip `"<A> – <B> · <km> km · ₱<cost>/ton"`.
+  - Click-to-fill: `st.pydeck_chart(deck, on_select="rerun", selection_mode="single-object")`; the picked object's name is resolved through `network.find()` and fills the Plan panel exactly as in 2D.
+  - Search focus: a top-bar search hit sets `focus`; `build_deck` centres the view on that hub (zoom ~9, same pitch) and highlights it.
 ### 6.2 Network plan expander — MST (Kruskal, D-044)
 - Contracted totals: ₱/ton sum, km, savings vs. all corridors; sortable table of contracted corridors (A, B, km, ₱/ton).
 - **Kruskal slider + Play** over `mst.steps` (replaces the D-036 page): compact map (~360 px) with the corridors accepted so far; the current corridor in `ACCENT` (accepted) or dashed terracotta (rejected); caption "Step k: A – B ₱x — added / rejected (would form a cycle)" and the running total. Slider end state equals the full MST.
@@ -128,6 +135,7 @@ Removed (D-040): rates are in the Plan panel (§6.3); one fixed tile source, Ope
 `python3 main.py --selftest` (CLI only) builds the network, prints node/edge counts, connectivity, MST total, one sample route, exits 0. Used by the Lead's verification gate.
 ### 6.8 Map drawing (D-029, D-030, D-045)
 Leaflet via folium + streamlit-folium, online OpenStreetMap standard tiles (D-045; loaded by the browser, no API key; attribution "© OpenStreetMap contributors" always visible), softened by a light CSS filter on the tile pane only. CartoDB Positron is dropped (its tiles now require an API key). No tile choice is exposed (D-040). Every corridor is drawn with `network.shape_of(edge)`: the real road shape if `data/corridor_shapes.geojson` is loaded, otherwise a straight line between the two nodes. The app never calls a routing service at runtime. No offline tile fallback (internet is available at the venue).
+**3D (D-048):** pydeck (deck.gl) via `st.pydeck_chart`, base map = CARTO Positron vector style (browser-loaded, no API key; if it ever shows a key watermark, use `map_style=None` instead of adding a key). Corridors use the same `network.shape_of(edge)` geometry. The Kruskal compact map (§6.2) stays 2D.
 
 ## 7. Architecture
 ```
@@ -136,6 +144,7 @@ streamlit_app.py            the single page (D-040): st.set_page_config(page_tit
 ui/theme.py                 palette, inject_global_css(), render_top_bar(), section_label(), card helpers
 ui/state.py                 cached network/MST per rates, plan inputs, generated plan, selected hub, layer
 ui/map_view.py              build_map(network, layer, plan, mst, focus) + legend
+ui/map3d.py                 build_deck(network, layer, plan, mst, focus) -> pydeck.Deck (3D view, D-048)
 ui/plan_panel.py            Plan a delivery panel + cost rates + Generate
 ui/results.py               metric tiles, stacked cost bar, callouts, legs table, downloads
 ui/network_plan.py          Network plan expander (Kruskal slider + compact map)
@@ -197,6 +206,8 @@ Data flow: files → `data_loader` → `cost_model` (weights) → `network.build
 | Kruskal current edge | `ACCENT` (accepted) / dashed terracotta `#B5523B` (rejected) |
 | Selected / searched hub | map centred and zoomed, popup open |
 
+3D view (D-048): same colours; hubs are columns (height ∝ `stock_capacity_tons`), cheapest route raised `ACCENT`, contracted-only `INK`, base map CARTO Positron vector style, pitch ~45°.
+
 ## 9. Header comment template (every .py file)
 ```python
 # ==============================================================
@@ -239,10 +250,10 @@ Single page (D-040): work on branch `ui/single-page`; merge to `main` only after
 | Layer | Allowed | Forbidden |
 |---|---|---|
 | `src/*.py`, `main.py` | Python standard library only (as before) | `networkx`, `igraph`, `scipy`, `numpy`, `heapq`, `queue`, `graphlib`, `collections`; no dict/set in data-structure files |
-| UI: `streamlit_app.py`, `ui/*.py` (`app_pages/` removed, D-040) | stdlib + `streamlit`, `folium` (incl. `folium.plugins`), `streamlit_folium`, `branca`, `pandas`, `src.*`, `ui.*` | any graph, hashing, shortest-path, MST or routing library; any network call (`networkx`, `igraph`, `scipy`, `heapq`, `queue`, `graphlib`, `osmnx`, `routingpy`, `openrouteservice`, `polyline`, `requests`, `urllib`, `httpx`, `sklearn`, `tools`) |
+| UI: `streamlit_app.py`, `ui/*.py` (`app_pages/` removed, D-040) | stdlib + `streamlit`, `folium` (incl. `folium.plugins`), `streamlit_folium`, `branca`, `pandas`, `pydeck` (D-048), `src.*`, `ui.*` | any graph, hashing, shortest-path, MST or routing library; any network call (`networkx`, `igraph`, `scipy`, `heapq`, `queue`, `graphlib`, `osmnx`, `routingpy`, `openrouteservice`, `polyline`, `requests`, `urllib`, `httpx`, `sklearn`, `tools`) |
 | `tools/*.py` | stdlib incl. `urllib` (data prep only) | must never be imported by any other layer |
 
-Header comment required in every layer. The instructor allows the UI libraries `streamlit`, `folium`, `streamlit-folium`, `branca`, `pandas` (U8, D-039).
+Header comment required in every layer. The instructor allows the UI libraries `streamlit`, `folium`, `streamlit-folium`, `branca`, `pandas` (U8, D-039); `pydeck` (D-048, rendering only, ships with Streamlit) is pending instructor confirmation (U16).
 
 ## 15. Team (D-037)
 Lead, `project-manager`, `dev-core` (+ `tools/fetch_road_geometry.py`, `data/corridor_shapes.geojson`, `tests/test_corridor_shapes.py`), `dev-algorithms` (+ `src/metrics.py`, `tests/test_metrics.py`), `dev-ui` (`streamlit_app.py`, `ui/*.py`, `main.py`, `tests/test_ui_logic.py`, `tests/test_app_pages.py`). `requirements.txt`, `.streamlit/`, `README.md` belong to the Lead.

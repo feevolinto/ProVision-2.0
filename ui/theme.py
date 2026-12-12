@@ -193,6 +193,12 @@ header[data-testid="stHeader"] * {{ pointer-events: auto; }}
   .st-key-plan_cards [data-testid="stColumn"]:has(.pv-arrow) {{ display: none; }}
   .st-key-main_map_card iframe {{ height: 460px !important; }}
   .st-key-main_map_card [data-testid="stCustomComponentV1"] {{ height: 460px !important; }}
+  .st-key-map_layer [data-testid="stButtonGroup"] > div {{ flex-wrap: wrap; row-gap: 4px; }}
+  .st-key-map_layer button {{ padding-left: 8px; padding-right: 8px; font-size: 0.88rem; }}
+  .st-key-main_map_card .st-key-main_map_3d {{ flex: 0 0 460px !important; }}
+  .st-key-main_map_card .st-key-main_map_3d,
+  .st-key-main_map_card .st-key-main_map_3d [data-testid="stFullScreenFrame"],
+  .st-key-main_map_card [data-testid="stDeckGlJsonChart"] {{ height: 460px !important; }}
 }}
 """
     lines = [line for line in css.splitlines() if line.strip()]
@@ -283,15 +289,16 @@ def _legend_line(color, label, dashed=False):
             f'</span>{label}</div>')
 
 
-def legend_html(layer="all"):
-    """Legend box in the map's bottom-left corner, rows for the layer shown."""
+def legend_rows(layer="all", dashed_contracted=True):
+    """Legend rows (node dots + line keys) for the layer shown. The 3D map
+    draws the contracted-only route solid (dashed_contracted=False)."""
     rows = [_legend_dot(node_style(node_type)["color"], node_type) for node_type in NODE_TYPES]
     if layer == "contracted":
         rows += [_legend_line(PRIMARY, "Contracted corridor (MST)"),
                  _legend_line(CORRIDOR_COLOR, "Other corridor")]
     elif layer == "route":
         rows += [_legend_line(ACCENT, "Cheapest route"),
-                 _legend_line(INK, "Contracted-only route", dashed=True),
+                 _legend_line(INK, "Contracted-only route", dashed=dashed_contracted),
                  _legend_line(CORRIDOR_COLOR, "Other corridor")]
     elif layer == "kruskal":
         rows += [_legend_line(PRIMARY, "Accepted so far"),
@@ -299,11 +306,33 @@ def legend_html(layer="all"):
                  _legend_line(REJECTED_COLOR, "Current: rejected", dashed=True)]
     else:
         rows += [_legend_line(CORRIDOR_COLOR, "Road corridor")]
+    return rows
+
+
+def legend_html(layer="all"):
+    """Legend box in the map's bottom-left corner, rows for the layer shown."""
+    rows = legend_rows(layer)
     return ('<div style="position:fixed;bottom:22px;left:14px;z-index:9999;'
             f'background:{WHITE};border:1px solid {BORDER};border-radius:12px;'
             f'padding:8px 12px;font-size:12px;color:{TEXT};font-family:Source Sans 3,sans-serif;'
             'box-shadow:0 1px 3px rgba(0,0,0,0.08);line-height:1.6;">'
             f'<b style="color:{INK};">Legend</b>' + "".join(rows) + "</div>")
+
+
+LEGEND_3D_NOTE = "Column height = stock capacity (tons)"
+ROTATE_HINT = "Right-drag / Ctrl-drag to rotate · scroll to zoom"
+
+
+def legend_3d_html(layer="all"):
+    """Legend strip under the 3D map (in the page, not inside the chart):
+    the same rows as the 2D legend, the column note and the rotate hint."""
+    rows = legend_rows(layer, dashed_contracted=False)
+    rows.append(f'<div style="color:{MUTED};">{LEGEND_3D_NOTE}</div>')
+    return ('<div class="pv-legend3d" style="display:flex;flex-wrap:wrap;gap:4px 16px;'
+            f'align-items:center;background:{WHITE};border:1px solid {BORDER};'
+            f'border-radius:12px;padding:6px 12px;margin-top:6px;font-size:12px;color:{TEXT};">'
+            f'<b style="color:{INK};">Legend</b>' + "".join(rows)
+            + f'<div style="margin-left:auto;color:{MUTED};">{ROTATE_HINT}</div></div>')
 
 
 def bucket_chart_html(lengths, highlight_bucket=None, bar_px=18):
@@ -384,14 +413,15 @@ SEARCH_PLACEHOLDER = "🔍 Find a hub — pick or type a name or city"
 
 
 def render_top_bar():
-    """Brand, hub search dropdown (hash table, D-044, SP13) and layer selector."""
+    """Brand, hub search dropdown (hash table, D-044, SP13), layer selector
+    and the 3D view toggle (SP14)."""
     import streamlit as st
     from ui import state
     from ui.logic import LAYERS, hub_types, layer_label, search_label, search_options
 
     network = state.get_base_network()
     types = hub_types(network)
-    brand_column, search_column, layer_column = st.columns([3.2, 3.6, 3.2],
+    brand_column, search_column, layer_column = st.columns([2.9, 3.0, 4.1],
                                                            vertical_alignment="center")
     with brand_column:
         render_html(brand_html())
@@ -405,9 +435,14 @@ def render_top_bar():
             st.caption(result[0])
     with layer_column:
         options = [key for key, _label in LAYERS]
-        if hasattr(st, "segmented_control"):
-            st.segmented_control("Layers", options, key=state.KEY_LAYER, format_func=layer_label,
-                                 selection_mode="single", label_visibility="collapsed")
-        else:
-            st.radio("Layers", options, key=state.KEY_LAYER, format_func=layer_label,
-                     horizontal=True, label_visibility="collapsed")
+        selector_column, toggle_column = st.columns([2.8, 1], vertical_alignment="center")
+        with selector_column:
+            if hasattr(st, "segmented_control"):
+                st.segmented_control("Layers", options, key=state.KEY_LAYER,
+                                     format_func=layer_label, selection_mode="single",
+                                     label_visibility="collapsed")
+            else:
+                st.radio("Layers", options, key=state.KEY_LAYER, format_func=layer_label,
+                         horizontal=True, label_visibility="collapsed")
+        with toggle_column:
+            st.toggle("3D view", key=state.KEY_3D)

@@ -5,7 +5,7 @@
 #              AppTest with no exception, plus the key interactions:
 #              Generate with defaults, hub search dropdown through the
 #              hash table, Clear route, "Use it" supplier swap, rates apply on Generate,
-#              via depot, Kruskal slider.
+#              via depot, Kruskal slider, 2D/3D map toggle (SP14).
 # Group members: Feevol Into
 # ==============================================================
 
@@ -221,6 +221,33 @@ class SinglePageTests(unittest.TestCase):
         values = metric_values(app)
         self.assertEqual(values["Capacity (buckets)"], str(lookup.capacity()))
         self.assertEqual(values["Keys stored"], str(lookup.size()))
+
+    def test_3d_toggle_generate_click_and_back_to_2d(self):
+        app = open_app()
+        self.assertFalse(app.toggle(key="map_3d").value)
+        self.assertEqual(len(app.get("deck_gl_json_chart")), 0)
+        self.assertGreater(len(app.get("component_instance")), 0)      # folium map
+        app.toggle(key="map_3d").set_value(True).run()
+        self.assertNoException(app)
+        self.assertEqual(len(app.get("deck_gl_json_chart")), 1)
+        self.assertIn("ColumnLayer", app.get("deck_gl_json_chart")[0].proto.json)
+        self.assertIn("Column height = stock capacity", all_text(app))
+        self.generate(app)
+        deck_json = app.get("deck_gl_json_chart")[0].proto.json
+        self.assertIn("route_cheapest", deck_json)
+        self.assertEqual(metric_values(app)["Total cost"], "₱25,285.71")
+        # Clicking a hub column fills the Plan panel through network.find().
+        app.session_state["main_map_3d"] = {
+            "selection": {"indices": {"hubs": [1]},
+                          "objects": {"hubs": [{"name": "Cagayan de Oro Supply Hub"}]}}}
+        app.run()
+        self.assertNoException(app)
+        self.assertEqual(app.session_state["plan_source"], "Cagayan de Oro Supply Hub")
+        app.toggle(key="map_3d").set_value(False).run()
+        self.assertNoException(app)
+        self.assertEqual(len(app.get("deck_gl_json_chart")), 0)
+        self.assertGreater(len(app.get("component_instance")), 0)
+        self.assertEqual(app.session_state["plan_source"], "Cagayan de Oro Supply Hub")
 
 
 if __name__ == "__main__":
