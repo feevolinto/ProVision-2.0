@@ -1,6 +1,6 @@
 # SPEC — ProVision 2.0 · Mindanao Construction Supply Network Mapping System
 
-Owner: `project-manager`. Last updated from decisions D-001 to D-037 (ProVision 2.0 pivot: D-028 to D-037).
+Owner: `project-manager`. Last updated from decisions D-001 to D-039 (ProVision 2.0 pivot: D-028 to D-039; Tkinter-only text removed by D-038).
 
 ## 1. Problem statement
 A construction company is setting up a materials distribution network across mainland Mindanao. Hardware **suppliers** send materials to company **branches** (restock) and to **project sites**, sometimes through **depots**. The company must:
@@ -70,13 +70,13 @@ Changing cost parameters on the Settings page builds a new weighted network with
 
 ## 6. Features (pages, D-032)
 ### 6.0 Navigation and Overview
-- Pages, in order: **Overview · Network Map · Contracted Network · Route Planner · Node Lookup · Settings** (`st.navigation`). Every page shows the branding header ("ProVision 2.0" + subtitle) and a footer with the course title and the user's name.
+- Pages, in order: **Overview · Network Map · Contracted Network · Route Planner · Node Lookup · Settings** (`st.navigation`). Every page shows the branding header ("ProVision 2.0" + subtitle) and the footer `CMSC 122 · Feevol Into` (D-039).
 - **Overview KPIs** (8 `st.metric` cards from `src/metrics.py` `compute_kpis`, plus diesel from `network.config`): number of nodes, number of corridors, cost of all corridors (sum of ₱/ton), contracted network cost, savings (₱ and %), average ₱/ton per corridor, contracted network km, current diesel price. Also a small map of the contracted network and a short "what this app does" text. Numbers must match `main.py --selftest`.
 ### 6.1 Network Map
 Full Leaflet map: all nodes and corridors, styled per §8, legend, filter by node type. **Click a node (D-033)** → its marker tooltip (exact facility name) is resolved with `network.find()` → details panel (type, city/province, materials, capacity) with **"Route from here"** (suppliers) or **"Route to here"** (branches and project sites), which set the Route Planner prefill and switch to that page.
 ### 6.2 Contracted Network — MST (Kruskal)
 - Map with MST corridors highlighted (steel blue) and others dimmed; table of contracted corridors (A, B, km, ₱/ton) sorted by cost; **total network cost (₱/ton sum)** and total km.
-- **Kruskal slider (D-036, supersedes the D-026 Step/Play/Reset format):** slider over `mst.steps` plus a Play button (steps with `st.rerun`). The map shows the corridors accepted so far and the current corridor marked *accepted* or *rejected*; caption "Step k: A – B ₱x — added / rejected (would form a cycle)" and the running total. Slider end state equals the full MST.
+- **Kruskal slider (D-036):** slider over `mst.steps` plus a Play button (steps with `st.rerun`). The map shows the corridors accepted so far and the current corridor marked *accepted* or *rejected*; caption "Step k: A – B ₱x — added / rejected (would form a cycle)" and the running total. Slider end state equals the full MST.
 ### 6.3 Route Planner — cheapest delivery route (Dijkstra), tab 1
 - Inputs: **Supplier** (select, Suppliers only), **Delivery type** (radio: *Branch restock* / *Project site*), **Destination** (select filtered by type), **Order quantity (tons)** (default 1), button **Find cheapest route**. Inputs may be pre-filled from the Network Map (D-033).
 - Output: metrics (₱/ton, km, order total ₱ = ₱/ton × tons), hop table with per-leg ₱/ton, map with the route.
@@ -92,7 +92,7 @@ Pick a destination only → one Dijkstra run from the destination; ranked table 
 ### 6.6 Settings
 Inputs for diesel price, km/L, other ₱/km, payload → **Recompute** (`set_cost_config`); shows before/after contracted cost; **Reset to file values**; map tiles choice (CartoDB Positron default / OpenStreetMap, D-029). Changing diesel changes the Overview KPIs and routes (D-014).
 ### 6.7 Headless self-test
-`python3 main.py --selftest` (CLI only; `main.py` no longer launches a GUI) builds the network, prints node/edge counts, connectivity, MST total, one sample route, exits 0. Used by the Lead's verification gate.
+`python3 main.py --selftest` (CLI only) builds the network, prints node/edge counts, connectivity, MST total, one sample route, exits 0. Used by the Lead's verification gate.
 ### 6.8 Map drawing (D-029, D-030)
 Leaflet via folium + streamlit-folium, online tiles (CartoDB Positron default, OpenStreetMap option; loaded by the browser). Every corridor is drawn with `network.shape_of(edge)`: the real road shape if `data/corridor_shapes.geojson` is loaded, otherwise a straight line between the two nodes. The app never calls a routing service at runtime. No offline tile fallback (internet is available at the venue).
 
@@ -129,12 +129,13 @@ tests/                      unittest suites + fake_graph.py + Streamlit AppTest 
 scripts/check_restrictions.py
 requirements.txt, .streamlit/config.toml
 ```
-Removed (D-037, recoverable from tag `tkinter-final`): `src/gui.py`, `src/canvas_view.py`, `src/gui_fixtures.py`, `tests/test_gui_logic.py`.
+Tkinter front end (dev-gui, G1–G11) retired by D-028/D-037; recoverable from git tag tkinter-final.
 
 Data flow: files → `data_loader` → `cost_model` (weights) → `network.build_network()` → `Network{graph, lookup, nodes, config, shapes}` → algorithms (`kruskal`, `routing`, `metrics`) → `ui/state.py` (cached per config) → `ui/map_view.py` + `app_pages/*`. **The UI never computes paths, spanning trees or hashes; every user-typed, selected or clicked name is resolved through `network.find()` (the `HashTable`)**, never through a Python dict.
 
 ## 8. Visual design (D-034, D-029)
 - **Branding:** display name "ProVision 2.0", subtitle "Mindanao Construction Supply Network Mapping System", text-only logo. Repo name unchanged.
+- **Footer (D-039):** `CMSC 122 · Feevol Into` on every page.
 - **Palette:** steel blue `#1F4E79` (primary lines, headers), safety orange `#F28C28` (accent, routes, buttons), light steel `#EEF3F8` (panels), text `#1B2A3A`. Streamlit theme in `.streamlit/config.toml` (light base, primaryColor `#F28C28`, secondaryBackgroundColor `#EEF3F8`, textColor `#1B2A3A`).
 - **Layout:** wide page; branding header on every page; metrics cards and tables beside or under the map.
 - **Map:** centre about (7.6, 124.9), zoom 7, fit to node bounds. Node tooltip = exact node name (used to resolve clicks). Corridor tooltip: `"<A> – <B> · <km> km · ₱<cost>/ton"`.
@@ -179,11 +180,12 @@ Git repo, VS Code with run configs in `.vscode/` ("Run ProVision (Streamlit)", S
 
 Workspace (D-020): the existing git repo `ProVision 2.0`, remote `origin` = `feevolinto/ProVision-2.0`; the Lead pushes after every passing gate. On this machine the interpreter is `python3` (Python 3.14; `python` is not on PATH), so every gate and run command uses `python3`. `tests/__init__.py` exists so discovery with `-t .` works.
 
-Pivot (D-028): work on branch `pivot/streamlit`; merge to `main` only after the V2 gate; Tkinter version at tag `tkinter-final`. UI dependencies are installed in a venv (`.venv`) from `requirements.txt` (pinned `==`). Run: `streamlit run streamlit_app.py`.
+Pivot (D-028): work on branch `pivot/streamlit`; merge to `main` only after the V2 gate. UI dependencies are installed in a venv (`.venv`) from `requirements.txt` (pinned `==`). Run: `streamlit run streamlit_app.py`.
 
 ## 13. Hosting (D-031)
 - **Graded demo:** runs locally (`streamlit run streamlit_app.py`).
 - **Shareable link:** Streamlit Community Cloud, deployed by the user from the public GitHub repo (branch `main`, main file `streamlit_app.py`). Apps sleep when idle: open the link a few minutes before any presentation.
+- The repo `feevolinto/ProVision-2.0` is already public; the user accepts this (U11, D-039).
 - Because the repo is public: no secrets (`.streamlit/secrets.toml` is git-ignored), no real business names, invented stock data only.
 
 ## 14. Restriction rules by layer (D-035)
@@ -193,7 +195,7 @@ Pivot (D-028): work on branch `pivot/streamlit`; merge to `main` only after the 
 | UI: `streamlit_app.py`, `app_pages/*.py`, `ui/*.py` | stdlib + `streamlit`, `folium` (incl. `folium.plugins`), `streamlit_folium`, `branca`, `pandas`, `src.*`, `ui.*` | any graph, hashing, shortest-path, MST or routing library; any network call (`networkx`, `igraph`, `scipy`, `heapq`, `queue`, `graphlib`, `osmnx`, `routingpy`, `openrouteservice`, `polyline`, `requests`, `urllib`, `httpx`, `sklearn`, `tools`) |
 | `tools/*.py` | stdlib incl. `urllib` (data prep only) | must never be imported by any other layer |
 
-Header comment required in every layer. UI libraries must be confirmed with the instructor (Needs the user U8); if refused, the stdlib Tkinter version at tag `tkinter-final` is the fallback.
+Header comment required in every layer. The instructor allows the UI libraries `streamlit`, `folium`, `streamlit-folium`, `branca`, `pandas` (U8, D-039).
 
 ## 15. Team (D-037)
-Lead, `project-manager`, `dev-core` (+ `tools/fetch_road_geometry.py`, `data/corridor_shapes.geojson`, `tests/test_corridor_shapes.py`), `dev-algorithms` (+ `src/metrics.py`, `tests/test_metrics.py`), `dev-ui` (replaces `dev-gui`: `streamlit_app.py`, `app_pages/*.py`, `ui/*.py`, `main.py`, `tests/test_ui_logic.py`, `tests/test_app_pages.py`). `requirements.txt`, `.streamlit/`, `README.md` belong to the Lead.
+Lead, `project-manager`, `dev-core` (+ `tools/fetch_road_geometry.py`, `data/corridor_shapes.geojson`, `tests/test_corridor_shapes.py`), `dev-algorithms` (+ `src/metrics.py`, `tests/test_metrics.py`), `dev-ui` (`streamlit_app.py`, `app_pages/*.py`, `ui/*.py`, `main.py`, `tests/test_ui_logic.py`, `tests/test_app_pages.py`). `requirements.txt`, `.streamlit/`, `README.md` belong to the Lead.

@@ -31,18 +31,25 @@ def node_to_json(info):
     }
 
 
-def edge_to_json(graph, edge):
-    """Edge -> dict using facility names (the web side never sees indices only)."""
+def edge_to_json(graph, edge, network=None):
+    """Edge -> dict using facility names (the web side never sees indices only).
+    "shape" is the road shape as [lat, lon] pairs (straight line if none was
+    loaded). A Graph has no coordinates, so without a network "shape" = [] (D-030)."""
+    shape = []
+    if network is not None:
+        shape = [[float(lat), float(lon)] for lat, lon in network.shape_of(edge)]
     return {
         "from": graph.name_of(edge.u),
         "to": graph.name_of(edge.v),
         "weight_php_per_ton": float(edge.weight),
         "distance_km": float(edge.distance_km),
+        "edge_id": int(edge.edge_id),
+        "shape": shape,
     }
 
 
-def _edges_to_json(graph, edges):
-    return [edge_to_json(graph, edge) for edge in edges]
+def _edges_to_json(graph, edges, network=None):
+    return [edge_to_json(graph, edge, network) for edge in edges]
 
 
 def _config_to_json(config):
@@ -66,7 +73,7 @@ def network_to_json(network):
         nodes.append(node_to_json(info))
     return {
         "nodes": nodes,
-        "edges": _edges_to_json(network.graph, network.graph.edge_list()),
+        "edges": _edges_to_json(network.graph, network.graph.edge_list(), network),
         "config": _config_to_json(network.config),
     }
 

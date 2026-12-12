@@ -1,7 +1,7 @@
 # KICKOFF — how to run this with Claude Code
 
 ## 1. Install once
-- Python 3.10+ (python.org; Tkinter is included on Windows/macOS; on Linux: `sudo apt install python3-tk`)
+- Python 3.10+ (python.org). UI packages install into a project venv: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`
 - Git (git-scm.com)
 - VS Code (code.visualstudio.com). On Windows, tick **"Add to PATH"** during install so the `code` command works. On macOS: VS Code → Command Palette → *Shell Command: Install 'code' command in PATH*.
 - Claude Code (terminal) — and optionally the Claude Code extension for VS Code
@@ -10,7 +10,7 @@
 ## 2. Start
 1. Unzip this folder somewhere, e.g. `Documents/mindanao-supply-network`.
 2. Open a terminal **in that folder** and run `claude`.
-3. Type `/agents` — you should see **project-manager, dev-core, dev-algorithms, dev-gui**.
+3. Type `/agents` — you should see **project-manager, dev-core, dev-algorithms, dev-ui**.
 4. Paste the **setup prompt**:
 ```
 You are the Lead described in CLAUDE.md. My name for the header comments is: <YOUR NAME>.
@@ -23,7 +23,7 @@ ask me about a private GitHub repo, then open the project in VS Code and stop.
 ## 3. Build prompt (paste inside VS Code)
 ```
 Continue as the Lead. Run the rest of Phase 0, then launch Phase 1 with dev-core,
-dev-algorithms and dev-gui in parallel. After Phase 1, run the verification gate and commit.
+dev-algorithms and dev-ui in parallel. After Phase 1, run the verification gate and commit.
 Then do Phase 2 integration, run the gate again, commit, and tag phase-2.
 Stop after Phase 2 and report using CLAUDE.md §4.6. Do not start Phase 3 until I say so.
 ```
@@ -39,7 +39,7 @@ Log: instructor approved using sorted() for Kruskal
 Other useful messages: `Status` · `Run the gate` · `Start Phase 3` · `Roll back the last round`
 
 ## 5. Running things yourself in VS Code
-Run and Debug panel (Ctrl+Shift+D) has: **Run app**, **Run app (fixtures)**, **Self-test (headless)**, **All tests**, **Restriction check**. The Testing panel (beaker icon) also finds the unit tests.
+Run and Debug panel (Ctrl+Shift+D) has: **Run ProVision (Streamlit)**, **Self-test (headless)**, **All tests**, **Restriction check**. The Testing panel (beaker icon) also finds the unit tests.
 
 ## 6. Before the live demo
 - [ ] Verify every corridor distance in Google Maps; set `verified=true` in `data/edges.csv` (or tell the Lead: `Log: corrected distances ...`)

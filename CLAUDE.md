@@ -15,7 +15,7 @@ Read these before doing anything else:
 
 ## 1. Project in one paragraph
 
-**ProVision 2.0** is a Streamlit multipage web dashboard (Python) that models a construction-materials distribution network across mainland Mindanao. Nodes are hardware **Suppliers**, hardware **Branches**, **Depots** and **Project sites** (15 nodes, 22 road corridors). Each corridor is weighted by a fuel-based delivery cost in **₱ per ton**. **Kruskal's MST** picks the corridors to put under long-term contract (minimum total network cost). **Dijkstra** finds the cheapest delivery route for a specific order on the full graph, and the app compares it with the route that uses only contracted (MST) corridors. A **hand-built hash table with chaining** looks up any node by name. Everything is drawn on a Leaflet map of Mindanao (folium + streamlit-folium, online tiles), with corridors following real road shapes fetched once by a data-prep tool (straight lines if the shapes file is missing). The graded demo runs locally (`streamlit run streamlit_app.py`); the app is also deployed to Streamlit Community Cloud from the public GitHub repo. The Tkinter version is preserved at git tag `tkinter-final`.
+**ProVision 2.0** is a Streamlit multipage web dashboard (Python) that models a construction-materials distribution network across mainland Mindanao. Nodes are hardware **Suppliers**, hardware **Branches**, **Depots** and **Project sites** (15 nodes, 22 road corridors). Each corridor is weighted by a fuel-based delivery cost in **₱ per ton**. **Kruskal's MST** picks the corridors to put under long-term contract (minimum total network cost). **Dijkstra** finds the cheapest delivery route for a specific order on the full graph, and the app compares it with the route that uses only contracted (MST) corridors. A **hand-built hash table with chaining** looks up any node by name. Everything is drawn on a Leaflet map of Mindanao (folium + streamlit-folium, online tiles), with corridors following real road shapes fetched once by a data-prep tool (straight lines if the shapes file is missing). The graded demo runs locally (`streamlit run streamlit_app.py`); the app is also deployed to Streamlit Community Cloud from the public GitHub repo.
 
 ## 2. Non-negotiable course rules
 
@@ -38,7 +38,6 @@ Read these before doing anything else:
 | `dev-algorithms` | Union-find, Kruskal, min-heap, Dijkstra, route services, KPIs | `src/union_find.py`, `src/kruskal.py`, `src/min_heap.py`, `src/dijkstra.py`, `src/routing.py`, `src/metrics.py`, matching tests, `tests/fake_graph.py` |
 | `dev-ui` | Streamlit dashboard, Leaflet map, pages, session state, theming, `--selftest` CLI | `streamlit_app.py`, `app_pages/*.py`, `ui/*.py`, `main.py`, `tests/test_ui_logic.py`, `tests/test_app_pages.py` |
 
-`dev-gui` (Tkinter) is retired; its files are recoverable from tag `tkinter-final`.
 `src/__init__.py`, `tests/__init__.py`, `scripts/*`, `.vscode/*`, `.gitignore`, `requirements.txt`, `.streamlit/*`, `README.md`, `CLAUDE.md` and all git operations belong to the Lead. `src/serializers.py` belongs to `dev-core`.
 
 ## 4. Workflow
@@ -55,26 +54,18 @@ Never implement a change that has no `DECISIONS.md` entry.
 
 ### 4.2 Phases
 
-**Phase 0 — Setup (Lead + PM, sequential, fast)**
-- Lead: do the repository and VS Code setup in §5.
-- Lead: create `src/__init__.py` (header comment only), confirm `scripts/check_restrictions.py` runs.
-- PM: confirm DECISIONS/SPEC/INTERFACES/TASKS are consistent; replace `[YOUR NAME]` if the user has given it; return the Phase 1 brief.
+Core phases 0–3 (data, hash table, graph, Kruskal, Dijkstra, routing) are complete. The front end is built in the pivot steps of `docs/PIVOT_PROMPT.md`:
 
-**Phase 1 — Parallel build (all three devs at once, one message)**
-- `dev-core`: tasks C1–C7 in `TASKS.md`.
-- `dev-algorithms`: tasks A1–A6, coding only against `INTERFACES.md` and testing with `tests/fake_graph.py` (it does not wait for `dev-core`).
-- `dev-gui`: tasks G1–G6, building the full UI against `src/gui_fixtures.py` (fake network) so it does not wait either.
+**V0 — Setup (Lead + PM):** protect the working version, log decisions, update agents/rules/config. Stop for the user's "go".
 
-**Phase 2 — Integration**
-- `dev-gui` swaps fixtures for the real `build_network()` + algorithms (G7).
-- `dev-algorithms` runs its tests against the real `Graph` too (A7).
-- `dev-core` verifies the 22-edge real dataset loads and the graph is connected (C8).
-- Lead runs the full gate and `python main.py --selftest`.
+**V1 — Parallel build (all three devs at once, one message)**
+- `dev-core`: R1 (road-shape fetch tool + review table), R2 (corridor shapes in the core).
+- `dev-algorithms`: R3 (`src/metrics.py`), then R4 (`edge_id` survives every result) once R2 lands.
+- `dev-ui`: UI1–UI9 (Streamlit pages, map, state, theme, tests), using the straight-line fallback until R2 lands.
 
-**Phase 3 — Demo polish**
-- `dev-gui`: G8–G10 (stretch features, visual polish).
-- PM: writes `docs/DEMO_SCRIPT.md` (5-minute walkthrough + "explain this code" cheat notes per file).
-- Lead: final gate, then tell the user which `edges.csv` distances still have `verified=false`.
+**V2 — Integration and gate (Lead):** full gate (§4.4), commit, merge `pivot/streamlit` into `main`, tag `provision-2.0-beta`. Stop and report every R1 WARN line.
+
+**V3 — Deploy and docs:** Lead writes `README.md`; PM rewrites `docs/DEMO_SCRIPT.md` for the Streamlit flow; the user deploys to Streamlit Community Cloud.
 
 ### 4.3 Delegation prompt template
 When you call a dev agent, always include:
@@ -126,14 +117,14 @@ Only the Lead runs git commands. Subagents never commit, branch, or push.
 6. Tell the user: "VS Code is open. To keep working inside it, open its terminal (Ctrl+`) and run `claude --continue` to resume this session there, or use the Claude Code extension (recommended in `.vscode/extensions.json`)." Then stop and wait for the user to continue from VS Code.
 
 ### 5.2 Commits during the build
-- Commit **after every round that passes the verification gate**, one commit per round, Conventional Commit style with task IDs, e.g. `feat(core): hash table + graph (C6, C7)`, `feat(gui): route panel wiring (G4)`, `docs: log D-019`.
+- Commit **after every round that passes the verification gate**, one commit per round, Conventional Commit style with task IDs, e.g. `feat(core): hash table + graph (C6, C7)`, `feat(ui): route planner page (UI7)`, `docs: log D-019`.
 - Never commit when the gate fails. Leave the work uncommitted and send the failure back to the owner.
 - If a round makes things worse and the user asks to roll back: `git restore .` for uncommitted work, or `git revert <sha>` for a commit. Never `git reset --hard` or force-push without the user's explicit yes.
 - Push only if a remote exists and the user agreed to pushing in 5.1.
 - Tag milestones: `git tag phase-1`, `phase-2`, `demo-ready`.
 
 ### 5.3 VS Code files in the kit
-- `.vscode/launch.json`: run configs **Run app**, **Self-test**, **Run app (fixtures)**, **All tests**.
+- `.vscode/launch.json`: run configs **Run ProVision (Streamlit)**, **Self-test (headless)**, **All tests**, **Restriction check**.
 - `.vscode/settings.json`: unittest discovery from project root.
 - `.vscode/extensions.json`: recommends the Python and Claude Code extensions.
 The Lead owns these; agents may ask the Lead to add a run config.
@@ -150,4 +141,4 @@ The web front end (Streamlit) reuses the core unchanged. These rules are now in 
 5. The UI never computes paths, spanning trees or hashes: it calls `build_network`, `network.find`, `network.reweighted`, `kruskal_mst`, `compare_routes`, `cheapest_supplier`, `order_total`, `compute_kpis` and draws the results. Every node name typed, selected or clicked is resolved through `network.find()`.
 
 ## 7. Pivot history
-Phases 0–3 (Tkinter) are complete and tagged `tkinter-final`. The Streamlit pivot follows `docs/PIVOT_PROMPT.md` (steps V0–V3) on branch `pivot/streamlit`, merged to `main` only after the V2 gate passes.
+The earlier desktop front end is preserved at git tag `tkinter-final`. The Streamlit pivot follows `docs/PIVOT_PROMPT.md` (steps V0–V3) on branch `pivot/streamlit`, merged to `main` only after the V2 gate passes.

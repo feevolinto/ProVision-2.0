@@ -3,14 +3,16 @@
 # File:        src/network.py
 # Description: Builds the Network: loads the data, fills the hash
 #              table (facility names + city keys), builds the weighted
-#              graph, checks connectivity.
+#              graph, checks connectivity, and attaches the road shapes
+#              used only for drawing (D-030).
 # Group members: Feevol Into
 # ==============================================================
 
 import os
 
 from src.cost_model import cost_per_ton
-from src.data_loader import DataError, load_config, load_edges, load_nodes
+from src.data_loader import (DataError, load_config, load_corridor_shapes,
+                             load_edges, load_nodes)
 from src.graph import Graph
 from src.hash_table import HashTable
 
@@ -33,12 +35,17 @@ class NodeInfo:
 # SECTION: Network
 # --------------------------------------------------------------
 class Network:
-    def __init__(self, graph, lookup, nodes, edges, config):
+    def __init__(self, graph, lookup, nodes, edges, config, shapes=None):
         self.graph = graph        # Graph, node i == nodes[i]
         self.lookup = lookup      # HashTable: facility name OR city -> NodeInfo
         self.nodes = nodes        # list[NodeRecord]
         self.edges = edges        # list[EdgeRecord]
         self.config = config      # CostConfig used for the weights
+        # shapes[edge_id] = list of (lat, lon) along the road, or None when no
+        # real shape is known (D-030). A list indexed by edge_id, not a dict.
+        if shapes is None:
+            shapes = [None] * graph.edge_count()
+        self.shapes = shapes
 
     def find(self, name):
         """Every user-typed or selected name is resolved here (D-010).
@@ -56,7 +63,20 @@ class Network:
         new_graph = self.graph.copy()
         for edge in new_graph.edge_list():
             new_graph.set_weight(edge, cost_per_ton(edge.distance_km, config))
-        return Network(new_graph, self.lookup, self.nodes, self.edges, config)
+        # Shapes are for drawing only, so they carry over unchanged.
+        return Network(new_graph, self.lookup, self.nodes, self.edges, config,
+                       self.shapes)
+
+    def shape_of(self, edge):
+        """(lat, lon) points to draw for `edge`, in the edge's u -> v order.
+        Falls back to a straight line between the two nodes when no road
+        shape was loaded for this corridor."""
+        edge_id = edge.edge_id
+        if 0 <= edge_id < len(self.shapes) and self.shapes[edge_id] is not None:
+            return list(self.shapes[edge_id])
+        start = self.nodes[edge.u]
+        end = self.nodes[edge.v]
+        return [(start.lat, start.lon), (end.lat, end.lon)]
 
 
 # --------------------------------------------------------------
@@ -84,6 +104,31 @@ def add_city_keys(lookup, nodes):
         for key in city_keys_for(record.city):
             if key.strip() and not lookup.contains(key):
                 lookup.put(key, info)
+
+
+# --------------------------------------------------------------
+# SECTION: Road shapes (D-030, drawing only)
+# --------------------------------------------------------------
+def match_shapes_to_edges(graph, lookup, corridor_shapes):
+    """Return a list indexed by edge_id holding each edge's road shape in
+    u -> v order, or None if the shapes file has no matching corridor.
+    A shape matches by from_name/to_name in either direction; names go
+    through the hash table like every other name. Unknown names are skipped
+    (the corridor just falls back to a straight line)."""
+    shapes = [None] * graph.edge_count()
+    edges = graph.edge_list()
+    for corridor in corridor_shapes:
+        start = lookup.get(corridor.from_name)
+        end = lookup.get(corridor.to_name)
+        if start is None or end is None:
+            continue
+        for edge in edges:
+            if edge.u == start.index and edge.v == end.index:
+                shapes[edge.edge_id] = list(corridor.coordinates)
+            elif edge.u == end.index and edge.v == start.index:
+                # Stored B -> A for edge A-B: reverse so it runs u -> v.
+                shapes[edge.edge_id] = list(reversed(corridor.coordinates))
+    return shapes
 
 
 # --------------------------------------------------------------
@@ -127,4 +172,8 @@ def build_network(data_dir="data"):
     # must still use facility names (a city there is an unknown node).
     add_city_keys(lookup, nodes)
 
-    return Network(graph, lookup, nodes, edges, config)
+    # Road shapes are optional: a missing file gives [] -> straight lines.
+    corridor_shapes = load_corridor_shapes(os.path.join(data_dir, "corridor_shapes.geojson"))
+    shapes = match_shapes_to_edges(graph, lookup, corridor_shapes)
+
+    return Network(graph, lookup, nodes, edges, config, shapes)

@@ -13,11 +13,12 @@
 class FakeEdge:
     """Undirected weighted edge. u < v always."""
 
-    def __init__(self, u, v, weight, distance_km):
+    def __init__(self, u, v, weight, distance_km, edge_id=-1):
         self.u = u
         self.v = v
         self.weight = weight
         self.distance_km = distance_km
+        self.edge_id = edge_id    # position in the original edge_list() (D-030)
 
     def __repr__(self):
         return f"FakeEdge({self.u}, {self.v}, {self.weight})"
@@ -39,7 +40,9 @@ class FakeGraph:
         self._adjacency.append([])
         return len(self._names) - 1
 
-    def add_edge(self, u, v, weight, distance_km):
+    def add_edge(self, u, v, weight, distance_km, edge_id=None):
+        if edge_id is None:
+            edge_id = len(self._edges)   # new edge: its position in edge_list()
         if u == v:
             raise ValueError("self-loop not allowed")
         if u > v:
@@ -47,7 +50,7 @@ class FakeGraph:
         for neighbor, _ in self._adjacency[u]:
             if neighbor == v:
                 raise ValueError("duplicate edge")
-        edge = FakeEdge(u, v, weight, distance_km)
+        edge = FakeEdge(u, v, weight, distance_km, edge_id)
         self._adjacency[u].append((v, edge))
         self._adjacency[v].append((u, edge))
         self._edges.append(edge)
@@ -90,7 +93,8 @@ class FakeGraph:
         for name in self._names:
             sub.add_node(name)
         for edge in edges:
-            sub.add_edge(edge.u, edge.v, edge.weight, edge.distance_km)
+            sub.add_edge(edge.u, edge.v, edge.weight, edge.distance_km,
+                         edge.edge_id)   # keep the original edge_id
         return sub
 
 
@@ -124,3 +128,14 @@ DEMO_EDGES = [
 
 def demo_graph(graph_class=FakeGraph):
     return build_graph(DEMO_NAMES, DEMO_EDGES, graph_class)
+
+
+# --------------------------------------------------------------
+# SECTION: edge_id lookup for tests (D-030)
+# --------------------------------------------------------------
+def full_edge_id(graph, u, v):
+    """edge_id of the full-graph edge joining u and v (either direction)."""
+    for edge in graph.edge_list():
+        if (edge.u == u and edge.v == v) or (edge.u == v and edge.v == u):
+            return edge.edge_id
+    return None

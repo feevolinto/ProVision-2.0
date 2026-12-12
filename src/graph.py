@@ -12,22 +12,26 @@
 # --------------------------------------------------------------
 class Edge:
     """One undirected road corridor. u < v always, so each corridor has a
-    single canonical form. weight = ₱/ton, distance_km = road distance."""
+    single canonical form. weight = ₱/ton, distance_km = road distance.
+    edge_id = position in the full graph's edge_list(); copies keep it, so
+    the map can find the road shape of any edge in any result (D-030)."""
 
-    def __init__(self, u, v, weight, distance_km):
+    def __init__(self, u, v, weight, distance_km, edge_id=-1):
         if u > v:
             u, v = v, u
         self.u = u
         self.v = v
         self.weight = weight
         self.distance_km = distance_km
+        self.edge_id = edge_id
 
     def other(self, index):
         """The endpoint that is not `index`."""
         return self.v if index == self.u else self.u
 
     def __repr__(self):
-        return f"Edge({self.u}, {self.v}, weight={self.weight}, km={self.distance_km})"
+        return (f"Edge({self.u}, {self.v}, weight={self.weight}, "
+                f"km={self.distance_km}, id={self.edge_id})")
 
 
 # --------------------------------------------------------------
@@ -46,13 +50,19 @@ class Graph:
         return len(self._names) - 1
 
     def add_edge(self, u, v, weight, distance_km):
+        """New edge; its edge_id is its position in edge_list()."""
+        return self._add_edge_with_id(u, v, weight, distance_km, len(self._edges))
+
+    def _add_edge_with_id(self, u, v, weight, distance_km, edge_id):
+        """Shared by add_edge and subgraph_from_edges. A subgraph keeps the
+        ORIGINAL edge_id, so an MST edge still points at its road shape."""
         self._check_index(u)
         self._check_index(v)
         if u == v:
             raise ValueError(f"self-loop on node {u} is not allowed")
         if self._find_edge(u, v) is not None:
             raise ValueError(f"duplicate edge between {u} and {v}")
-        edge = Edge(u, v, weight, distance_km)
+        edge = Edge(u, v, weight, distance_km, edge_id)
         # The same Edge object goes in both lists, so a weight change is
         # seen from both ends.
         self._adjacency[u].append((v, edge))
@@ -90,12 +100,14 @@ class Graph:
         return self.subgraph_from_edges(self._edges)
 
     def subgraph_from_edges(self, edges):
-        """Same nodes and indices, but only the given edges (copied)."""
+        """Same nodes and indices, but only the given edges (copied).
+        Each copy keeps the edge_id of the edge it was copied from (D-030)."""
         result = Graph()
         for name in self._names:
             result.add_node(name)
         for edge in edges:
-            result.add_edge(edge.u, edge.v, edge.weight, edge.distance_km)
+            result._add_edge_with_id(edge.u, edge.v, edge.weight, edge.distance_km,
+                                     edge.edge_id)
         return result
 
     # ---------- connectivity ----------

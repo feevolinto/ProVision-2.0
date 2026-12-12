@@ -129,11 +129,10 @@ Note (D-024, no signature change): `lookup.size()`, `keys()` and `bucket_lengths
 Converts results to JSON-ready plain data (dicts/lists allowed here; this file is not a data-structure file).
 ```python
 def node_to_json(info: NodeInfo) -> dict          # name, type, city, province, lat, lon, materials, stock_capacity_tons, index
-def edge_to_json(graph: Graph, edge: Edge) -> dict  # from, to, weight_php_per_ton, distance_km
-                                                    # + "edge_id" (int) and "shape" (list of [lat, lon]; straight line if none)  # changed in D-030
-                                                    # "shape" needs the Network: signature becomes  # changed in D-030
-                                                    # edge_to_json(graph, edge, network: Network | None = None); network_to_json passes it;  # changed in D-030
-                                                    # without a network (Graph has no coordinates), "shape" = []  # changed in D-030
+def edge_to_json(graph: Graph, edge: Edge, network: Network | None = None) -> dict  # changed in D-030, confirmed in D-039
+    # from, to, weight_php_per_ton, distance_km
+    # + "edge_id" (int) and "shape" (list of [lat, lon] from network.shape_of; straight line if no real shape)  # changed in D-030
+    # network_to_json passes the network; without a network (Graph has no coordinates), "shape" = []  # changed in D-030
 def network_to_json(network: Network) -> dict     # {"nodes": [...], "edges": [...], "config": {...}}
 def mst_to_json(graph: Graph, mst: MSTResult) -> dict
 def path_to_json(graph: Graph, path: PathResult) -> dict
@@ -144,8 +143,8 @@ Uses only attribute access on algorithm results, so it does not import `src.krus
 
 Note (Phase 2, no signature change): the implemented functions return these extra keys, which consumers may rely on:
 - `path_to_json` adds `node_indices` (list of int, same order as the node names).
-- `mst_to_json` adds `steps` (the Kruskal step records, for the D-015a step-through).
-- `lookup_to_json` adds `query` (the name as typed), `normalized_key` (output of `HashTable.normalize_key`) and `capacity` (table capacity, for the D-015c bucket view).
+- `mst_to_json` adds `steps` (the Kruskal step records, for the Kruskal slider, D-036).
+- `lookup_to_json` adds `query` (the name as typed), `normalized_key` (output of `HashTable.normalize_key`) and `capacity` (table capacity, for the hash table view).
 - D-024: `lookup_to_json` also adds `matched_key_kind`: `"facility"` if the normalized query equals the normalized facility name, else `"city"`. `bucket_index`/`chain_position` are for the typed key.  # changed in D-024
 
 ## §6 `src/union_find.py` (dev-algorithms)
@@ -213,12 +212,11 @@ def cheapest_supplier(graph: Graph, destination: int, supplier_indices: list[int
 def order_total(path: PathResult, tons: float) -> float
 ```
 
-## §11 UI — Streamlit dashboard (dev-ui)  # changed in D-028 (replaces the Tkinter GUI section; D-029, D-033, D-034, D-036, D-037)
-Old Tkinter contracts (`CanvasView`, `run_app`, `build_fake_network`) are removed; see tag `tkinter-final`.  # changed in D-028
+## §11 UI — Streamlit dashboard (dev-ui)  # changed in D-028 (D-029, D-033, D-034, D-036, D-037)
 
 **Structure**  # changed in D-028
 ```
-main.py                     CLI only: python3 main.py --selftest -> headless check, exit code 0/1 (no GUI launch)
+main.py                     CLI only: python3 main.py --selftest -> headless check, exit code 0/1
 streamlit_app.py            entry point: st.set_page_config(page_title="ProVision 2.0", layout="wide"),
                             branding header, st.navigation([...st.Page...]).run()
 app_pages/overview.py       Overview

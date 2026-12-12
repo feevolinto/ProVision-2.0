@@ -235,3 +235,15 @@ Entry format:
 - Decision: "dev-gui is retired and replaced by dev-ui (Streamlit). Tkinter files are deleted on the pivot branch; they remain recoverable from the tkinter-final tag." dev-ui owns `streamlit_app.py`, `app_pages/*.py`, `ui/*.py`, `main.py`, `tests/test_ui_logic.py`, `tests/test_app_pages.py`. dev-core also owns `tools/fetch_road_geometry.py`, `data/corridor_shapes.geojson`, `tests/test_corridor_shapes.py`; dev-algorithms also owns `src/metrics.py`, `tests/test_metrics.py`. Supersedes the dev-gui part of D-017.
 - Reason: The new front end needs a Streamlit-focused agent; deleted files stay recoverable.
 - Impact: CLAUDE.md §3, `.claude/agents/dev-ui.md` (new), `dev-gui.md` (deleted), `dev-core.md`, `dev-algorithms.md` (Lead, V0.3); SPEC §15; TASKS (G-tasks retired, UI1–UI9 added). Deleted by UI1: `src/gui.py`, `src/canvas_view.py`, `src/gui_fixtures.py`, `tests/test_gui_logic.py`.
+
+## D-038 — Tkinter documentation removed from the working docs
+- Date: 2026-12-12 | Status: Accepted | Source: user ("remove the tkinter documentation")
+- Decision: "Remove the tkinter documentation." Tkinter-only sections, rows and text are deleted from `docs/SPEC.md`, `docs/INTERFACES.md`, `docs/TASKS.md` and `docs/DEMO_SCRIPT.md`. TASKS keeps one line: "Tkinter front end (dev-gui, G1–G11) retired by D-028/D-037; recoverable from git tag tkinter-final." Finished core tasks (C*, A*, P*) stay. DEMO_SCRIPT keeps the core file notes, instructor Q&A and checklist; its demo flow becomes a placeholder for P2. This log is **not** edited: D-008, D-011, D-015, D-017, D-026 and the other Tkinter-era entries stay for traceability (append-only rule). `docs/PIVOT_PROMPT.md` is unchanged.
+- Reason: Tkinter is dropped (D-028, D-037); old Tkinter text in the working docs would confuse the developers and the demo.
+- Impact: SPEC §6.2, §6.7, §7, §12, §14, §15; INTERFACES §5a notes, §11 header; TASKS (G1–G11 rows, Phase 2/3 Tkinter notes, UI1 wording); DEMO_SCRIPT §1, §2 (main.py, serializers, kruskal notes; gui/canvas_view/gui_fixtures notes deleted), §4. No code change.
+
+## D-039 — User answers: UI libraries allowed, public repo, course title, edge_to_json signature
+- Date: 2026-12-12 | Status: Accepted | Source: user ("CMSC 122", "it is allowed", "okay")
+- Decision: (a) U8: the instructor allows `streamlit`, `folium`, `streamlit-folium`, `branca`, `pandas` in the UI layer, so D-035 is no longer conditional and the Tkinter fallback is not needed. (b) U11: the repo `feevolinto/ProVision-2.0` is already public and the user is fine with it (confirms D-031 over D-019's "private"). (c) Accepts the D-030 signature `edge_to_json(graph, edge, network: Network | None = None)`. (d) U12: the course title is "CMSC 122"; footer text on every page is `CMSC 122 · Feevol Into`.
+- Reason: Closes the open "Needs the user" items U8, U11, U12 so V1 can proceed.
+- Impact: SPEC §6.0, §8, §13, §14; INTERFACES §5a (`edge_to_json` line); TASKS U8/U11/U12 done, R2 and UI2 acceptance; task UI2 (dev-ui) footer text.

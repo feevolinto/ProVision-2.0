@@ -1,8 +1,9 @@
 # ==============================================================
 # Mindanao Construction Supply Network Mapping System
 # File:        src/data_loader.py
-# Description: Reads nodes.csv, edges.csv and config.json into plain
-#              record objects. The only module in src/ that opens files.
+# Description: Reads nodes.csv, edges.csv, config.json and
+#              corridor_shapes.geojson into plain record objects.
+#              The only module in src/ that opens files.
 # Group members: Feevol Into
 # ==============================================================
 
@@ -47,6 +48,18 @@ class EdgeRecord:
     to_name: str
     distance_km: float
     verified: bool
+    # Optional (lat, lon) waypoints from the 'via' column (D-030). Used ONLY
+    # by tools/fetch_road_geometry.py to force the intended road; costs ignore it.
+    via: list = field(default_factory=list)
+
+
+@dataclass
+class CorridorShape:
+    """Road shape of one corridor, for drawing only (D-030)."""
+    from_name: str
+    to_name: str
+    coordinates: list          # (lat, lon) tuples, endpoints included
+    source_km: float = None    # OSRM road km, for comparison only
 
 
 @dataclass
@@ -81,6 +94,22 @@ def _parse_bool(text, column, path, line_number):
         return False
     raise DataError(f"{_where(path, line_number)}: column '{column}' "
                     f"must be 'true' or 'false', got '{text}'")
+
+
+def _parse_via(text, path, line_number):
+    """'lat,lon;lat,lon' -> [(lat, lon), ...]. Empty text -> no waypoints."""
+    waypoints = []
+    for part in text.split(";"):
+        if not part.strip():
+            continue
+        pieces = part.split(",")
+        if len(pieces) != 2:
+            raise DataError(f"{_where(path, line_number)}: column 'via' must look "
+                            f"like 'lat,lon;lat,lon', got '{text}'")
+        lat = _parse_float(pieces[0].strip(), "via", path, line_number)
+        lon = _parse_float(pieces[1].strip(), "via", path, line_number)
+        waypoints.append((lat, lon))
+    return waypoints
 
 
 def _read_csv_rows(path, expected_columns):
@@ -158,6 +187,8 @@ def load_edges(path):
             to_name=values["to_name"],
             distance_km=distance,
             verified=_parse_bool(values["verified"], "verified", path, line_number),
+            # 'via' is an optional column: absent or empty means no waypoints.
+            via=_parse_via(values.get("via", ""), path, line_number),
         ))
     return edges
 
@@ -188,3 +219,47 @@ def load_config(path):
             raise DataError(f"{file_name}: '{key}' must be positive, got {value}")
         numbers.append(float(value))
     return CostConfig(*numbers)
+
+
+def load_corridor_shapes(path):
+    """Read corridor_shapes.geojson into a list of CorridorShape (D-030).
+    A missing file is NOT an error: it returns [] and the app draws straight
+    lines. GeoJSON stores [lon, lat]; we convert to (lat, lon) like nodes.csv."""
+    file_name = os.path.basename(path)
+    if not os.path.isfile(path):
+        return []
+    with open(path, encoding="utf-8") as handle:
+        try:
+            raw = json.load(handle)
+        except json.JSONDecodeError as error:
+            raise DataError(f"{file_name} line {error.lineno}: invalid JSON "
+                            f"({error.msg})") from None
+    if not isinstance(raw, dict) or raw.get("type") != "FeatureCollection":
+        raise DataError(f"{file_name}: top level must be a GeoJSON FeatureCollection")
+
+    shapes = []
+    for position, feature in enumerate(raw.get("features", []), start=1):
+        where = f"{file_name} feature {position}"
+        properties = feature.get("properties") or {}
+        geometry = feature.get("geometry") or {}
+        if geometry.get("type") != "LineString":
+            raise DataError(f"{where}: geometry must be a LineString")
+        from_name = properties.get("from_name")
+        to_name = properties.get("to_name")
+        if not from_name or not to_name:
+            raise DataError(f"{where}: needs 'from_name' and 'to_name' properties")
+        coordinates = []
+        for point in geometry.get("coordinates", []):
+            if not isinstance(point, list) or len(point) < 2:
+                raise DataError(f"{where}: each point must be [lon, lat]")
+            coordinates.append((float(point[1]), float(point[0])))
+        if len(coordinates) < 2:
+            raise DataError(f"{where}: a LineString needs at least 2 points")
+        source_km = properties.get("source_km")
+        shapes.append(CorridorShape(
+            from_name=from_name,
+            to_name=to_name,
+            coordinates=coordinates,
+            source_km=None if source_km is None else float(source_km),
+        ))
+    return shapes
