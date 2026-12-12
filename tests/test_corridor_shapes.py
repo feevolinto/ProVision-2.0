@@ -37,7 +37,8 @@ def distance_km(a, b):
 
 
 def copy_data_without_shapes(target_dir):
-    for name in ("nodes.csv", "edges.csv", "config.json"):
+    for name in ("nodes.csv", "edges.csv", "config.json", "trucks.csv",
+                 "crew_rates.csv", "corridor_fees.csv"):
         shutil.copy(os.path.join(DATA_DIR, name), os.path.join(target_dir, name))
 
 

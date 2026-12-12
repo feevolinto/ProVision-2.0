@@ -1,7 +1,8 @@
 # ==============================================================
 # Mindanao Construction Supply Network Mapping System
 # File:        tests/test_network.py
-# Description: Unit tests for src/network.py (real data build, lookup, reweighted).
+# Description: Unit tests for src/network.py (real data build, lookup,
+#              per-truck weights D-052, reweighted).
 # Group members: Feevol Into
 # ==============================================================
 
@@ -11,10 +12,11 @@ import shutil
 import tempfile
 import unittest
 
-from src.cost_model import cost_per_ton
-from src.data_loader import CostConfig, DataError, config_for_truck
+from src.cost_model import edge_cost_per_ton
+from src.data_loader import CorridorFee, CostConfig, DataError
 from src.kruskal import kruskal_mst
 from src.network import NodeInfo, build_network
+from src.rates import RateTables
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 
@@ -69,8 +71,9 @@ class TestBuildNetworkRealData(unittest.TestCase):
         self.assertEqual(len(self.network.indices_of_type("Project site")), 4)
 
     def test_weights_follow_cost_model(self):
-        for edge in self.network.graph.edge_list():
-            self.assertEqual(edge.weight, cost_per_ton(edge.distance_km, self.network.config))
+        self.assertEqual(self.network.truck_name, "10-wheeler")   # config.planning_truck
+        assert_weights_for(self, self.network, "10-wheeler", self.network.rates,
+                           self.network.config)
 
     def test_reweighted_returns_new_network_and_keeps_original(self):
         original_weights = [e.weight for e in self.network.graph.edge_list()]
@@ -86,59 +89,98 @@ class TestBuildNetworkRealData(unittest.TestCase):
                                       new_network.graph.edge_list()):
             self.assertIsNot(old_edge, new_edge)
             self.assertGreater(new_edge.weight, old_edge.weight)
-            self.assertEqual(new_edge.weight, cost_per_ton(new_edge.distance_km, dearer))
+        assert_weights_for(self, new_network, "10-wheeler", self.network.rates, dearer)
         self.assertIs(new_network.find("Butuan Branch").record,
                       self.network.find("Butuan Branch").record)
 
 
 # --------------------------------------------------------------
-# SECTION: Split rates and truck types (D-042)
+# SECTION: Rate tables and per-truck weights (D-050, D-052)
 # --------------------------------------------------------------
-class TestTruckTypesAndRates(unittest.TestCase):
+def assert_weights_for(test, network, truck_name, rates, config):
+    graph = network.graph
+    for edge in graph.edge_list():
+        test.assertEqual(edge.weight, edge_cost_per_ton(
+            edge.distance_km, graph.name_of(edge.u), graph.name_of(edge.v),
+            truck_name, rates, config))
+
+
+class TestRatesAndTrucks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.network = build_network(DATA_DIR)
 
-    def test_default_rates_keep_every_weight_and_the_mst_total(self):
-        # Before D-042 the config had one other rate of 25.0; the three split
-        # rates (12 + 5 + 8) must give the same ₱/ton everywhere.
-        weights = [e.weight for e in self.network.graph.edge_list()]
-        self.assertEqual(weights, [154.52, 421.43, 309.05, 435.48, 309.05, 688.33,
-                                   927.14, 323.1, 547.86, 252.86, 323.1, 407.38,
-                                   646.19, 421.43, 772.62, 927.14, 646.19, 309.05,
-                                   351.19, 154.52, 505.71, 463.57])
-        self.assertEqual(kruskal_mst(self.network.graph).total_cost, 5071.21)
-
-    def test_network_has_truck_types(self):
-        names = [truck.name for truck in self.network.truck_types]
-        self.assertEqual(names, ["6-wheeler", "10-wheeler", "Trailer"])
-        self.assertEqual(self.network.config.truck_name, "10-wheeler")
-
-    def test_reweighted_keeps_truck_types(self):
-        trailer = self.network.truck_types[2]
-        new_network = self.network.reweighted(config_for_truck(self.network.config, trailer))
-        self.assertEqual(new_network.truck_types, self.network.truck_types)
-        self.assertEqual(new_network.config.truck_name, "Trailer")
-        self.assertEqual(self.network.config.truck_name, "10-wheeler")
-        for edge in new_network.graph.edge_list():
-            self.assertEqual(edge.weight, cost_per_ton(edge.distance_km, new_network.config))
-
-    def test_config_is_a_costconfig(self):
+    def test_network_has_rate_tables(self):
+        self.assertIsInstance(self.network.rates, RateTables)
+        self.assertEqual(self.network.rates.truck_names(), ["6-wheeler", "10-wheeler", "Trailer"])
         self.assertIsInstance(self.network.config, CostConfig)
+        self.assertFalse(hasattr(self.network, "truck_types"))
+
+    def test_planning_truck_weights_and_mst_total(self):
+        # Davao Main Supply - Tagum Branch, 55 km, 10-wheeler, fee 150:
+        # (55 × (60/3.5 + 9 + 3300/400) + 150) ÷ 15 = 2041.607 ÷ 15 = 136.11
+        first = self.network.graph.edge_list()[0]
+        self.assertEqual(first.distance_km, 55)
+        self.assertEqual(first.weight, 136.11)
+        self.assertEqual(kruskal_mst(self.network.graph).total_cost, 4278.61)
+
+    def test_reweighted_with_another_truck(self):
+        original_weights = [e.weight for e in self.network.graph.edge_list()]
+        trailer = self.network.reweighted(self.network.config, truck_name="Trailer")
+        self.assertEqual(trailer.truck_name, "Trailer")
+        self.assertEqual(self.network.truck_name, "10-wheeler")
+        self.assertIs(trailer.rates, self.network.rates)
+        self.assertEqual([e.weight for e in self.network.graph.edge_list()], original_weights)
+        self.assertNotEqual([e.weight for e in trailer.graph.edge_list()], original_weights)
+        assert_weights_for(self, trailer, "Trailer", self.network.rates, self.network.config)
+        # truck_name None keeps the reweighted network's own truck.
+        again = trailer.reweighted(trailer.config)
+        self.assertEqual(again.truck_name, "Trailer")
+
+    def test_reweighted_with_new_rates(self):
+        fees = self.network.rates.fee_rows()
+        first = fees[0]
+        fees[0] = CorridorFee(first.from_name, first.to_name,
+                              [("6-wheeler", 100.0), ("10-wheeler", 15000.0), ("Trailer", 250.0)])
+        dear_rates = self.network.rates.with_overrides(fees=fees)
+        new_network = self.network.reweighted(self.network.config, rates=dear_rates)
+        self.assertIs(new_network.rates, dear_rates)
+        self.assertEqual(new_network.truck_name, "10-wheeler")
+        self.assertAlmostEqual(new_network.graph.edge_list()[0].weight
+                               - self.network.graph.edge_list()[0].weight,
+                               (15000 - 150) / 15, places=1)
+        self.assertEqual(self.network.graph.edge_list()[0].weight, 136.11)
+
+    def test_reweighted_unknown_truck(self):
+        with self.assertRaises(DataError):
+            self.network.reweighted(self.network.config, truck_name="Jeepney")
 
 
 class TestBuildNetworkBadData(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.mkdtemp()
-        for file_name in ("nodes.csv", "edges.csv", "config.json"):
+        for file_name in ("nodes.csv", "edges.csv", "config.json", "trucks.csv",
+                          "crew_rates.csv", "corridor_fees.csv"):
             shutil.copy(os.path.join(DATA_DIR, file_name), self.temp_dir)
 
     def tearDown(self):
         shutil.rmtree(self.temp_dir)
 
     def append_edge(self, line):
+        """Add a corridor to edges.csv and its fee row to corridor_fees.csv."""
         with open(os.path.join(self.temp_dir, "edges.csv"), "a", encoding="utf-8") as handle:
             handle.write(line)
+        from_name, to_name = line.split(",")[:2]
+        with open(os.path.join(self.temp_dir, "corridor_fees.csv"), "a",
+                  encoding="utf-8") as handle:
+            handle.write(f"{from_name},{to_name},100,150,250,estimate,false\n")
+
+    def replace_in(self, file_name, old, new):
+        path = os.path.join(self.temp_dir, file_name)
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text.replace(old, new))
 
     def test_unknown_node_in_edges(self):
         self.append_edge("Davao Main Supply,Atlantis Depot,10,false\n")
@@ -183,6 +225,29 @@ class TestBuildNetworkBadData(unittest.TestCase):
                          "Davao Main Supply,Tagum Branch,55,false\n")
         with self.assertRaises(DataError):
             build_network(self.temp_dir)
+
+
+    def test_planning_truck_must_be_in_trucks_csv(self):
+        self.replace_in("config.json", '"planning_truck": "10-wheeler"',
+                        '"planning_truck": "Jeepney"')
+        with self.assertRaises(DataError) as context:
+            build_network(self.temp_dir)
+        self.assertIn("Jeepney", str(context.exception))
+
+    def test_missing_fee_row_names_the_corridor(self):
+        self.replace_in("corridor_fees.csv", "Koronadal Branch,General Santos Supply Yard,"
+                        "100,150,250,estimate,false\n", "")
+        with self.assertRaises(DataError) as context:
+            build_network(self.temp_dir)
+        self.assertIn("Koronadal Branch", str(context.exception))
+
+    def test_missing_fee_column_names_the_truck(self):
+        self.replace_in("trucks.csv", "Trailer,25,2.5,14.00,1,2,false\n",
+                        "Trailer,25,2.5,14.00,1,2,false\nMini truck,3,8,4,1,0,false\n")
+        with self.assertRaises(DataError) as context:
+            build_network(self.temp_dir)
+        self.assertIn("Mini truck", str(context.exception))
+        self.assertIn("fee_mini_truck", str(context.exception))
 
 
 if __name__ == "__main__":

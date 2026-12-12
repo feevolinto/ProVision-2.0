@@ -3,18 +3,20 @@
 # File:        src/network.py
 # Description: Builds the Network: loads the data, fills the hash
 #              table (facility names + city keys), builds the weighted
-#              graph, checks connectivity, and attaches the road shapes
-#              used only for drawing (D-030).
+#              graph (weights for one truck type, D-052), checks
+#              connectivity, and attaches the rate tables (D-050) and the
+#              road shapes used only for drawing (D-030).
 # Group members: Feevol Into
 # ==============================================================
 
 import os
 
-from src.cost_model import cost_per_ton
+from src.cost_model import edge_cost_per_ton
 from src.data_loader import (DataError, load_config, load_corridor_shapes,
-                             load_edges, load_nodes, load_truck_types)
+                             load_edges, load_nodes)
 from src.graph import Graph
 from src.hash_table import HashTable
+from src.rates import build_rate_tables
 
 
 # --------------------------------------------------------------
@@ -36,7 +38,7 @@ class NodeInfo:
 # --------------------------------------------------------------
 class Network:
     def __init__(self, graph, lookup, nodes, edges, config, shapes=None,
-                 truck_types=None):
+                 rates=None, truck_name=None):
         self.graph = graph        # Graph, node i == nodes[i]
         self.lookup = lookup      # HashTable: facility name OR city -> NodeInfo
         self.nodes = nodes        # list[NodeRecord]
@@ -47,8 +49,9 @@ class Network:
         if shapes is None:
             shapes = [None] * graph.edge_count()
         self.shapes = shapes
-        # Truck options from config.json (D-042), for the UI's truck picker.
-        self.truck_types = list(truck_types) if truck_types is not None else []
+        # Rate tables (D-050) and the truck the current weights are for (D-052).
+        self.rates = rates
+        self.truck_name = truck_name if truck_name is not None else config.planning_truck
 
     def find(self, name):
         """Every user-typed or selected name is resolved here (D-010).
@@ -59,16 +62,18 @@ class Network:
         return [index for index, record in enumerate(self.nodes)
                 if record.node_type == node_type]
 
-    def reweighted(self, config):
-        """Return a NEW Network whose graph is a copy with weights from
-        `config`. self is never modified (D-018), so a what-if diesel price
-        cannot disturb results already computed from the original."""
+    def reweighted(self, config, rates=None, truck_name=None):
+        """Return a NEW Network whose graph is a copy with weights for
+        `truck_name` from `config` and `rates` (None = keep self's).
+        self is never modified (D-018), so a what-if price or truck cannot
+        disturb results already computed from the original."""
+        new_rates = self.rates if rates is None else rates
+        new_truck = self.truck_name if truck_name is None else truck_name
         new_graph = self.graph.copy()
-        for edge in new_graph.edge_list():
-            new_graph.set_weight(edge, cost_per_ton(edge.distance_km, config))
-        # Shapes (drawing only) and truck options carry over unchanged.
+        set_truck_weights(new_graph, new_truck, new_rates, config)
+        # Shapes (drawing only) carry over unchanged.
         return Network(new_graph, self.lookup, self.nodes, self.edges, config,
-                       self.shapes, self.truck_types)
+                       self.shapes, new_rates, new_truck)
 
     def shape_of(self, edge):
         """(lat, lon) points to draw for `edge`, in the edge's u -> v order.
@@ -80,6 +85,18 @@ class Network:
         start = self.nodes[edge.u]
         end = self.nodes[edge.v]
         return [(start.lat, start.lon), (end.lat, end.lon)]
+
+
+# --------------------------------------------------------------
+# SECTION: Weights for one truck type (D-052)
+# --------------------------------------------------------------
+def set_truck_weights(graph, truck_name, rates, config):
+    """Set every edge weight of `graph` to the ₱/ton for `truck_name`.
+    Only ever called on a fresh graph or a fresh copy (D-018)."""
+    for edge in graph.edge_list():
+        weight = edge_cost_per_ton(edge.distance_km, graph.name_of(edge.u),
+                                   graph.name_of(edge.v), truck_name, rates, config)
+        graph.set_weight(edge, weight)
 
 
 # --------------------------------------------------------------
@@ -138,13 +155,13 @@ def match_shapes_to_edges(graph, lookup, corridor_shapes):
 # SECTION: Builder
 # --------------------------------------------------------------
 def build_network(data_dir="data"):
-    """Load data/ files and build the Network.
+    """Load data/ files and build the Network, weighted for the planning truck.
     Raises DataError for duplicate names, unknown edge endpoints,
-    duplicate corridors, or a disconnected graph."""
+    duplicate corridors, a disconnected graph, bad rate tables, or a
+    planning_truck that is not in trucks.csv."""
     nodes = load_nodes(os.path.join(data_dir, "nodes.csv"))
     edges = load_edges(os.path.join(data_dir, "edges.csv"))
     config = load_config(os.path.join(data_dir, "config.json"))
-    truck_types = load_truck_types(os.path.join(data_dir, "config.json"))
 
     graph = Graph()
     lookup = HashTable()
@@ -163,14 +180,26 @@ def build_network(data_dir="data"):
         for name, info in ((edge_record.from_name, start), (edge_record.to_name, end)):
             if info is None:
                 raise DataError(f"edges.csv row {row_number}: unknown node '{name}'")
-        weight = cost_per_ton(edge_record.distance_km, config)
         try:
-            graph.add_edge(start.index, end.index, weight, edge_record.distance_km)
+            # Placeholder weight; set_truck_weights fills in the real ₱/ton below.
+            graph.add_edge(start.index, end.index, 1.0, edge_record.distance_km)
         except ValueError as error:
             raise DataError(f"edges.csv row {row_number}: {error}") from None
 
     if not graph.is_connected():
         raise DataError("edges.csv: the network is not connected")
+
+    # Rate tables are loaded after the graph checks, so a bad edges.csv is
+    # reported as such (not as a missing corridor in corridor_fees.csv).
+    rates = build_rate_tables(data_dir)
+    if not rates.trucks.contains(config.planning_truck):
+        raise DataError(f"config.json: 'planning_truck' {config.planning_truck!r} is "
+                        f"not in trucks.csv (known: {', '.join(rates.truck_names())})")
+    # Use the name as written in trucks.csv, whatever case config.json used.
+    planning_truck = rates.truck(config.planning_truck).truck_type
+
+    # The contracted network (MST) is planned for the fleet's planning truck.
+    set_truck_weights(graph, planning_truck, rates, config)
 
     # City keys are added only after the edges are resolved, so edges.csv
     # must still use facility names (a city there is an unknown node).
@@ -180,4 +209,4 @@ def build_network(data_dir="data"):
     corridor_shapes = load_corridor_shapes(os.path.join(data_dir, "corridor_shapes.geojson"))
     shapes = match_shapes_to_edges(graph, lookup, corridor_shapes)
 
-    return Network(graph, lookup, nodes, edges, config, shapes, truck_types)
+    return Network(graph, lookup, nodes, edges, config, shapes, rates, planning_truck)

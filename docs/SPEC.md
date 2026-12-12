@@ -1,12 +1,12 @@
 # SPEC — ProVision 2.0 · Mindanao Construction Supply Network Mapping System
 
-Owner: `project-manager`. Last updated from decisions D-001 to D-049 (ProVision 2.0 pivot: D-028 to D-039; Tkinter-only text removed by D-038; single-page planner: D-040 to D-044; OpenStreetMap tiles: D-045; Clear route: D-046; search dropdown: D-047; 2D/3D map toggle: D-048; 3D hub models: D-049).
+Owner: `project-manager`. Last updated 2026-12-13 from decisions D-001 to D-055 (ProVision 2.0 pivot: D-028 to D-039; Tkinter-only text removed by D-038; single-page planner: D-040 to D-044; OpenStreetMap tiles: D-045; Clear route: D-046; search dropdown: D-047; 2D/3D map toggle: D-048; 3D hub models: D-049; rate matrices: D-050 to D-054; intro animation: D-055).
 
 ## 1. Problem statement
 A construction company is setting up a materials distribution network across mainland Mindanao. Hardware **suppliers** send materials to company **branches** (restock) and to **project sites**, sometimes through **depots**. The company must:
 1. Decide which road corridors to put under long-term contract so every location is connected at the **lowest total network cost** → **Minimum Spanning Tree (Kruskal)**.
-2. For a given order, find the **cheapest delivery route** from a chosen supplier to a chosen destination, optionally through one depot (D-041) → **Dijkstra** on the full graph, compared against the route using contracted corridors only, with a trip-based ₱ cost breakdown (D-042).
-3. Look up any location instantly by name → **hash table with chaining**.
+2. For a given order, find the **cheapest delivery route** from a chosen supplier to a chosen destination, optionally through one depot (D-041) → **Dijkstra** on the full graph, compared against the route using contracted corridors only, with a trip-based ₱ cost breakdown priced from editable rate tables per truck type (D-050 to D-053).
+3. Look up any location instantly by name → **hash table with chaining** (also used for truck types and corridor fees, D-054).
 
 The app is **ProVision 2.0** (D-034): a single-page Streamlit planner (D-028, D-040) with a Leaflet map of Mindanao (D-029). All algorithms and data structures in `src/` are hand-built and standard-library only (D-035).
 
@@ -57,40 +57,50 @@ Distances: real road km from Google Maps (D-004). Until the user verifies a row,
 **Road shapes (D-030):** `data/corridor_shapes.geojson` holds one LineString per corridor, fetched once by `tools/fetch_road_geometry.py` from the public OSRM demo server. Optional `via` column in `edges.csv` (`"lat,lon;lat,lon"`) forces the intended road for the fetch tool only. Shapes are for **drawing only**: costs always use `distance_km` from `edges.csv`; the OSRM km (`source_km`) is shown only in the fetch tool's review table. The fetch tool prints **WARN** when a shape passes within 3 km of another node or its km differs by more than 10%.
 
 ## 5. Cost model
-### 5.1 Corridor weight (₱ per ton, D-004 — unchanged)
-```
-other_cost_php_per_km = driver_php_per_km + tolls_fees_php_per_km + maintenance_php_per_km      (D-042)
-cost_per_ton = distance_km × (diesel_price_php_per_liter ÷ truck_km_per_liter + other_cost_php_per_km) ÷ payload_tons
-```
-Rounded to 2 decimals. Used by Kruskal and Dijkstra. All inputs must be strictly positive, each of the three rates included (`ValueError` otherwise; D-042 carries D-025 over, pending U13).
+### 5.1 Rate tables (D-050, D-054)
+Four tables, all placeholders (`verified=false`) until the user checks them:
+1. **Trucks** `data/trucks.csv`: per truck type: payload tons, km per liter, maintenance ₱/km, drivers, helpers. Defaults: 6-wheeler 8 t · 5.0 km/L · ₱6/km · 1 driver + 1 helper; 10-wheeler 15 t · 3.5 km/L · ₱9/km · 1 + 2; Trailer 25 t · 2.5 km/L · ₱14/km · 1 + 2.
+2. **Crew** `data/crew_rates.csv`: per role: daily rate ₱ and meal allowance ₱/day. Defaults: Driver ₱1,000 + ₱300; Helper ₱700 + ₱300.
+3. **Tolls & fees** `data/corridor_fees.csv`: per corridor (all 22) × truck type, ₱ per trip. Defaults (generic road/entry/terminal estimate): 6-wheeler 100, 10-wheeler 150, Trailer 250, note "estimate".
+4. **Maintenance**: the ₱/km column of the truck table.
 
-### 5.2 Order cost breakdown (trip-based, D-042)
-```
-trips        = ceil(tons ÷ payload_tons)
-fuel_liters  = trips × km ÷ km_per_liter          fuel_cost = fuel_liters × diesel
-driver_cost  = trips × km × driver_php_per_km     tolls_fees_cost = trips × km × tolls_fees_php_per_km
-maintenance_cost = trips × km × maintenance_php_per_km
-other_cost = driver + tolls_fees + maintenance;   total = fuel + other;   ₱ per ton = total ÷ tons
-```
-`km` = the route's total distance (`cost_breakdown`) or each leg's distance (`leg_breakdowns`); leg totals add up to the route total. Values are rounded only for display.
+`src/rates.py` `RateTables` holds them in our own `HashTable`s (D-054): truck name → truck, role → crew rate, corridor key `"A|B"` (names sorted, normalized) → fees. Validation: payload, km/L, maintenance, daily rates, speed, hours > 0; meal ≥ 0; drivers whole ≥ 1, helpers whole ≥ 0; fees ≥ 0. Missing fee column for a truck or missing corridor row → `DataError` naming it.
 
-### 5.3 Parameters (`data/config.json`, placeholders to verify)
-- `diesel_price_php_per_liter`: placeholder — **update to current DOE Mindanao price before demo**
-- `driver_php_per_km` 12, `tolls_fees_php_per_km` 5, `maintenance_php_per_km` 8 (sum 25 = old other ₱/km)
-- `truck_types`: 6-wheeler (8 t, 5.0 km/L), 10-wheeler (15 t, 3.5 km/L), Trailer (25 t, 2.5 km/L); `default_truck` "10-wheeler"
-With the defaults every ₱/ton weight and the MST total equal the pre-D-042 values.
+### 5.2 Corridor weight (₱ per ton, per truck type, D-051, D-052; refines D-004)
+```
+daily_crew_cost = drivers × (driver daily rate + meal) + helpers × (helper daily rate + meal)
+crew_php_per_km = daily_crew_cost ÷ (average_speed_kph × driving_hours_per_day)
+weight = [km × (diesel ÷ km_per_liter + maintenance_php_per_km + crew_php_per_km) + fee(corridor, truck)] ÷ payload_tons
+```
+Rounded to 2 decimals. Because fees differ by corridor, the cheapest route is no longer always the shortest. The **contracted network (MST)**, stat strip and Network plan use the fleet's **planning truck** (`config.planning_truck`, default 10-wheeler). **Delivery routes** use the truck the user picks; the contracted-only comparison uses the planning-truck MST corridors priced with the chosen truck.
 
-Rates are edited in the Plan panel and applied only on **Generate plan** (D-043): the UI builds a new weighted network with `Network.reweighted(config)` (the original is never modified, D-018), then the MST, stat strip and route are recomputed (D-014). Picking a truck type uses `config_for_truck`. The current config lives in Streamlit session state (`ui/state.py`).
+### 5.3 Order cost breakdown (trip-based, `trip_breakdown`)
+```
+trips      = ceil(tons ÷ payload_tons)                 trip_days = ceil(route_km ÷ (speed × hours/day))
+per trip:  fuel = km ÷ km_per_liter × diesel           maintenance = km × maintenance_php_per_km
+           crew = trip_days × daily_crew_cost (split: driver pay, helper pay, meals)
+           tolls & fees = Σ corridor fee for the truck over the route
+every per-trip amount × trips;  total = fuel + crew + maintenance + tolls & fees;  ₱ per ton = total ÷ tons
+```
+`leg_breakdowns` gives one breakdown per corridor; crew is split across legs by km share so leg totals add up to the route total. Values are rounded only for display.
+
+### 5.4 Parameters (`data/config.json`, placeholders to verify)
+- `diesel_price_php_per_liter`: placeholder — **update to current DOE Mindanao price before demo** (stays in config, D-050)
+- `average_speed_kph` 40, `driving_hours_per_day` 10 (D-051); `planning_truck` "10-wheeler" (D-052)
+- The D-042 keys (`driver_php_per_km`, `tolls_fees_php_per_km`, `maintenance_php_per_km`, `truck_types`, `default_truck`) are removed.
+
+Rates and tables are edited in the Plan panel and applied only on **Generate plan** (D-043): edits live in `st.session_state` and become a new `RateTables` via `with_overrides`; `src/planner.py` reweights a copy with `Network.reweighted(config, rates, truck_name)` (the original is never modified, D-018). The app never writes to `data/`; edited tables can be downloaded as a zip of 3 CSVs.
 
 ## 6. Features (one page, D-040)
 ### 6.0 Page layout (top to bottom)
+0. **Intro overlay (D-055, §6.9):** first load per browser session only; plays on top while the page below renders.
 1. **Top bar:** `⬢` + **ProVision** + `2.0` (in `PRIMARY`), subtitle in small muted text, hub search dropdown with free text (§6.5, D-047), layer selector *All corridors / Contracted network / My route* (`st.segmented_control`, else horizontal `st.radio`), and beside it a **3D view** toggle (`st.toggle`, default off = 2D, D-048). No sidebar, no page navigation (`initial_sidebar_state="collapsed"`, sidebar and default nav hidden with CSS).
 2. **Stat strip** (replaces the Overview KPIs, D-040): `15 hubs · 22 corridors │ Contracted network ₱X/ton (saves Y%) │ Diesel ₱Z/L │ n/22 km verified`, from `compute_kpis`, `network.config` and `network.edges` (`verified`). Numbers must match `main.py --selftest`.
 3. **Big map** (§6.1), full width.
 4. **Plan a delivery panel** (§6.3) with cost rates and **Generate plan**.
 5. **Results** (§6.4), only after Generate (D-043).
 6. **Network plan** expander (§6.2) and **Under the hood** expander (§6.5).
-7. Footer `CMSC 122 · Feevol Into` (D-039).
+7. Footer `CMSC 122 · Feevol Into` (D-039) with a small **Replay intro** link (D-055).
 ### 6.1 Map and layers (D-040, D-044)
 - Full-width map in a card, ~540 px tall (~460 px below 1200 px wide), legend bottom-left inside the map.
 - *All corridors*: every corridor grey. *Contracted network*: MST in `PRIMARY`, others dimmed. *My route* (after Generate; Generate switches to it): cheapest route `ACCENT` AntPath, contracted-only route dashed `INK`, via depot ring marker. With no plan (before Generate or after **Clear route**, D-046) *My route* draws no route lines.
@@ -105,20 +115,31 @@ Rates are edited in the Plan panel and applied only on **Generate plan** (D-043)
   - Search focus: a top-bar search hit sets `focus`; `build_deck` centres the view on that hub (zoom ~9, same pitch) and highlights it.
 ### 6.2 Network plan expander — MST (Kruskal, D-044)
 - Contracted totals: ₱/ton sum, km, savings vs. all corridors; sortable table of contracted corridors (A, B, km, ₱/ton).
+- Caption here and on the *Contracted network* map layer: "Planned for: 10-wheeler (fleet planning truck)" (truck name from `config.planning_truck`, D-052).
 - **Kruskal slider + Play** over `mst.steps` (replaces the D-036 page): compact map (~360 px) with the corridors accepted so far; the current corridor in `ACCENT` (accepted) or dashed terracotta (rejected); caption "Step k: A – B ₱x — added / rejected (would form a cycle)" and the running total. Slider end state equals the full MST.
 ### 6.3 Plan a delivery panel (D-040, D-041, D-042)
 - Cards: **① From** Supplier (Suppliers only) › **② Via (optional)** Depot (default *Direct (no depot)*) › **③ To** delivery type *Branch* / *Project site* + destination filtered by type › **④ Load** tons.
-- **Cost rates:** Fuel: diesel ₱/L, truck type (shows payload · km/L as muted text); Other: driver & helper ₱/km, tolls & fees ₱/km, maintenance ₱/km. **Reset rates** (back to file values) and **Generate plan** (large `PRIMARY` button).
-- Changing an input does nothing until Generate. Generate builds the config (`config_for_truck`), the reweighted network and MST, runs `compare_routes_via(graph, mst, source, via, target)`, stores the plan in `st.session_state`, and redraws the map and results.
+- **Cost rates row (D-050, D-053):** diesel ₱/L; truck type select (shows payload · km/L as muted text) with a **Recommend truck** toggle next to it.
+- **Rate tables** (between Cost rates and Generate plan), four pill tabs:
+  | Tab | Content |
+  |---|---|
+  | **Trucks** | `st.data_editor` of the truck table: "Truck capacity (tons)", "Fuel economy (km per liter)", "Maintenance (₱ per km)", drivers, helpers |
+  | **Crew pay** | Editor for Driver/Helper "Daily pay (₱)" and "Meal allowance (₱ per day)", plus average speed and driving hours/day; muted line "10-wheeler crew: 1 driver + 2 helpers = ₱X/day ≈ ₱Y/km" (from `daily_crew_cost` / `crew_cost_per_km`) |
+  | **Tolls & fees** | Rows = corridors, columns = truck types, "Toll & fees (₱ per trip)", note column, filter box; unverified rows show a small grey "estimate" tag |
+  | **Maintenance** | Read-only maintenance ₱/km per truck with a small bar chart; hint "Edit in the Trucks tab" |
+- Edits live in `st.session_state` and apply on Generate via `RateTables.with_overrides`. **Reset tables** (back to file values) and **Download rate tables (CSV, zip of 3 files)**. The app never writes to `data/` (Streamlit Cloud does not keep file changes).
+- **Validation:** before Generate, every value positive (fees may be 0, helpers may be 0) and crew counts whole numbers; inline errors; Generate disabled until fixed.
+- Changing an input does nothing until Generate. Generate calls `plan_delivery(base, config, rates, source, via, target, tons, truck)` (or `recommend_truck(...)` when the toggle is on), stores the plan in `st.session_state`, and redraws the map and results. The MST / stat strip are recomputed on the planning truck with the current rates.
 - Defaults pre-filled: Davao supplier → Butuan branch, Direct, 20 t, 10-wheeler.
 - **Clear route (D-046):** shown next to Generate plan only while a plan exists. It removes the stored plan from `st.session_state`: route lines leave the map, the layer switches to *All corridors*, and Results return to the empty-state card. Plan inputs (supplier, via, destination, delivery type, load, truck, rates) are kept; pressing Generate plan again rebuilds the plan. Only one plan is kept at a time.
 - **Via depot (D-041):** route = cheapest supplier → depot + cheapest depot → destination, both by our Dijkstra (`route_via`); the contracted-only comparison also goes through the depot.
 ### 6.4 Results (after Generate only, D-043)
-- 6 metric tiles: Total ₱, Fuel ₱, Other costs ₱, Distance km, Trips, ₱ per ton (from `cost_breakdown`, §5.2).
-- Cost breakdown: one horizontal stacked bar in HTML/CSS — fuel `PRIMARY`, driver `#5E8C6A`, tolls `#A98A3C`, maintenance `#B5523B` — with amounts in the legend.
+- 7 metric tiles (D-050): Total ₱ · Fuel ₱ · Crew ₱ · Maintenance ₱ · Tolls & fees ₱ · Trips × days · ₱ per ton (from `trip_breakdown`, §5.3); route km shown in the caption.
+- Cost breakdown: one horizontal stacked bar in HTML/CSS with 4 parts — fuel `PRIMARY`, crew `#5E8C6A`, maintenance `#B5523B`, tolls & fees `#A98A3C` — with amounts in the legend.
+- **Recommend truck on (D-053):** small table truck · trips · total ₱ · ₱/ton · route km from `recommend_truck`; the cheapest row has a "Recommended" tag and a **Use this truck** button (sets the truck and regenerates).
 - Comparison callout (D-002, `PANEL` fill, `ACCENT` left border): "Contracted corridors only: ₱… (+₱…, +…%)" from `compare_routes_via`.
 - Cheaper-supplier tip (D-014): from `cheapest_supplier` (to the destination; to the depot when a depot is chosen, D-041); shown only when another supplier is cheaper; **Use it** swaps the supplier and regenerates.
-- Route legs table: # · From → To · km · Fuel ₱ · Other ₱ · Subtotal ₱ (from `leg_breakdowns`).
+- Route legs table: # · From → To · km · Fuel ₱ · Crew ₱ · Maintenance ₱ · Fees ₱ · Subtotal ₱ (from `leg_breakdowns`, D-050).
 - Downloads: plan CSV (from `plan_to_json` legs) and contracted network CSV (from `mst_to_json`).
 - **Empty state** before the first Generate and after **Clear route** (D-046): muted card "Choose a supplier and a destination, then press Generate plan."
 ### 6.5 Node lookup (hash table, D-044)
@@ -128,7 +149,8 @@ Rates are edited in the Plan panel and applied only on **Generate plan** (D-043)
 - **Keys (D-024):** facility names *and* city names both work (e.g. "Davao Main Supply", "Davao City", "Davao", "cagayan de oro"). `build_network` puts the 15 facility names first, then each node's city, plus the short form of any city ending in " City" — all into the same `HashTable`, pointing to the same `NodeInfo`. A city key is skipped if the key already exists, so facility names always win and the first node with a city wins. Real data: 34 keys; the table grows from 31 to 67 buckets. City keys are added only **after** all edges are resolved and connectivity is checked (D-027), so `edges.csv` still accepts facility names only.
 - Hub details (popup / toast): name, type, city/province, materials, stock capacity, which key matched (facility name or city), **bucket index and chain position of the typed key**.
 - **Hash function (D-022):** polynomial rolling hash, base 37, on the normalized key, reduced mod capacity at each step. Capacity is a prime and never equal to the base. If the next prime would be 37, the next prime after it is used (e.g. `HashTable(32)` → 41) (D-027).
-- **Under the hood expander:** bar chart of chain length per bucket (collided buckets in `ACCENT`), capacity, keys stored, load factor, a table of the non-empty buckets listing their chains (facility and city keys both appear), and the three data files (`nodes.csv`, `edges.csv`, `config.json`) as tables.
+- **Under the hood expander:** bar chart of chain length per bucket (collided buckets in `ACCENT`), capacity, keys stored, load factor, a table of the non-empty buckets listing their chains (facility and city keys both appear), and the data files (`nodes.csv`, `edges.csv`, `config.json`, plus `trucks.csv`, `crew_rates.csv`, `corridor_fees.csv`, D-050) as tables.
+- **Second use of hashing (D-054):** truck types and corridor fees are looked up through `HashTable`s in `src/rates.py` (truck name; corridor key `"A|B"` with names sorted).
 ### 6.6 Settings
 Removed (D-040): rates are in the Plan panel (§6.3); one fixed tile source, OpenStreetMap (D-045).
 ### 6.7 Headless self-test
@@ -136,6 +158,13 @@ Removed (D-040): rates are in the Plan panel (§6.3); one fixed tile source, Ope
 ### 6.8 Map drawing (D-029, D-030, D-045)
 Leaflet via folium + streamlit-folium, online OpenStreetMap standard tiles (D-045; loaded by the browser, no API key; attribution "© OpenStreetMap contributors" always visible), softened by a light CSS filter on the tile pane only. CartoDB Positron is dropped (its tiles now require an API key). No tile choice is exposed (D-040). Every corridor is drawn with `network.shape_of(edge)`: the real road shape if `data/corridor_shapes.geojson` is loaded, otherwise a straight line between the two nodes. The app never calls a routing service at runtime. No offline tile fallback (internet is available at the venue).
 **3D (D-048):** pydeck (deck.gl) via `st.pydeck_chart`, base map = CARTO Positron vector style (browser-loaded, no API key; if it ever shows a key watermark, use `map_style=None` instead of adding a key). Corridors use the same `network.shape_of(edge)` geometry. The Kruskal compact map (§6.2) stays 2D. Hub models (D-049) are static glTF 2.0 binary files in `static/models/`, fetched by the browser from the app's own `app/static/...` route (no external host, no Python network call).
+
+### 6.9 Intro animation (D-055)
+- About 5.5 s, shown **once per browser session** (session flag `intro_shown`); pure SVG + CSS overlay rendered by `ui/intro.py` (no JavaScript, no iframe, no `time.sleep`). The dashboard renders underneath at the same time, so the intro also covers real loading time; on the next rerun the overlay is simply not rendered.
+- Off with `?intro=off` (development, AppTest). **Replay intro** link in the footer sets the flag back and reruns. "Skip intro" control bottom-right via the checkbox + label CSS trick (dropped if Streamlit strips `<input>`); overlay is `pointer-events: none` after 4.8 s.
+- Sequence: 0–1.6 s Mindanao outline draws (stroke-dash on `pathLength="1"`, faint fill at 1.4 s) → 1.3–2.5 s hubs pop in (suppliers, depots, branches, project sites; 60 ms stagger) → 2.2–3.8 s corridor lines draw outward from the suppliers (delay by distance from the nearest supplier, computed in Python) → 3.4–3.9 s MST corridors glow once → 3.6–4.4 s map dims to 40 % and drifts up, wordmark "⬢ ProVision 2.0" rises in, subtitle 0.25 s later → hold → 4.9–5.5 s overlay fades out (`visibility: hidden; pointer-events: none`, fill-mode forwards). Easing `cubic-bezier(0.22, 1, 0.36, 1)` for drawing/rising, `ease-out` for fades.
+- **Reduced motion:** `@media (prefers-reduced-motion: reduce)` shows the final frame still for 1.2 s, then a 0.4 s fade.
+- **Data:** hubs from `network.nodes`, corridors from `network.shape_of(edge)` (≤ 40 points each), MST from `kruskal_mst`; outline from `data/mindanao_outline.json` (Natural Earth 1:10m, public domain), built once by `tools/build_mindanao_outline.py` (own Ramer–Douglas–Peucker, ~0.01°, 300–600 points). Missing file → outline step skipped. SVG under ~150 KB; no external requests.
 
 ## 7. Architecture
 ```
@@ -150,9 +179,13 @@ ui/results.py               metric tiles, stacked cost bar, callouts, legs table
 ui/network_plan.py          Network plan expander (Kruskal slider + compact map)
 ui/under_the_hood.py        hash table + data files expander
 ui/formatters.py            peso(), km(), tons(), percent() — pure
-main.py                     CLI only: --selftest
-src/data_loader.py          read nodes.csv, edges.csv, config.json (rates + truck types), corridor_shapes.geojson
-src/cost_model.py           ₱/ton formula + trip-based cost breakdown (D-042)
+ui/intro.py                 intro splash overlay, SVG + CSS, footer Replay link (D-055)
+main.py                     CLI only: --selftest (prints the planning truck and one breakdown, D-050)
+src/data_loader.py          read nodes.csv, edges.csv, config.json, trucks.csv, crew_rates.csv, corridor_fees.csv,
+                            corridor_shapes.geojson, mindanao_outline.json
+src/rates.py                RateTables on HashTable: trucks, crew, corridor fees (D-050, D-054)
+src/cost_model.py           per-truck ₱/ton weight + trip-based cost breakdown (D-051, D-052)
+src/planner.py              plan_delivery, recommend_truck (D-052, D-053)
 src/hash_table.py           HashTable with chaining
 src/graph.py                undirected weighted Graph (adjacency lists), Edge.edge_id
 src/network.py              build_network(): ties loader + cost + hash + graph + shapes together
@@ -165,15 +198,17 @@ src/routing.py              route services: cheapest route (optionally via a dep
 src/metrics.py              stat-strip KPIs (compute_kpis)
 tools/fetch_road_geometry.py  one-off data prep: OSRM shapes → data/corridor_shapes.geojson (never imported by the app)
 tools/build_hub_models.py     one-off data prep, stdlib only: writes original low-poly hub models (D-049)
+tools/build_mindanao_outline.py  one-off data prep (urllib): Natural Earth → data/mindanao_outline.json (D-055)
 static/models/                supplier.glb, branch.glb, depot.glb, project_site.glb (committed; served at app/static/models/)
-data/nodes.csv, data/edges.csv, data/config.json, data/corridor_shapes.geojson
+data/nodes.csv, data/edges.csv, data/config.json, data/corridor_shapes.geojson,
+data/trucks.csv, data/crew_rates.csv, data/corridor_fees.csv, data/mindanao_outline.json
 tests/                      unittest suites + fake_graph.py + Streamlit AppTest page tests (tests/test_app_pages.py)
 scripts/check_restrictions.py
 requirements.txt, .streamlit/config.toml
 ```
 Tkinter front end (dev-gui, G1–G11) retired by D-028/D-037; recoverable from git tag tkinter-final. Multipage Streamlit layout (`app_pages/*`) retired by D-040; recoverable from git tag provision-2.0-beta.
 
-Data flow: files → `data_loader` → `cost_model` (weights) → `network.build_network()` → `Network{graph, lookup, nodes, config, truck_types, shapes}` → algorithms (`kruskal`, `routing`, `metrics`) + `cost_model.cost_breakdown`/`leg_breakdowns` → `ui/state.py` (cached per config) → `ui/map_view.py` + `ui/*` sections. **The UI never computes paths, spanning trees, hashes or cost formulas; every user-typed, selected or clicked name is resolved through `network.find()` (the `HashTable`)**, never through a Python dict.
+Data flow: files → `data_loader` → `rates.build_rate_tables` + `cost_model` (weights, planning truck) → `network.build_network()` → `Network{graph, lookup, nodes, config, rates, truck_name, shapes}` → algorithms (`kruskal`, `routing`, `metrics`, `planner`) + `cost_model.trip_breakdown`/`leg_breakdowns` → `ui/state.py` (cached per config) → `ui/map_view.py` + `ui/*` sections. **The UI never computes paths, spanning trees, hashes or cost formulas; every user-typed, selected or clicked name is resolved through `network.find()` (the `HashTable`)**, never through a Python dict.
 
 ## 8. Visual design (D-034 branding, D-040 green workspace style, D-029, D-045)
 - **Branding:** display name "ProVision 2.0" (top bar: `⬢` + **ProVision** + `2.0` in `PRIMARY`), subtitle "Mindanao Construction Supply Network Mapping System", text-only logo. Repo name unchanged.
@@ -208,7 +243,9 @@ Data flow: files → `data_loader` → `cost_model` (weights) → `network.build
 | Kruskal current edge | `ACCENT` (accepted) / dashed terracotta `#B5523B` (rejected) |
 | Selected / searched hub | map centred and zoomed, popup open |
 
-3D view (D-048, D-049): same colours; hubs are low-poly 3D models by type (factory / warehouse / depot yard / backhoe) with the main body in the type colour and size scaled by `stock_capacity_tons` within a modest range, cheapest route raised `ACCENT`, contracted-only `INK`, base map CARTO Positron vector style, pitch ~45°.
+Intro (D-055): overlay background radial gradient `#1E3326` → `#13241A`; outline stroke `#A9C4AE` 1.4px (fill `rgba(169,196,174,0.06)`); corridors `#DDE7DA` 0.8px, opacity 0.55, round caps; hubs r=5 with `feGaussianBlur` glow — Supplier `#7FB08F`, Branch `#B9D3BF`, Depot `#D9B46A`, Project site `#E08A6E`; wordmark "⬢ ProVision" white + "2.0" `#9FCBAE`, Inter Tight 700 ~64px, −0.02em; subtitle `#B9D3BF`, Source Sans 3 ~20px, 0.04em; SVG `viewBox="0 0 1000 800"`, max 78vw × 70vh, `xMidYMid meet`; z-index above Streamlit's header.
+
+3D view (D-048, D-049): same colours; hubs are low-poly 3D models by type (factory / warehouse / depot yard / backhoe) with the main body in the type colour (baked into the model; pydeck `get_color` white) and size scaled by `stock_capacity_tons` within a modest range, cheapest route raised `ACCENT`, contracted-only `INK`, base map CARTO Positron vector style, pitch ~45°.
 
 ## 9. Header comment template (every .py file)
 ```python
@@ -228,10 +265,10 @@ Inside files, separate sections like:
 Applies to every layer: `src/`, `main.py`, `streamlit_app.py`, `ui/`, `tools/`.
 
 ## 10. Out of scope
-Inventory simulation, truck scheduling, time windows, sea/RoRo legs, multi-stop routing beyond one optional depot (D-041), mixed truck types in one order, user accounts, secrets/credentials, runtime calls to routing services, offline map tiles.
+Inventory simulation, truck scheduling, time windows, sea/RoRo legs, multi-stop routing beyond one optional depot (D-041), mixed truck types in one order (Recommend truck picks one type, D-053), writing edited rate tables back to `data/` (download only, D-050), JavaScript in the intro (D-055), user accounts, secrets/credentials, runtime calls to routing services, offline map tiles.
 
 ## 11. Web version (live, D-028)
-The D-018 web-ready rules are now in use: the Streamlit UI calls `build_network`, `network.find`, `network.reweighted`, `config_for_truck`, `kruskal_mst`, `compare_routes_via`, `cheapest_supplier`, `cost_breakdown`, `leg_breakdowns`, `compute_kpis`, and `serializers` (`plan_to_json`, `mst_to_json`) for downloads. No JS/Python graph libraries with built-in algorithms are used (§14). Replacing `data_loader.py` with a database loader would still change nothing else.
+The D-018 web-ready rules are now in use: the Streamlit UI calls `build_network`, `network.find`, `network.reweighted`, `RateTables.with_overrides`, `kruskal_mst`, `plan_delivery`, `recommend_truck`, `compare_routes_via`, `cheapest_supplier`, `trip_breakdown`, `leg_breakdowns`, `crew_cost_per_km`, `compute_kpis`, `load_outline`, and `serializers` (`plan_to_json`, `mst_to_json`) for downloads. No JS/Python graph libraries with built-in algorithms are used (§14). Replacing `data_loader.py` with a database loader would still change nothing else.
 
 ## 12. Development environment (D-019, D-020)
 Git repo, VS Code with run configs in `.vscode/` ("Run ProVision (Streamlit)", Self-test, All tests, Restriction check), Claude Code run from VS Code's terminal or extension. Lead commits after every passing gate. See `CLAUDE.md §5`.
@@ -251,11 +288,11 @@ Single page (D-040): work on branch `ui/single-page`; merge to `main` only after
 ## 14. Restriction rules by layer (D-035)
 | Layer | Allowed | Forbidden |
 |---|---|---|
-| `src/*.py`, `main.py` | Python standard library only (as before) | `networkx`, `igraph`, `scipy`, `numpy`, `heapq`, `queue`, `graphlib`, `collections`; no dict/set in data-structure files |
+| `src/*.py`, `main.py` | Python standard library only (as before) | `networkx`, `igraph`, `scipy`, `numpy`, `heapq`, `queue`, `graphlib`, `collections`; no dict/set in data-structure files (incl. `src/rates.py` and `src/planner.py`, D-054) |
 | UI: `streamlit_app.py`, `ui/*.py` (`app_pages/` removed, D-040) | stdlib + `streamlit`, `folium` (incl. `folium.plugins`), `streamlit_folium`, `branca`, `pandas`, `pydeck` (D-048), `src.*`, `ui.*` | any graph, hashing, shortest-path, MST or routing library; any network call (`networkx`, `igraph`, `scipy`, `heapq`, `queue`, `graphlib`, `osmnx`, `routingpy`, `openrouteservice`, `polyline`, `requests`, `urllib`, `httpx`, `sklearn`, `tools`) |
-| `tools/*.py` | stdlib incl. `urllib` (data prep only); `tools/build_hub_models.py` stdlib only, no third-party 3D/mesh libraries (D-049) | must never be imported by any other layer |
+| `tools/*.py` | stdlib incl. `urllib` (data prep only); `tools/build_hub_models.py` stdlib only, no third-party 3D/mesh libraries (D-049); `tools/build_mindanao_outline.py` stdlib + `urllib`, own RDP simplification (D-055) | must never be imported by any other layer |
 
 Header comment required in every layer. The instructor allows the UI libraries `streamlit`, `folium`, `streamlit-folium`, `branca`, `pandas` (U8, D-039); `pydeck` (D-048, rendering only, ships with Streamlit) is pending instructor confirmation (U16).
 
 ## 15. Team (D-037)
-Lead, `project-manager`, `dev-core` (+ `tools/fetch_road_geometry.py`, `data/corridor_shapes.geojson`, `tests/test_corridor_shapes.py`, `tools/build_hub_models.py`, `static/models/*.glb`, `tests/test_hub_models.py` — D-049), `dev-algorithms` (+ `src/metrics.py`, `tests/test_metrics.py`), `dev-ui` (`streamlit_app.py`, `ui/*.py`, `main.py`, `tests/test_ui_logic.py`, `tests/test_app_pages.py`). `requirements.txt`, `.streamlit/`, `README.md` belong to the Lead.
+Lead, `project-manager`, `dev-core` (+ `tools/fetch_road_geometry.py`, `data/corridor_shapes.geojson`, `tests/test_corridor_shapes.py`, `tools/build_hub_models.py`, `static/models/*.glb`, `tests/test_hub_models.py` — D-049; + `src/rates.py`, `data/trucks.csv`, `data/crew_rates.csv`, `data/corridor_fees.csv`, `tools/build_mindanao_outline.py`, `data/mindanao_outline.json` and their tests — D-050, D-055), `dev-algorithms` (+ `src/metrics.py`, `tests/test_metrics.py`, `src/planner.py`, `tests/test_planner.py` — D-053), `dev-ui` (`streamlit_app.py`, `ui/*.py`, `main.py`, `tests/test_ui_logic.py`, `tests/test_app_pages.py`, `tests/test_intro.py`; for the D-050..D-055 build split into dev-ui (intro): `ui/intro.py`, `streamlit_app.py`, `tests/test_intro.py` and dev-ui (rates): all other `ui/*.py`, `main.py`, `tests/test_app_pages.py`, `tests/test_ui_logic.py`). `requirements.txt`, `.streamlit/`, `README.md` belong to the Lead.

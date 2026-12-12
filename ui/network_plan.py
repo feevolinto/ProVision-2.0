@@ -4,7 +4,8 @@
 # Description: "Network plan" expander (D-044): contracted-network
 #              totals and savings, the Kruskal slider + Play over
 #              mst.steps with a compact map, and the contracted
-#              corridors table. Replays results; computes no tree.
+#              corridors table, captioned with the fleet planning truck
+#              (D-052). Replays results; computes no tree.
 # Group members: Feevol Into
 # ==============================================================
 
@@ -13,7 +14,7 @@ from streamlit_folium import st_folium
 
 from src.metrics import compute_kpis
 from ui import map_view
-from ui.formatters import km, kruskal_caption, peso, percent
+from ui.formatters import km, kruskal_caption, peso, percent, planning_caption
 from ui.logic import kruskal_view, mst_rows
 from ui.theme import render_table
 
@@ -30,6 +31,7 @@ def render_network_plan(network, mst):
     graph = network.graph
     with st.expander("Network plan — contracted corridors (Kruskal)"):
         kpis = compute_kpis(graph, mst)
+        st.caption(planning_caption(network.truck_name))
         totals = st.columns(4)
         totals[0].metric("Contracted network", f"{peso(mst.total_cost)}/ton")
         totals[1].metric("Contracted length", km(mst.total_distance_km))

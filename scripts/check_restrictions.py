@@ -40,7 +40,7 @@ TOOLS_FORBIDDEN = [
 # Files that implement required data structures / algorithms themselves.
 NO_DICT_SET_FILES = [
     "hash_table.py", "graph.py", "union_find.py",
-    "kruskal.py", "min_heap.py", "dijkstra.py",
+    "kruskal.py", "min_heap.py", "dijkstra.py", "rates.py", "planner.py",
 ]
 
 HEADER_MARKERS = [

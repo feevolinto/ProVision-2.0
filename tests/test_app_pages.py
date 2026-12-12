@@ -5,7 +5,11 @@
 #              AppTest with no exception, plus the key interactions:
 #              Generate with defaults, hub search dropdown through the
 #              hash table, Clear route, "Use it" supplier swap, rates apply on Generate,
-#              via depot, Kruskal slider, 2D/3D map toggle (SP14).
+#              via depot, Kruskal slider, 2D/3D map toggle (SP14), rate
+#              tables (D-050..D-053): fee edit changes the route,
+#              validation, Reset tables, Recommend truck + Use this truck,
+#              3D chart remount after a click (RM10). The intro overlay
+#              (D-055) is switched off first ("intro_shown" = True).
 # Group members: Feevol Into
 # ==============================================================
 
@@ -24,11 +28,40 @@ TIMEOUT_SECONDS = 60
 # --------------------------------------------------------------
 # SECTION: Helpers
 # --------------------------------------------------------------
+INTRO_SHOWN_KEY = "intro_shown"     # ui/intro.py INTRO_SHOWN_KEY (INTERFACES §11)
+DEFAULT_ROUTE_FEE_ROW = 5            # corridor_fees.csv row "Tagum Branch – Butuan Branch"
+
+
 def open_app():
     from streamlit.testing.v1 import AppTest
     app = AppTest.from_file(APP_FILE, default_timeout=TIMEOUT_SECONDS)
+    app.session_state[INTRO_SHOWN_KEY] = True       # no intro overlay in tests
     app.run()
     return app
+
+
+def legs_table(app):
+    """The Route legs dataframe (column 'From → To')."""
+    for frame in app.dataframe:
+        value = frame.value
+        if "From → To" in list(value.columns):
+            return value
+    return None
+
+
+def route_hubs(app):
+    legs = legs_table(app)
+    hubs = []
+    for text in legs["From → To"]:
+        start, end = text.split(" → ")
+        if not hubs:
+            hubs.append(start)
+        hubs.append(end)
+    return hubs
+
+
+def table_rows(app, key):
+    return [dict(row) for row in app.session_state[key]]
 
 
 def all_text(app):
@@ -81,7 +114,8 @@ class SinglePageTests(unittest.TestCase):
         self.assertIn("ProVision", text)
         self.assertIn("CMSC 122 · Feevol Into", text)
         self.assertIn("15 hubs · 22 corridors", text)
-        self.assertIn("₱5,071.21/ton", text)              # contracted network in the stat strip
+        self.assertIn("₱4,278.61/ton", text)              # contracted network in the stat strip
+        self.assertIn("Planned for: 10-wheeler (fleet planning truck)", text)
         self.assertIn("Choose a supplier and a destination", text)
         self.assertNotIn("Total cost", metric_values(app))
         self.assertEqual(app.selectbox(key="plan_source").value, "Davao Main Supply")
@@ -91,16 +125,24 @@ class SinglePageTests(unittest.TestCase):
     def test_generate_with_defaults_produces_results(self):
         app = open_app()
         values = self.generate(app)
-        self.assertEqual(values["Total cost"], "₱25,285.71")
+        self.assertEqual(values["Total cost"], "₱22,885.71")
         self.assertEqual(values["Fuel"], "₱10,285.71")
-        self.assertEqual(values["Other costs"], "₱15,000.00")
-        self.assertEqual(values["Distance"], "300.0 km")
-        self.assertEqual(values["Trips"], "2")
-        self.assertEqual(values["₱ per ton"], "₱1,264.29")
+        self.assertEqual(values["Crew"], "₱6,600.00")
+        self.assertEqual(values["Maintenance"], "₱5,400.00")
+        self.assertEqual(values["Tolls & fees"], "₱600.00")
+        self.assertEqual(values["Trips × days"], "2 × 1 day")
+        self.assertEqual(values["₱ per ton"], "₱1,144.29")
         self.assertEqual(app.session_state["map_layer"], "route")
         text = all_text(app)
         self.assertIn("Contracted corridors only", text)
-        self.assertIn("Driver", text)                       # stacked-bar legend
+        self.assertIn("Route 300.0 km", text)
+        for part in ("Fuel", "Crew", "Maintenance", "Tolls & fees"):   # stacked-bar legend
+            self.assertIn(f"{part} <b>", text)
+        legs = legs_table(app)
+        self.assertEqual(list(legs.columns), ["#", "From → To", "km", "Fuel ₱", "Crew ₱",
+                                              "Maintenance ₱", "Fees ₱", "Subtotal ₱"])
+        self.assertAlmostEqual(float(legs["Subtotal ₱"].sum()), 22885.71, places=1)
+        self.assertEqual([b for b in app.button if b.key == "use_truck"], [])   # toggle off
         self.assertNotIn("Choose a supplier and a destination", text)
 
     def test_search_dropdown_lists_every_hub(self):
@@ -175,7 +217,7 @@ class SinglePageTests(unittest.TestCase):
         app.selectbox(key="plan_source").select("Cagayan de Oro Supply Hub")
         app.selectbox(key="plan_target").select("Koronadal Branch")
         self.generate(app)
-        self.assertIn("Contracted corridors only: ₱1,727.87/ton (+₱393.34, +29.5%)",
+        self.assertIn("Contracted corridors only: ₱1,460.10/ton (+₱330.99, +29.3%)",
                       all_text(app))
         self.assertIn("General Santos Supply Yard", all_text(app))
         before = metric_values(app)["Total cost"]
@@ -194,7 +236,7 @@ class SinglePageTests(unittest.TestCase):
         self.assertIn("₱60.00/L", all_text(app))            # unchanged until Generate
         self.generate(app)
         self.assertIn("₱80.00/L", all_text(app))
-        app.button(key="reset_rates").click().run()
+        app.button(key="reset_tables").click().run()
         self.assertEqual(app.number_input(key="rate_diesel").value, 60.0)
 
     def test_truck_and_via_depot(self):
@@ -202,7 +244,7 @@ class SinglePageTests(unittest.TestCase):
         app.selectbox(key="rate_truck").select("Trailer")
         app.selectbox(key="plan_via").select("Valencia Depot")
         values = self.generate(app)
-        self.assertEqual(values["Trips"], "1")              # 20 t fits one 25 t trailer
+        self.assertTrue(values["Trips × days"].startswith("1 ×"))   # 20 t fits one 25 t trailer
         self.assertIn("Valencia Depot", all_text(app))
         app.radio(key="plan_delivery").set_value("Project site").run()
         self.assertNoException(app)
@@ -238,19 +280,113 @@ class SinglePageTests(unittest.TestCase):
         self.generate(app)
         deck_json = app.get("deck_gl_json_chart")[0].proto.json
         self.assertIn("route_cheapest", deck_json)
-        self.assertEqual(metric_values(app)["Total cost"], "₱25,285.71")
+        self.assertEqual(metric_values(app)["Total cost"], "₱22,885.71")
         # Clicking a hub model fills the Plan panel through network.find().
+        self.assertEqual(app.session_state["map3d_remount"], 0)
         app.session_state["main_map_3d"] = {
             "selection": {"indices": {"hubs_supplier": [1]},
                           "objects": {"hubs_supplier": [{"name": "Cagayan de Oro Supply Hub"}]}}}
         app.run()
         self.assertNoException(app)
         self.assertEqual(app.session_state["plan_source"], "Cagayan de Oro Supply Hub")
+        # RM10: the applied pick remounts the chart under a new key.
+        self.assertEqual(app.session_state["map3d_remount"], 1)
+        from ui.map3d import chart_key
+        self.assertEqual(chart_key(app.session_state["map3d_remount"]), "main_map_3d_1")
         app.toggle(key="map_3d").set_value(False).run()
         self.assertNoException(app)
         self.assertEqual(len(app.get("deck_gl_json_chart")), 0)
         self.assertGreater(len(app.get("component_instance")), 0)
         self.assertEqual(app.session_state["plan_source"], "Cagayan de Oro Supply Hub")
+
+
+    # ----------------------------------------------------------
+    # Rate tables (D-050..D-053)
+    # ----------------------------------------------------------
+    def test_rate_tables_tabs_and_crew_line(self):
+        app = open_app()
+        labels = [tab.label for tab in app.tabs]
+        for label in ("Trucks", "Crew pay", "Tolls & fees", "Maintenance"):
+            self.assertIn(label, labels)
+        self.assertEqual(len(app.data_editor), 3)            # trucks, crew, fees
+        text = all_text(app)
+        self.assertIn("10-wheeler crew: 1 driver + 2 helpers = ₱3,300.00/day ≈ ₱8.25/km", text)
+        self.assertIn("Edit it in the Trucks tab", text)
+        self.assertIn("estimate", text)
+        self.assertFalse(app.button(key="generate_plan").disabled)
+        # Filter box: only the Davao corridors are shown in the fee editor.
+        app.text_input(key="fee_filter").input("davao").run()
+        self.assertNoException(app)
+        fee_frames = [frame.value for frame in app.data_editor
+                      if "fee_trailer" in list(frame.value.columns)]
+        self.assertEqual(len(fee_frames), 1)
+        self.assertEqual(len(fee_frames[0]), 4)
+        self.assertIn("data/corridor_fees.csv", all_text(app))   # Under the hood
+
+    def test_high_fee_on_the_default_route_changes_the_route(self):
+        app = open_app()
+        self.generate(app)
+        before = route_hubs(app)
+        self.assertEqual(before, ["Davao Main Supply", "Tagum Branch", "Butuan Branch"])
+        fees = table_rows(app, "table_fees")
+        row = fees[DEFAULT_ROUTE_FEE_ROW]
+        self.assertEqual({row["from_name"], row["to_name"]}, {"Tagum Branch", "Butuan Branch"})
+        row["fee_10_wheeler"] = 100000.0                     # what the fee editor stores
+        app.session_state["table_fees"] = fees
+        app.run()
+        self.assertEqual(route_hubs(app), before)           # nothing changes before Generate
+        self.generate(app)
+        after = route_hubs(app)
+        self.assertNotEqual(after, before)
+        self.assertNotIn("Tagum Branch → Butuan Branch", list(legs_table(app)["From → To"]))
+        self.assertEqual(after[0], "Davao Main Supply")
+        self.assertEqual(after[-1], "Butuan Branch")
+        # Reset tables restores the file fee; the next Generate goes back.
+        app.button(key="reset_tables").click().run()
+        self.assertEqual(table_rows(app, "table_fees")[DEFAULT_ROUTE_FEE_ROW]["fee_10_wheeler"],
+                         150.0)
+        self.generate(app)
+        self.assertEqual(route_hubs(app), before)
+
+    def test_validation_blocks_a_negative_value_until_reset(self):
+        app = open_app()
+        trucks = table_rows(app, "table_trucks")
+        trucks[0]["payload_tons"] = -8.0
+        app.session_state["table_trucks"] = trucks
+        app.run()
+        self.assertNoException(app)
+        self.assertTrue(app.button(key="generate_plan").disabled)
+        text = all_text(app)
+        self.assertIn("6-wheeler: Truck capacity (tons) must be more than 0.", text)
+        self.assertIn("to enable Generate plan", text)
+        self.assertNotIn("generated_plan", app.session_state)   # disabled: cannot be clicked
+        app.button(key="reset_tables").click().run()
+        self.assertNoException(app)
+        self.assertEqual(table_rows(app, "table_trucks")[0]["payload_tons"], 8.0)
+        self.assertFalse(app.button(key="generate_plan").disabled)
+        self.assertNotIn("to enable Generate plan", all_text(app))
+
+    def test_recommend_truck_and_use_this_truck(self):
+        app = open_app()
+        app.toggle(key="rate_recommend").set_value(True)
+        self.generate(app)
+        markdown = [element.value for element in app.markdown]
+        rows = [value for value in markdown if 'class="pv-rec-truck"' in value]
+        self.assertEqual(len(rows), 3)
+        self.assertIn(">Trailer</span></b>", rows[0])          # cheapest first, bold
+        self.assertIn("Recommended</span>", rows[0])
+        self.assertEqual(sum("Recommended</span>" in value for value in rows), 1)
+        self.assertIn("10-wheeler</span> <span class=\"pv-muted\">· in use", rows[1])
+        self.assertEqual(metric_values(app)["Total cost"], "₱22,885.71")
+        app.button(key="use_truck").click().run()
+        self.assertNoException(app)
+        self.assertEqual(app.session_state["rate_truck"], "Trailer")
+        self.assertEqual(app.session_state["generated_plan"]["truck"], "Trailer")
+        self.assertEqual(metric_values(app)["Total cost"], "₱15,200.00")
+        self.assertEqual([b for b in app.button if b.key == "use_truck"], [])   # now in use
+        rows = [element.value for element in app.markdown if 'class="pv-rec-truck"' in element.value]
+        self.assertIn("Trailer", rows[0])
+        self.assertIn("· in use", rows[0])
 
 
 if __name__ == "__main__":

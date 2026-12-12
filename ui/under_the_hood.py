@@ -3,7 +3,8 @@
 # File:        ui/under_the_hood.py
 # Description: "Under the hood" expander (D-044): the hand-built hash
 #              table (bucket chart, load factor, chains, last search)
-#              and the three data files as tables. Reads the table
+#              and the data files as tables (nodes, edges, config and
+#              the three rate tables, D-050). Reads the table
 #              through its own methods; computes no hashes.
 # Group members: Feevol Into
 # ==============================================================
@@ -11,10 +12,11 @@
 import pandas as pd
 import streamlit as st
 
-from src.serializers import lookup_to_json
+from src.serializers import lookup_to_json, rate_tables_to_json
 from ui import state
 from ui.formatters import number_text
-from ui.logic import bucket_summary, edge_table_rows, node_table_rows, non_empty_bucket_rows
+from ui.logic import (RATE_FILE_NAMES, bucket_summary, edge_table_rows, node_table_rows,
+                      non_empty_bucket_rows)
 from ui.theme import bucket_chart_html, render_html, render_table
 
 
@@ -73,20 +75,20 @@ def _render_data_files(network):
     render_table(node_table_rows(network))
     st.markdown("**data/edges.csv**")
     render_table(edge_table_rows(network))
+    base = state.get_base_network()
+    config = base.config
     st.markdown("**data/config.json**")
-    config = state.get_base_network().config
-    rates = [("Diesel ₱/L", config.diesel_price_php_per_liter),
-             ("Driver & helper ₱/km", config.driver_php_per_km),
-             ("Tolls & fees ₱/km", config.tolls_fees_php_per_km),
-             ("Maintenance ₱/km", config.maintenance_php_per_km),
-             ("Default truck", config.truck_name)]
-    columns = st.columns(2)
-    columns[0].dataframe(pd.DataFrame([{"Setting": name, "Value": str(value)}
-                                       for name, value in rates]),
-                         hide_index=True, width="stretch")
-    columns[1].dataframe(pd.DataFrame([{"Truck": truck.name,
-                                        "Payload (t)": number_text(truck.payload_tons),
-                                        "km/L": number_text(truck.km_per_liter)}
-                                       for truck in network.truck_types]),
-                         hide_index=True, width="stretch")
-    st.caption("All rates are placeholder estimates to verify before the demo.")
+    settings = [("Diesel price (₱ per liter)", number_text(config.diesel_price_php_per_liter)),
+                ("Average speed (km/h)", number_text(config.average_speed_kph)),
+                ("Driving hours per day", number_text(config.driving_hours_per_day)),
+                ("Planning truck (contracted network)", config.planning_truck)]
+    st.dataframe(pd.DataFrame([{"Setting": name, "Value": value} for name, value in settings]),
+                 hide_index=True, width="content")
+    # The rate tables as loaded into RateTables (rate_tables_to_json, D-050).
+    tables = rate_tables_to_json(base.rates)
+    for file_name, part in zip(RATE_FILE_NAMES, ["trucks", "crew", "fees"]):
+        st.markdown(f"**data/{file_name}**")
+        st.dataframe(pd.DataFrame(tables[part]), hide_index=True, width="stretch")
+    st.caption("All rates are placeholder estimates (verified = false) to check before the "
+               "demo. Truck types and corridor fees are looked up through the same hand-built "
+               "hash table (keys: truck name, and \"A|B\" for a corridor, D-054).")
