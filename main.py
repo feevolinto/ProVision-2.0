@@ -2,8 +2,10 @@
 # Mindanao Construction Supply Network Mapping System
 # File:        main.py
 # Description: Command-line headless self-test (--selftest): builds
-#              the network, runs Kruskal, one route comparison and the
-#              cheapest-supplier finder, prints them, exits 0 or 1.
+#              the network, runs Kruskal, one route comparison, the
+#              trip-based cost breakdown (D-042), a via-depot route
+#              (D-041) and the cheapest-supplier finder, prints them,
+#              exits 0 or 1. Standard library + src/ + pure ui helpers.
 #              The dashboard itself runs with: streamlit run streamlit_app.py
 # Group members: Feevol Into
 # ==============================================================
@@ -17,11 +19,13 @@ import traceback
 
 from src.kruskal import kruskal_mst
 from src.network import build_network
-from src.routing import cheapest_supplier, compare_routes, order_total
+from src.cost_model import cost_breakdown
+from src.routing import cheapest_supplier, compare_routes, compare_routes_via, order_total
 from ui.formatters import comparison_text, km, peso, percent, tons
 from ui.logic import pick_sample_route, same_route
 
 SAMPLE_TONS = 10.0
+DEFAULT_PLAN = ("Davao Main Supply", "Butuan Branch", 20.0)    # the page's defaults
 NODE_TYPE_PLURALS = [("Supplier", "Suppliers"), ("Branch", "Branches"),
                      ("Depot", "Depots"), ("Project site", "Project sites")]
 
@@ -37,6 +41,40 @@ def print_path(graph, path, indent="  "):
         print(f"{indent}    {peso(edge.weight)}/ton, {km(edge.distance_km)}")
 
 
+def print_breakdown(breakdown, indent="  "):
+    print(f"{indent}Trips:        {breakdown.trips}")
+    print(f"{indent}Fuel:         {peso(breakdown.fuel_cost)} ({breakdown.fuel_liters:,.1f} L)")
+    print(f"{indent}Driver:       {peso(breakdown.driver_cost)}")
+    print(f"{indent}Tolls & fees: {peso(breakdown.tolls_fees_cost)}")
+    print(f"{indent}Maintenance:  {peso(breakdown.maintenance_cost)}")
+    print(f"{indent}Total:        {peso(breakdown.total_cost)} "
+          f"({peso(breakdown.cost_per_ton)}/ton)")
+
+
+def print_default_plan(network, mst):
+    """The page's default plan, then the same order via the first depot."""
+    source_name, target_name, order_tons = DEFAULT_PLAN
+    source = network.find(source_name)
+    target = network.find(target_name)
+    if source is None or target is None:
+        print("DEFAULT PLAN: hubs not in this data set, skipped")
+        return
+    config = network.config
+    comparison = compare_routes_via(network.graph, mst, source.index, None, target.index)
+    breakdown = cost_breakdown(comparison.cheapest.total_distance_km, order_tons, config)
+    print(f"DEFAULT PLAN: {source_name} → {target_name}, {tons(order_tons)}, "
+          f"{config.truck_name}, {km(breakdown.distance_km)}")
+    print_breakdown(breakdown)
+    depots = network.indices_of_type("Depot")
+    if depots:
+        via = depots[0]
+        via_comparison = compare_routes_via(network.graph, mst, source.index, via, target.index)
+        via_breakdown = cost_breakdown(via_comparison.cheapest.total_distance_km, order_tons,
+                                       config)
+        print(f"  Via {network.graph.name_of(via)}: {km(via_breakdown.distance_km)}, "
+              f"{peso(via_breakdown.total_cost)}")
+
+
 def print_kpis(graph, mst, network):
     """KPIs from src/metrics.py (imported lazily, D-032)."""
     try:
@@ -45,7 +83,7 @@ def print_kpis(graph, mst, network):
         print("KPIs: src/metrics.py not available yet")
         return
     kpis = compute_kpis(graph, mst)
-    print("KPIS (Overview page)")
+    print("KPIS (stat strip and Network plan)")
     print(f"  Nodes:                    {kpis.node_count}")
     print(f"  Corridors:                {kpis.corridor_count}")
     print(f"  Cost of all corridors:    {peso(kpis.all_corridors_cost)}/ton")
@@ -84,6 +122,8 @@ def run_selftest(data_dir):
 
     print()
     print_kpis(graph, mst, network)
+    print()
+    print_default_plan(network, mst)
 
     # Sample route: names resolved through the hash table like the pages do.
     sample = pick_sample_route(network, mst, compare_routes)

@@ -81,25 +81,34 @@ R1–R4 and UI1–UI9 below are in progress after the user's "go".
 | R4 | Confirm `edge_id` survives `copy()`/`subgraph_from_edges()` in every algorithm result (`MSTResult.edges`, `KruskalStep.edge`, `PathResult.edges`, both `RouteComparison` paths); add `edge_id` to `FakeEdge` | Existing tests + one new test per result type | doing (after R2's `Edge.edge_id`) |
 
 ### dev-ui (replaces dev-gui, D-037)
-| ID | Task | Acceptance | Status |
-|---|---|---|---|
-| UI1 | Delete the old Tkinter source and test files (list in D-037); `main.py` CLI-only `--selftest` | Self-test passes; no `tkinter` anywhere | doing |
-| UI2 | `ui/theme.py`, `ui/formatters.py`, branding header ("ProVision 2.0" + subtitle) on every page, footer exactly `CMSC 122 · Feevol Into` (D-034, D-039) | `tests/test_ui_logic.py` covers formatters/colours and the footer text | doing |
-| UI3 | `ui/state.py` + `ui/map_view.py` (INTERFACES §11) | Map renders all 15 nodes and 22 corridors; straight-line fallback until R2 lands | doing |
-| UI4 | **Overview**: 8 KPI cards from `compute_kpis` + diesel, small contracted-network map, "what this app does" text (D-032) | Numbers match `--selftest` | doing (needs R3) |
-| UI5 | **Network Map**: full map, type filter, click → `network.find` details + "Route from here"/"Route to here" → `set_route_prefill` + `st.switch_page` (D-033) | Click opens correct details | doing |
-| UI6 | **Contracted Network**: MST map, sorted corridor table, totals, **Kruskal slider** + Play over `mst.steps` with caption and running total (D-036) | Slider end state equals full MST | doing |
-| UI7 | **Route Planner**: tab 1 cheapest route (supplier, delivery type, filtered destination, tons) + metrics, hop table, contracted-only callout, both routes on map; tab 2 **Cheapest supplier** ranked table + map | Prefill from UI5 works | doing |
-| UI8 | **Node Lookup**: free-text search, result card (type, location, materials, capacity, bucket index, chain position); hash table view (chain-length bar chart, load factor, non-empty buckets with chains) | Case/space-insensitive match ("  davao MAIN supply "); collisions visible | doing |
-| UI9 | **Settings**: diesel, km/L, other ₱/km, payload → Recompute (`set_cost_config`); before/after contracted cost; Reset to file values; tiles choice | Changing diesel changes Overview KPIs and routes | doing |
+UI1–UI9 multipage layout superseded by D-040; recoverable from tag provision-2.0-beta.
 
 ### Gate, docs and deploy
 | ID | Owner | Task | Status |
 |---|---|---|---|
 | V2 | lead | Gate: `python3 -m unittest discover -s tests -t . -v` (incl. AppTest), `python3 scripts/check_restrictions.py`, `python3 main.py --selftest`, `streamlit run streamlit_app.py` starts clean (10 s log check); user click-through checklist; merge to `main`, tag `provision-2.0-beta`; report every R1 WARN line | todo |
 | V3a | lead | `README.md`: what ProVision 2.0 is, screenshots placeholder, run locally, run tests, deploy steps, course credits; add Cloud URL when the user sends it | todo |
-| P2 | project-manager | Rewrite `docs/DEMO_SCRIPT.md` for the Streamlit flow (Overview → Network Map click → Contracted slider → Route Planner + comparison → Cheapest supplier → Node Lookup + bucket view → Settings diesel change) + per-file notes for new files | todo (after V2) |
+| P2 | project-manager | Rewrite `docs/DEMO_SCRIPT.md` for the **single-page** flow (re-scoped by D-040): stat strip → Contracted network layer + Network plan slider → Generate default plan (breakdown + comparison) → Via depot → cheaper-supplier tip "Use it" → search with collision + Under the hood → diesel/truck change + Generate; per-file notes for `ui/*` and new `src` functions | todo (after SP-gate) |
 | V3b | user | Deploy to Streamlit Community Cloud (see U10) | todo |
+
+## Single-page UI (D-040 to D-044)
+Branch `ui/single-page`. Source plan: `docs/UI_SINGLE_PAGE_PROMPT.md`. SP1–SP3 and SP4–SP9 run in parallel; dev-ui uses the INTERFACES signatures and wires real calls as SP1–SP3 land.
+
+| ID | Owner | Task | Acceptance | Status |
+|---|---|---|---|---|
+| SP0 | project-manager | Log D-040..D-044; update SPEC/INTERFACES/TASKS; change brief | Done in this pass | done |
+| SP1 | dev-core | `data/config.json` (3 rates 12/5/8, `truck_types`, `default_truck`, `_notes` placeholders); `TruckType`, `CostConfig` new fields + `other_cost_php_per_km` property, `load_config`, `load_truck_types`, `config_for_truck` (INTERFACES §1); `Network.truck_types` + `reweighted` keeps it (§5); `cost_per_ton` validates each rate (§2); update all fixtures/tests that build `CostConfig` | `tests/test_data_loader.py`: loads new keys; default truck sets km/L 3.5 + payload 15; unknown `default_truck`, empty/duplicate truck list, non-positive value, legacy-only `other_cost_php_per_km` → `DataError`; `other_cost_php_per_km == 25.0`; `--selftest` MST total unchanged vs. before | todo |
+| SP2 | dev-core | `CostBreakdown`, `cost_breakdown`, `leg_breakdowns` (§2); `breakdown_to_json`, `plan_to_json` (§5a) | `tests/test_cost_model.py`: hand-computed example; 16 t / 15 t payload = 2 trips; 15 t = 1 trip; leg sums == route total (`assertAlmostEqual`); tons ≤ 0 → ValueError. `tests/test_serializers.py`: `plan_to_json` with and without via passes `json.dumps`; legs count == route edges | todo |
+| SP3 | dev-algorithms | `route_via`, `compare_routes_via` in `src/routing.py` (§10) | `tests/test_routing.py`: via == source and via == target equal `shortest_path`; unreachable via (FakeGraph) → None; totals == sum of both halves; no duplicated via index; `via=None` equals `compare_routes`; contracted ≥ cheapest with via; also against real `Graph` | todo |
+| SP4 | dev-ui | `ui/theme.py` (palette §8, `inject_global_css`, `render_top_bar`, `section_label`, cards, fonts, hidden sidebar/nav, laptop-fit CSS), top-bar search via `network.find` + `lookup.locate` toast, layer selector, stat strip, footer | Search hit/miss messages; footer exactly `CMSC 122 · Feevol Into`; palette constants tested in `tests/test_ui_logic.py` | todo |
+| SP5 | dev-ui | `ui/map_view.py` `build_map` with 3 layers, legend, hash-built popups, click-to-fill (`last_object_clicked_tooltip` → `network.find`), via ring marker, focus | 15 nodes + 22 corridors drawn; clicking each node type fills the right Plan field | todo |
+| SP6 | dev-ui | `ui/plan_panel.py` + `ui/state.py`: ①–④ cards, Via default Direct, filtered destination, truck muted text, rates, Reset rates, Generate (stores plan; switches layer to My route), empty state, defaults Davao → Butuan, 20 t | Inputs do nothing until Generate; one click with defaults gives a plan | todo (after SP1, SP3) |
+| SP7 | dev-ui | `ui/results.py`: 6 tiles, stacked HTML bar, comparison callout, cheaper-supplier tip + Use it (ranked to depot when via set), legs table, 2 CSV downloads | Tile totals == `cost_breakdown`; legs sum == total; Use it swaps supplier and regenerates | todo (after SP2) |
+| SP8 | dev-ui | `ui/network_plan.py`: totals + savings, Kruskal slider + Play, caption, compact map, sortable table | Slider end state equals full MST | todo |
+| SP9 | dev-ui | `ui/under_the_hood.py`: bucket chart (collisions `ACCENT`), load factor, non-empty buckets with chains, 3 data-file tables | Collisions visible; 34 keys shown | todo |
+| SP10 | dev-ui | Delete `app_pages/` and sidebar code; fold `ui/components.py` / `ui/logic.py` into the §11 files; update `tests/test_app_pages.py` (AppTest: page loads, Generate with defaults produces results, search finds "  davao MAIN supply ", Use it swaps supplier) and `tests/test_ui_logic.py` | `check_restrictions` OK; no `app_pages` imports left | todo |
+| SP11 | dev-ui | D-045: `ui/map_view.py` `build_map` (and the compact map in `ui/network_plan.py`) use `tiles="OpenStreetMap"` with attribution "© OpenStreetMap contributors"; remove every CartoDB reference; add a light CSS filter on `.leaflet-tile-pane` only (via `ui/theme.py` CSS, injected into the map HTML if the iframe does not inherit page CSS) | No "CartoDB"/"positron" string left in `ui/`; map shows no "API KEY REQUIRED" watermark; OSM attribution visible; markers/corridors keep palette colours (filter not applied to them); `tests/test_ui_logic.py`/AppTest still pass | todo |
+| SP-gate | lead | Unit tests (incl. AppTest), `scripts/check_restrictions.py`, `python3 main.py --selftest`, `streamlit run streamlit_app.py` starts clean; Playwright screenshots (before/after Generate, 1440×900 and 1366×768) into `docs/design/screens/` if available, else a visual checklist for the user; commit `feat(ui): single-page planner (SP1–SP10)`, merge to `main`, tag `provision-2.0-single-page`, STOP and report | All green; `--selftest` MST total unchanged; screenshot paths or checklist in the report | todo |
 
 ## Needs the user
 | ID | Item | Status |
@@ -116,3 +125,5 @@ R1–R4 and UI1–UI9 below are in progress after the user's "go".
 | U10 | Deploy to Streamlit Community Cloud (share.streamlit.io → GitHub sign-in → Create app → this repo, branch `main`, `streamlit_app.py`) and send the URL to the Lead (D-031) | todo (after V2) |
 | U11 | Confirm the GitHub repo `feevolinto/ProVision-2.0` is public (or may be made public) — D-031 assumes a public repo; D-019 originally said private — already public, user is fine with it (D-039) | done |
 | U12 | Give the exact course title (code + name) for the UI footer (task UI2) — "CMSC 122" (D-039) | done |
+| U13 | D-042: may any of the three split rates (e.g. tolls & fees) be 0, or must each stay > 0 as D-025 required? (Default until answered: each > 0) | todo |
+| U14 | D-042: verify the rate split 12/5/8 ₱/km and the truck types (6-wheeler 8 t 5.0 km/L, 10-wheeler 15 t 3.5 km/L, Trailer 25 t 2.5 km/L) — placeholders | todo |

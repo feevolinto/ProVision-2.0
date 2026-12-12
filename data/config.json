@@ -1,7 +1,13 @@
 {
   "diesel_price_php_per_liter": 60.0,
-  "truck_km_per_liter": 3.5,
-  "other_cost_php_per_km": 25.0,
-  "payload_tons": 15.0,
-  "_notes": "All values are placeholder estimates (D-016). diesel_price_php_per_liter = 60.0 is a PLACEHOLDER: update it to the current DOE Mindanao diesel price before the demo. truck_km_per_liter (10-wheeler), other_cost_php_per_km (driver, tolls, wear) and payload_tons (10-wheeler) are estimates to verify."
+  "driver_php_per_km": 12.0,
+  "tolls_fees_php_per_km": 5.0,
+  "maintenance_php_per_km": 8.0,
+  "truck_types": [
+    {"name": "6-wheeler", "payload_tons": 8.0, "km_per_liter": 5.0},
+    {"name": "10-wheeler", "payload_tons": 15.0, "km_per_liter": 3.5},
+    {"name": "Trailer", "payload_tons": 25.0, "km_per_liter": 2.5}
+  ],
+  "default_truck": "10-wheeler",
+  "_notes": "All values are placeholder estimates for the user to verify (D-042). diesel_price_php_per_liter = 60.0 is a PLACEHOLDER: update it to the current DOE Mindanao diesel price before the demo. driver_php_per_km (driver & helper), tolls_fees_php_per_km and maintenance_php_per_km add up to the old other cost of 25.0 PHP/km, so the PHP/ton corridor weights are unchanged. Truck payloads and km/L are typical estimates, not measured."
 }

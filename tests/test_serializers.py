@@ -6,6 +6,7 @@
 # Group members: Feevol Into
 # ==============================================================
 
+import dataclasses
 import json
 import os
 import unittest
@@ -14,10 +15,11 @@ from src.data_loader import CostConfig
 from src.dijkstra import shortest_path
 from src.kruskal import kruskal_mst
 from src.network import build_network
-from src.routing import compare_routes
-from src.serializers import (comparison_to_json, edge_to_json, lookup_to_json,
-                             mst_to_json, network_to_json, node_to_json,
-                             path_to_json)
+from src.cost_model import cost_breakdown
+from src.routing import compare_routes, compare_routes_via
+from src.serializers import (breakdown_to_json, comparison_to_json, edge_to_json,
+                             lookup_to_json, mst_to_json, network_to_json,
+                             node_to_json, path_to_json, plan_to_json)
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 
@@ -114,10 +116,8 @@ class TestSerializersRealData(unittest.TestCase):
 
     def test_reweighted_network_serializes(self):
         config = self.network.config
-        cheaper = type(config)(diesel_price_php_per_liter=config.diesel_price_php_per_liter / 2,
-                               truck_km_per_liter=config.truck_km_per_liter,
-                               other_cost_php_per_km=config.other_cost_php_per_km,
-                               payload_tons=config.payload_tons)
+        cheaper = dataclasses.replace(
+            config, diesel_price_php_per_liter=config.diesel_price_php_per_liter / 2)
         data = network_to_json(self.network.reweighted(cheaper))
         self.assert_json_round_trip(data)
         self.assertEqual(data["config"]["diesel_price_php_per_liter"],
@@ -125,14 +125,86 @@ class TestSerializersRealData(unittest.TestCase):
 
 
 # --------------------------------------------------------------
-# SECTION: CostConfig keyword construction (used by the GUI)
+# SECTION: CostConfig keyword construction (used by the UI)
 # --------------------------------------------------------------
 class TestCostConfigKeywords(unittest.TestCase):
     def test_keyword_arguments(self):
         config = CostConfig(diesel_price_php_per_liter=60.0, truck_km_per_liter=3.5,
-                            other_cost_php_per_km=25.0, payload_tons=10.0)
+                            payload_tons=10.0, driver_php_per_km=12.0,
+                            tolls_fees_php_per_km=5.0, maintenance_php_per_km=8.0,
+                            truck_name="10-wheeler")
         self.assertEqual(config.payload_tons, 10.0)
         self.assertEqual(config.diesel_price_php_per_liter, 60.0)
+        self.assertEqual(config.other_cost_php_per_km, 25.0)
+
+
+# --------------------------------------------------------------
+# SECTION: Delivery plan export (D-042)
+# --------------------------------------------------------------
+class TestPlanToJson(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.network = build_network(DATA_DIR)
+        cls.graph = cls.network.graph
+        cls.mst = kruskal_mst(cls.graph)
+        cls.source = cls.network.find("Davao Main Supply").index
+        cls.via = cls.network.find("Valencia Depot").index
+        cls.target = cls.network.find("Dipolog Project Site").index
+
+    def test_breakdown_to_json_has_every_field(self):
+        breakdown = cost_breakdown(100.0, 20.0, self.network.config)
+        data = breakdown_to_json(breakdown)
+        json.dumps(data)
+        for name in ("distance_km", "tons", "trips", "fuel_liters", "fuel_cost",
+                     "driver_cost", "tolls_fees_cost", "maintenance_cost",
+                     "other_cost", "total_cost", "cost_per_ton"):
+            self.assertEqual(data[name], getattr(breakdown, name), msg=name)
+        self.assertIsInstance(data["trips"], int)
+
+    def test_plan_without_via(self):
+        comparison = compare_routes(self.graph, self.mst, self.source, self.target)
+        data = plan_to_json(self.network, comparison, 20)
+        self.assertEqual(json.loads(json.dumps(data)), data)
+        self.assertEqual(data["source"], "Davao Main Supply")
+        self.assertIsNone(data["via"])
+        self.assertEqual(data["target"], "Dipolog Project Site")
+        self.assertEqual(data["truck"], "10-wheeler")
+        self.assertEqual(data["config"]["other_cost_php_per_km"], 25.0)
+        for key in ("driver_php_per_km", "tolls_fees_php_per_km", "maintenance_php_per_km",
+                    "diesel_price_php_per_liter", "truck_km_per_liter", "payload_tons"):
+            self.assertIn(key, data["config"])
+        route_nodes = data["route"]["nodes"]
+        self.assertEqual(len(data["legs"]), len(route_nodes) - 1)
+        for position, leg in enumerate(data["legs"]):
+            self.assertEqual(leg["from"], route_nodes[position])
+            self.assertEqual(leg["to"], route_nodes[position + 1])
+            self.assertEqual(leg["trips"], 2)
+        self.assertAlmostEqual(sum(leg["total_cost"] for leg in data["legs"]),
+                               data["breakdown"]["total_cost"], places=6)
+        self.assertAlmostEqual(data["breakdown"]["distance_km"],
+                               data["route"]["total_distance_km"], places=2)
+        contracted = data["comparison"]["contracted_breakdown"]
+        self.assertAlmostEqual(contracted["distance_km"],
+                               data["comparison"]["contracted_only"]["total_distance_km"],
+                               places=2)
+        self.assertGreaterEqual(contracted["total_cost"] + 1e-6,
+                                data["breakdown"]["total_cost"])
+
+    def test_plan_with_via(self):
+        comparison = compare_routes_via(self.graph, self.mst, self.source, self.via, self.target)
+        data = plan_to_json(self.network, comparison, 16, via=self.via)
+        json.dumps(data)
+        self.assertEqual(data["via"], "Valencia Depot")
+        self.assertIn("Valencia Depot", data["route"]["nodes"])
+        self.assertAlmostEqual(sum(leg["total_cost"] for leg in data["legs"]),
+                               data["breakdown"]["total_cost"], places=6)
+
+    def test_plan_source_equals_target(self):
+        comparison = compare_routes(self.graph, self.mst, self.source, self.source)
+        data = plan_to_json(self.network, comparison, 20)
+        json.dumps(data)
+        self.assertEqual(data["legs"], [])
+        self.assertEqual(data["breakdown"]["total_cost"], 0)
 
 
 if __name__ == "__main__":

@@ -115,4 +115,4 @@ Notes for the new Streamlit files (`streamlit_app.py`, `app_pages/*`, `ui/*`, `s
 - [ ] Write down the real bucket numbers for `davao`, `Davao Main Supply` and one collision chain.
 - [ ] Lead: commit and tag `demo-ready`, then push.
 - [ ] Record a backup screen video of the full 5-minute flow and keep it on the laptop.
-- [ ] Laptop: charged, notifications off, terminal already in the project root, internet checked (map tiles load online, D-029).
+- [ ] Laptop: charged, notifications off, terminal already in the project root, internet checked (OpenStreetMap tiles load online, D-029/D-045).

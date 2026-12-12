@@ -12,7 +12,7 @@ import os
 
 from src.cost_model import cost_per_ton
 from src.data_loader import (DataError, load_config, load_corridor_shapes,
-                             load_edges, load_nodes)
+                             load_edges, load_nodes, load_truck_types)
 from src.graph import Graph
 from src.hash_table import HashTable
 
@@ -35,7 +35,8 @@ class NodeInfo:
 # SECTION: Network
 # --------------------------------------------------------------
 class Network:
-    def __init__(self, graph, lookup, nodes, edges, config, shapes=None):
+    def __init__(self, graph, lookup, nodes, edges, config, shapes=None,
+                 truck_types=None):
         self.graph = graph        # Graph, node i == nodes[i]
         self.lookup = lookup      # HashTable: facility name OR city -> NodeInfo
         self.nodes = nodes        # list[NodeRecord]
@@ -46,6 +47,8 @@ class Network:
         if shapes is None:
             shapes = [None] * graph.edge_count()
         self.shapes = shapes
+        # Truck options from config.json (D-042), for the UI's truck picker.
+        self.truck_types = list(truck_types) if truck_types is not None else []
 
     def find(self, name):
         """Every user-typed or selected name is resolved here (D-010).
@@ -63,9 +66,9 @@ class Network:
         new_graph = self.graph.copy()
         for edge in new_graph.edge_list():
             new_graph.set_weight(edge, cost_per_ton(edge.distance_km, config))
-        # Shapes are for drawing only, so they carry over unchanged.
+        # Shapes (drawing only) and truck options carry over unchanged.
         return Network(new_graph, self.lookup, self.nodes, self.edges, config,
-                       self.shapes)
+                       self.shapes, self.truck_types)
 
     def shape_of(self, edge):
         """(lat, lon) points to draw for `edge`, in the edge's u -> v order.
@@ -141,6 +144,7 @@ def build_network(data_dir="data"):
     nodes = load_nodes(os.path.join(data_dir, "nodes.csv"))
     edges = load_edges(os.path.join(data_dir, "edges.csv"))
     config = load_config(os.path.join(data_dir, "config.json"))
+    truck_types = load_truck_types(os.path.join(data_dir, "config.json"))
 
     graph = Graph()
     lookup = HashTable()
@@ -176,4 +180,4 @@ def build_network(data_dir="data"):
     corridor_shapes = load_corridor_shapes(os.path.join(data_dir, "corridor_shapes.geojson"))
     shapes = match_shapes_to_edges(graph, lookup, corridor_shapes)
 
-    return Network(graph, lookup, nodes, edges, config, shapes)
+    return Network(graph, lookup, nodes, edges, config, shapes, truck_types)

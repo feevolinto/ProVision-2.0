@@ -3,7 +3,7 @@
 # File:        scripts/check_restrictions.py
 # Description: Checks project code against the course restrictions,
 #              layer by layer: core (src/, main.py), UI (streamlit_app.py,
-#              app_pages/, ui/) and data-prep tools (tools/).
+#              ui/) and data-prep tools (tools/).
 # Group members: Feevol Into
 # ==============================================================
 
@@ -69,7 +69,7 @@ def list_layers():
     """Returns (layer name, files, forbidden modules). tools is forbidden in core and ui."""
     return [
         ("core", python_files_in("src") + existing_files(["main.py"]), CORE_FORBIDDEN),
-        ("ui", existing_files(["streamlit_app.py"]) + python_files_in("app_pages")
+        ("ui", existing_files(["streamlit_app.py"])
          + python_files_in("ui"), UI_FORBIDDEN),
         ("tools", python_files_in("tools"), TOOLS_FORBIDDEN),
     ]

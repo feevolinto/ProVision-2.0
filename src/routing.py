@@ -2,7 +2,8 @@
 # Mindanao Construction Supply Network Mapping System
 # File:        src/routing.py
 # Description: Route services: cheapest vs contracted-only route
-#              (D-002), cheapest supplier finder (D-014), order total.
+#              (D-002), optional via-depot routing (D-041),
+#              cheapest supplier finder (D-014), order total.
 # Group members: Feevol Into
 # ==============================================================
 
@@ -27,12 +28,46 @@ def compare_routes(graph, mst, source, target):
     if cheapest is None or contracted is None:
         raise ValueError("no route between the chosen nodes")
 
+    return _comparison(cheapest, contracted)
+
+
+def _comparison(cheapest, contracted):
     extra_cost = round(contracted.total_cost - cheapest.total_cost, 2)
     if cheapest.total_cost > 0:
         extra_percent = round(extra_cost / cheapest.total_cost * 100, 2)
     else:
         extra_percent = 0.0                       # source == target
     return RouteComparison(cheapest, contracted, extra_cost, extra_percent)
+
+
+# --------------------------------------------------------------
+# SECTION: Routing via a depot (D-041)
+# --------------------------------------------------------------
+def route_via(graph, source, via, target):
+    # Depot equal to an endpoint adds nothing: plain cheapest path.
+    if via == source or via == target:
+        return shortest_path(graph, source, target)
+    first = shortest_path(graph, source, via)       # Dijkstra half 1
+    second = shortest_path(graph, via, target)      # Dijkstra half 2
+    if first is None or second is None:
+        return None                                 # depot cut off from an endpoint
+    # second.node_indices starts with via, so skip it to avoid repeating the depot.
+    nodes = list(first.node_indices) + list(second.node_indices)[1:]
+    edges = list(first.edges) + list(second.edges)  # same Edge objects: edge_id kept
+    total_cost = round(first.total_cost + second.total_cost, 2)
+    total_km = round(first.total_distance_km + second.total_distance_km, 2)
+    return PathResult(nodes, edges, total_cost, total_km)
+
+
+def compare_routes_via(graph, mst, source, via, target):
+    if via is None:
+        return compare_routes(graph, mst, source, target)
+    cheapest = route_via(graph, source, via, target)
+    contracted_graph = graph.subgraph_from_edges(mst.edges)
+    contracted = route_via(contracted_graph, source, via, target)
+    if cheapest is None or contracted is None:
+        raise ValueError("no route between the chosen nodes")
+    return _comparison(cheapest, contracted)
 
 
 # --------------------------------------------------------------
