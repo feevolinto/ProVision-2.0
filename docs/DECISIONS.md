@@ -104,7 +104,7 @@ Entry format:
 - Impact: `gui.py`, `canvas_view.py`.
 
 ## D-016 — Cost parameter defaults are placeholders
-- Date: 2026-12-12 | Status: Accepted | Source: lead
+- Date: 2026-12-12 | Status: Superseded by D-042 | Source: lead
 - Decision: Defaults: km/L 3.5, other ₱/km 25.0, payload 15 t; diesel price placeholder. All are estimates to verify before the demo.
 - Reason: Unblocks development; the user owns the final numbers.
 - Impact: `data/config.json`.
@@ -158,7 +158,7 @@ Entry format:
 - Impact: INTERFACES §5 (`Network.lookup` comment), §5a note; SPEC §6.5; `src/network.py`, `tests/test_network.py` (task C11); `src/gui.py` lookup result (task G11); `lookup.size()`/`keys()`/`bucket_lengths()` now include city keys (real data: 15 facility + 15 city + 4 short-form = 34 keys, so the table resizes from 31 to 67). Refines D-010 ("maps name → graph index").
 
 ## D-025 — Cost parameters stay strictly positive
-- Date: 2026-12-12 | Status: Accepted | Source: user ("no", to U6)
+- Date: 2026-12-12 | Status: Superseded by D-042 (rule now applies to each of the three split rates) | Source: user ("no", to U6)
 - Decision: `cost_per_ton` keeps raising `ValueError` on any non-positive input, including `other_cost_php_per_km = 0`. No code change.
 - Reason: A real truck always has non-fuel costs; rejecting 0 keeps validation simple and catches typos.
 - Impact: none (confirms INTERFACES §2 as is); task U6 closed.
@@ -182,7 +182,7 @@ Entry format:
 - Impact: SPEC §1, §2, §6, §7, §8, §10, §11, §12; INTERFACES §11 (replaced); new files `streamlit_app.py`, `app_pages/*.py`, `ui/*.py`; `main.py` becomes CLI-only (`--selftest`); tasks UI1–UI9.
 
 ## D-029 — Map is Leaflet via folium + streamlit-folium, online tiles
-- Date: 2026-12-12 | Status: Accepted | Source: user (docs/PIVOT_PROMPT.md, Step V0.2)
+- Date: 2026-12-12 | Status: Superseded by D-045 (tile provider only; folium/streamlit-folium, online tiles, no offline fallback stand) | Source: user (docs/PIVOT_PROMPT.md, Step V0.2)
 - Decision: "The map is Leaflet via folium + streamlit-folium, with online tiles (CartoDB Positron as default, OpenStreetMap as an option). Internet is available at the venue, so no offline fallback." Supersedes D-011. Nodes are still placed by their real lat/lon and styled by type; MST, route and contracted-only route keep distinct styles (SPEC §8).
 - Reason: A real basemap of Mindanao is far more readable than a projected canvas.
 - Impact: SPEC §2, §6.1, §8; INTERFACES §11 (`ui/map_view.py`); task UI3. Tiles are loaded by the browser, not by Python (no Python network calls, D-035).
@@ -200,19 +200,19 @@ Entry format:
 - Impact: SPEC §10, §12, §13; `.streamlit/config.toml`, `.gitignore` (`.streamlit/secrets.toml`), `requirements.txt` (Lead); README deploy steps (V3); Needs-the-user U10, U11.
 
 ## D-032 — Dashboard pages and Overview KPIs
-- Date: 2026-12-12 | Status: Accepted | Source: user (docs/PIVOT_PROMPT.md, Step V0.2)
+- Date: 2026-12-12 | Status: Superseded by D-040 (pages removed; KPIs kept as the top stat strip) | Source: user (docs/PIVOT_PROMPT.md, Step V0.2)
 - Decision: "Dashboard pages: Overview · Network Map · Contracted Network · Route Planner · Node Lookup · Settings. Overview KPIs: number of nodes, number of corridors, cost of all corridors (sum of ₱/ton), contracted network cost, savings (₱ and %), average ₱/ton per corridor, contracted network km, current diesel price." KPIs come from new `src/metrics.py` `compute_kpis` (dev-algorithms); diesel price is read from `network.config`.
 - Reason: One page per algorithm/feature keeps the demo flow simple; KPIs give the "why it matters" numbers up front.
 - Impact: SPEC §6.0; INTERFACES §13 (new); tasks R3, UI4–UI9.
 
 ## D-033 — Click a node → hash lookup → "Route from/to here"
-- Date: 2026-12-12 | Status: Accepted | Source: user (docs/PIVOT_PROMPT.md, Step V0.2)
+- Date: 2026-12-12 | Status: Superseded by D-044 | Source: user (docs/PIVOT_PROMPT.md, Step V0.2)
 - Decision: "Clicking a node on the map opens its details through the hash table lookup, with buttons 'Route from here' (suppliers) and 'Route to here' (branches and project sites) that open the Route Planner pre-filled." The clicked marker's tooltip (exact facility name) is resolved with `network.find()`.
 - Reason: Ties the hash table to the map and the router in one gesture.
 - Impact: SPEC §6.1, §6.5; INTERFACES §11 (`ui/state.py` `set_selected_node`, `set_route_prefill`); task UI5, UI7.
 
 ## D-034 — Branding: ProVision 2.0
-- Date: 2026-12-12 | Status: Accepted | Source: user (docs/PIVOT_PROMPT.md, Step V0.2)
+- Date: 2026-12-12 | Status: Superseded by D-040 (palette only; name, subtitle and text-only logo stand) | Source: user (docs/PIVOT_PROMPT.md, Step V0.2)
 - Decision: "Display name 'ProVision 2.0', subtitle 'Mindanao Construction Supply Network Mapping System'. Palette: steel blue #1F4E79 (primary lines, headers), safety orange #F28C28 (accent, routes, buttons), light steel #EEF3F8 (panels), text #1B2A3A. Text-only logo. The repo name does not change."
 - Reason: Consistent, professional look tied to the construction theme.
 - Impact: SPEC §8; `ui/theme.py`, `.streamlit/config.toml`; task UI2. The SPEC §9 header template is unchanged.
@@ -225,7 +225,7 @@ Entry format:
 - Impact: SPEC §2, §14; CLAUDE.md §2 and `scripts/check_restrictions.py` layers (Lead, V0.3); `requirements.txt` (Lead); U8.
 
 ## D-036 — Kruskal step-through becomes a slider
-- Date: 2026-12-12 | Status: Accepted | Source: user (docs/PIVOT_PROMPT.md, Step V0.2)
+- Date: 2026-12-12 | Status: Superseded by D-044 (slider kept, moved into the "Network plan" expander) | Source: user (docs/PIVOT_PROMPT.md, Step V0.2)
 - Decision: "The Kruskal step-through becomes a slider (plus Play) on the Contracted Network page that redraws the map with the corridors accepted so far and the current corridor marked accepted or rejected." Supersedes the step-through format of D-015a as built in D-026(a) (Step / Play / Reset buttons). Uses the existing `MSTResult.steps`; no algorithm change.
 - Reason: A slider is the natural Streamlit control and lets the presenter jump to any step.
 - Impact: SPEC §6.2; INTERFACES §11 (`add_corridors` styles `kruskal_current_ok` / `kruskal_current_rejected`); task UI6.
@@ -247,3 +247,41 @@ Entry format:
 - Decision: (a) U8: the instructor allows `streamlit`, `folium`, `streamlit-folium`, `branca`, `pandas` in the UI layer, so D-035 is no longer conditional and the Tkinter fallback is not needed. (b) U11: the repo `feevolinto/ProVision-2.0` is already public and the user is fine with it (confirms D-031 over D-019's "private"). (c) Accepts the D-030 signature `edge_to_json(graph, edge, network: Network | None = None)`. (d) U12: the course title is "CMSC 122"; footer text on every page is `CMSC 122 · Feevol Into`.
 - Reason: Closes the open "Needs the user" items U8, U11, U12 so V1 can proceed.
 - Impact: SPEC §6.0, §8, §13, §14; INTERFACES §5a (`edge_to_json` line); TASKS U8/U11/U12 done, R2 and UI2 acceptance; task UI2 (dev-ui) footer text.
+
+## D-040 — ProVision 2.0 becomes one page (single-page planner)
+- Date: 2026-12-12 | Status: Accepted (tile mention "CartoDB Positron only" superseded by D-045) | Source: user (docs/UI_SINGLE_PAGE_PROMPT.md, Step 1)
+- Decision: "ProVision 2.0 becomes ONE page: a slim top bar, a big map, a 'Plan a delivery' panel under the map (supplier, optional depot stop, destination, load, cost rates), a 'Generate plan' button, and results below. Supersedes the multipage layout, the 5-step tab stepper and the sidebar 'Cost conditions' (sidebar removed). The green 'workspace' visual style stays." Supersedes D-032 (pages; the KPIs become the top stat strip: hubs · corridors · contracted ₱/ton + savings % · diesel · km verified) and the palette part of D-034 (steel blue/orange → green workspace palette of SPEC §8; name "ProVision 2.0", subtitle and text-only brand stay). Footer `CMSC 122 · Feevol Into` (D-039) stays. The Settings page goes away: rates live in the Plan panel; the OpenStreetMap tile option is no longer exposed (CartoDB Positron only; D-029 otherwise stands). No `UI_REDESIGN_PROMPT.md` or `docs/design/ui-reference.png` exists in this project; the style is taken from the prompt's §3.3 text.
+- Reason: One screen with the map always visible is simpler to demo and fits a laptop (1366×768).
+- Impact: SPEC §1, §2, §6, §7, §8, §11; INTERFACES §11 (replaced); delete `app_pages/*`; new `ui/plan_panel.py`, `ui/results.py`, `ui/network_plan.py`, `ui/under_the_hood.py`; tasks SP4–SP10; UI1–UI9 retired (tag `provision-2.0-beta`). Branch `ui/single-page`.
+
+## D-041 — Optional "Via depot" stop
+- Date: 2026-12-12 | Status: Accepted | Source: user (docs/UI_SINGLE_PAGE_PROMPT.md, Step 1)
+- Decision: "A delivery may stop at a depot ('Via depot', optional). The route is the cheapest path supplier → depot plus the cheapest path depot → destination, both by our own Dijkstra." New `route_via` / `compare_routes_via` in `src/routing.py`; `via=None` behaves like `compare_routes`. The contracted-only comparison also goes through the depot. The cheaper-supplier tip with a depot ranks suppliers by cost to the depot (`cheapest_supplier(graph, via, ...)`), since the depot → destination half is the same for every supplier.
+- Reason: Depots (D-003) get a real role in a delivery.
+- Course-rule check: OK — both halves use the hand-built Dijkstra. Refines SPEC §10 "multi-stop routing" (still out of scope beyond one optional depot).
+- Impact: INTERFACES §10; SPEC §6.3, §10; task SP3.
+
+## D-042 — Trip-based order cost breakdown; other ₱/km split into three rates; truck types
+- Date: 2026-12-12 | Status: Accepted | Source: user (docs/UI_SINGLE_PAGE_PROMPT.md, Step 1)
+- Decision: "Order cost is shown as a breakdown, not just ₱/ton. Rates: diesel ₱/L, truck type (sets km/L and payload tons), driver & helper ₱/km, tolls & fees ₱/km, maintenance ₱/km. Order cost is trip-based: trips = ceil(tons ÷ payload); fuel = trips × km ÷ km/L × diesel; each other cost = trips × km × its rate. The corridor weight used by Kruskal and Dijkstra stays ₱/ton (D-004), where other ₱/km = the sum of the three rates." Supersedes D-016 (defaults: `config.json` replaces `other_cost_php_per_km` with `driver_php_per_km` 12, `tolls_fees_php_per_km` 5, `maintenance_php_per_km` 8; adds `truck_types` 6-wheeler 8 t/5.0 km/L, 10-wheeler 15 t/3.5 km/L, Trailer 25 t/2.5 km/L and `default_truck` "10-wheeler"; all placeholders) and D-025 (validation now applies to each of the three rates: each must be > 0 — ask the user, see TASKS U13). D-004 is unchanged: with the defaults, every ₱/ton weight and the MST total are identical to before. D-014(b) still holds, but a diesel/rate change now applies when the user presses Generate plan.
+- Reason: A ₱ breakdown per trip is what a dispatcher actually reads; ₱/ton stays the graph weight so Kruskal/Dijkstra do not change.
+- Impact: INTERFACES §1, §2, §5, §5a; SPEC §5, §6.3; `data/config.json`, `src/data_loader.py`, `src/cost_model.py`, `src/network.py`, `src/serializers.py` + tests; tasks SP1, SP2.
+
+## D-043 — Results only after "Generate plan"
+- Date: 2026-12-12 | Status: Accepted | Source: user (docs/UI_SINGLE_PAGE_PROMPT.md, Step 1)
+- Decision: "Results appear only after 'Generate plan': cost summary, cost breakdown, route legs table, comparison with the contracted-corridors-only route, a cheaper-supplier tip, and CSV downloads." Before the first Generate the results area shows an empty-state card; defaults (Davao supplier → Butuan branch, 20 t) are pre-filled so one click gives a result.
+- Reason: Rate edits should not redraw everything on each keystroke; one explicit action is easier to demo.
+- Impact: SPEC §6.3–6.4; INTERFACES §11; tasks SP6, SP7.
+
+## D-044 — Contracted network as a layer + "Network plan"; hash lookup three ways
+- Date: 2026-12-12 | Status: Accepted | Source: user (docs/UI_SINGLE_PAGE_PROMPT.md, Step 1)
+- Decision: "The contracted network (MST) is a map layer ('Contracted network') and a 'Network plan' section with the Kruskal slider. Node lookup happens three ways, all through the hash table: the top-bar search, map popups, and the 'Under the hood' section (bucket view)." Supersedes D-036 (the slider + Play moves from the Contracted Network page into the "Network plan" expander, with a compact map) and D-033 (clicking a marker now fills the matching Plan-panel field — supplier → From, depot → Via, branch/project site → To with delivery type — instead of "Route from/to here" buttons; popups are built from the hash lookup).
+- Reason: Keeps all three graded structures visible on one page without separate pages.
+- Impact: SPEC §6.1, §6.2, §6.5; INTERFACES §11; tasks SP4, SP5, SP8, SP9.
+
+## D-045 — Map tiles: OpenStreetMap, softened with CSS
+- Date: 2026-12-13 | Status: Accepted | Source: user
+- Decision: "Map tiles: OpenStreetMap (standard tiles, attribution © OpenStreetMap contributors), softened with a light CSS filter. CartoDB Positron dropped because its tiles now require an API key." Supersedes the tile part of D-029 (CartoDB Positron default) and the "CartoDB Positron only" mention in D-040 / `docs/UI_SINGLE_PAGE_PROMPT.md` §3.3. Everything else in D-029 (Leaflet via folium + streamlit-folium, online tiles, no offline fallback) and D-040 stands. The filter is CSS on the tile pane only (markers and corridors keep their palette colours); the attribution must stay visible.
+- Reason: The Lead confirmed CartoDB tiles now return an "API KEY REQUIRED" watermark; the project has no secrets (D-031), so a keyless tile source is needed. OSM standard tiles are free with attribution.
+- Course-rule check: OK — tiles are still loaded by the browser, no Python network calls, no API key (D-031, D-035).
+- Impact: SPEC §7 (map), §8 (visual style); INTERFACES §11 (`build_map` tiles note); task SP11 (dev-ui, `ui/map_view.py`, `ui/theme.py`); DEMO_SCRIPT checklist.

@@ -25,15 +25,28 @@ class EdgeRecord:
     distance_km: float
     verified: bool
 
-class CostConfig:
+class TruckType:                                   # changed in D-042
+    name: str                                      # e.g. "10-wheeler"  # changed in D-042
+    payload_tons: float                            # changed in D-042
+    km_per_liter: float                            # changed in D-042
+
+class CostConfig:                                  # frozen/hashable values so the UI can cache per config
     diesel_price_php_per_liter: float
-    truck_km_per_liter: float
-    other_cost_php_per_km: float
-    payload_tons: float
+    truck_km_per_liter: float                      # filled from the chosen TruckType  # changed in D-042
+    payload_tons: float                            # filled from the chosen TruckType  # changed in D-042
+    driver_php_per_km: float                       # driver & helper  # changed in D-042
+    tolls_fees_php_per_km: float                   # changed in D-042
+    maintenance_php_per_km: float                  # changed in D-042
+    truck_name: str                                # name of the TruckType used  # changed in D-042
+    @property
+    def other_cost_php_per_km(self) -> float       # = driver + tolls_fees + maintenance (read-only; no longer a field)  # changed in D-042
 
 def load_nodes(path: str) -> list[NodeRecord]
 def load_edges(path: str) -> list[EdgeRecord]
-def load_config(path: str) -> CostConfig
+def load_config(path: str) -> CostConfig           # km/L and payload come from the truck named "default_truck"  # changed in D-042
+def load_truck_types(path: str) -> list[TruckType] # from config.json "truck_types", file order; DataError if empty,  # changed in D-042
+                                                   # duplicate name, non-positive value, or default_truck not in the list  # changed in D-042
+def config_for_truck(config: CostConfig, truck: TruckType) -> CostConfig   # NEW config with that truck's km/L, payload, name  # changed in D-042
 
 class CorridorShape:                                                       # changed in D-030
     from_name: str                                                         # changed in D-030
@@ -47,12 +60,32 @@ File formats:
 - `data/edges.csv` header: `from_name,to_name,distance_km,verified` plus optional `via`  (`verified` is `true`/`false`; `from_name`/`to_name` must equal a `name` (facility name) in `nodes.csv`, not the city)
 - `edges.csv` optional column `via` = `"lat,lon;lat,lon"` waypoints, used **only** by `tools/fetch_road_geometry.py` to force the intended road; empty or absent = none; ignored by the app's costs  # changed in D-030
 - `data/corridor_shapes.geojson`: GeoJSON FeatureCollection, one LineString per corridor, properties `from_name`, `to_name`, `source_km`. GeoJSON stores `[lon, lat]`; `load_corridor_shapes` converts to `(lat, lon)`. Written only by `tools/fetch_road_geometry.py`  # changed in D-030
-- `data/config.json` keys: the four `CostConfig` fields, plus optional `"_notes"` (ignored)
+- `data/config.json` keys: `diesel_price_php_per_liter`, `driver_php_per_km`, `tolls_fees_php_per_km`, `maintenance_php_per_km`, `truck_types` (list of `{"name", "payload_tons", "km_per_liter"}`), `default_truck`, plus optional `"_notes"` (ignored). The old keys `truck_km_per_liter`, `other_cost_php_per_km`, `payload_tons` are removed; a file that still has `other_cost_php_per_km` but not the three rates raises `DataError`  # changed in D-042
 
 ## §2 `src/cost_model.py` (dev-core)
 ```python
 def cost_per_ton(distance_km: float, config: CostConfig) -> float   # rounded to 2 dp; raises ValueError on non-positive inputs
+    # formula unchanged (D-004); uses config.other_cost_php_per_km (the property); each of the three rates must be > 0  # changed in D-042
+
+class CostBreakdown:                   # changed in D-042
+    distance_km: float
+    tons: float
+    trips: int                         # ceil(tons / payload_tons)
+    fuel_liters: float                 # trips * distance_km / km_per_liter
+    fuel_cost: float                   # fuel_liters * diesel
+    driver_cost: float                 # trips * distance_km * driver_php_per_km
+    tolls_fees_cost: float             # trips * distance_km * tolls_fees_php_per_km
+    maintenance_cost: float            # trips * distance_km * maintenance_php_per_km
+    other_cost: float                  # driver + tolls/fees + maintenance
+    total_cost: float                  # fuel + other
+    cost_per_ton: float                # total_cost / tons
+def cost_breakdown(distance_km: float, tons: float, config: CostConfig) -> CostBreakdown   # changed in D-042
+    # values NOT rounded (round only for display); ValueError if distance_km < 0, tons <= 0 or a config value <= 0
+    # distance_km = 0 is allowed (empty route) and gives all-zero costs with trips still = ceil(tons / payload)
+def leg_breakdowns(path_edges: list[Edge], tons: float, config: CostConfig) -> list[CostBreakdown]   # changed in D-042
+    # one per edge, in order, using edge.distance_km; same trips on every leg; sums equal cost_breakdown(total km)
 ```
+Note (D-042): `cost_model.py` must not import `src.graph` at module level for `Edge` (type hint under `TYPE_CHECKING`); it only reads `edge.distance_km`.
 
 ## §3 `src/hash_table.py` (dev-core) — NO dict/set inside
 ```python
@@ -109,6 +142,7 @@ class Network:
     nodes: list[NodeRecord]            # nodes[i] is graph node i
     edges: list[EdgeRecord]
     config: CostConfig
+    truck_types: list[TruckType]       # from load_truck_types; carried over by reweighted()  # changed in D-042
     shapes: list[list[tuple[float, float]] | None]   # indexed by edge_id; None = no real shape (list, no dict)  # changed in D-030
     def find(self, name: str) -> NodeInfo | None                 # goes through lookup; accepts facility or city name  # changed in D-024
     def indices_of_type(self, node_type: str) -> list[int]
@@ -138,6 +172,13 @@ def mst_to_json(graph: Graph, mst: MSTResult) -> dict
 def path_to_json(graph: Graph, path: PathResult) -> dict
 def comparison_to_json(graph: Graph, comparison: RouteComparison) -> dict
 def lookup_to_json(network: Network, name: str) -> dict | None   # includes bucket_index and chain_position
+def breakdown_to_json(breakdown: CostBreakdown) -> dict          # every CostBreakdown field, same names  # changed in D-042
+def plan_to_json(network: Network, comparison: RouteComparison, tons: float, via: int | None = None) -> dict  # changed in D-042
+    # {"source", "via" (name or None), "target", "tons", "truck", "config": {...all rates + other_cost_php_per_km},
+    #  "route": path_to_json(cheapest), "legs": [{"from", "to", **breakdown_to_json(leg)} per leg_breakdowns],
+    #  "breakdown": breakdown_to_json(cost_breakdown(cheapest km)),
+    #  "comparison": comparison_to_json(...) + "contracted_breakdown": breakdown_to_json(cost_breakdown(contracted km))}
+    # uses network.config; "legs" is flat (one dict per leg) so the UI can turn it straight into the plan CSV  # changed in D-042
 ```
 Uses only attribute access on algorithm results, so it does not import `src.kruskal`/`src.routing` at module level (type hints under `TYPE_CHECKING`).
 
@@ -210,65 +251,75 @@ def compare_routes(graph: Graph, mst: MSTResult, source: int, target: int) -> Ro
 def cheapest_supplier(graph: Graph, destination: int, supplier_indices: list[int]) -> list[tuple[int, PathResult]]
     # all suppliers sorted cheapest first (one Dijkstra run from destination; paths reversed to supplier→destination)
 def order_total(path: PathResult, tons: float) -> float
+def route_via(graph: Graph, source: int, via: int, target: int) -> PathResult | None   # changed in D-041
+    # shortest_path(source, via) + shortest_path(via, target), concatenated: node_indices without repeating via,
+    # edges in order, total_cost/total_distance_km = sum of both halves. via == source or via == target -> same as
+    # shortest_path(source, target). None if either half is unreachable. The path may revisit a node (allowed).
+def compare_routes_via(graph: Graph, mst: MSTResult, source: int, via: int | None, target: int) -> RouteComparison  # changed in D-041
+    # via=None -> exactly compare_routes(...). Otherwise cheapest = route_via on graph, contracted_only = route_via on
+    # graph.subgraph_from_edges(mst.edges). Unreachable -> same behaviour as compare_routes.
 ```
+Note (D-041): with a depot, the UI's cheaper-supplier tip calls `cheapest_supplier(graph, via, supplier_indices)` (the depot → destination half is the same for every supplier).
 
-## §11 UI — Streamlit dashboard (dev-ui)  # changed in D-028 (D-029, D-033, D-034, D-036, D-037)
+## §11 UI — single-page planner (dev-ui)  # changed in D-040 (D-041, D-042, D-043, D-044); multipage version superseded
 
-**Structure**  # changed in D-028
+**Files**  # changed in D-040
 ```
-main.py                     CLI only: python3 main.py --selftest -> headless check, exit code 0/1
-streamlit_app.py            entry point: st.set_page_config(page_title="ProVision 2.0", layout="wide"),
-                            branding header, st.navigation([...st.Page...]).run()
-app_pages/overview.py       Overview
-app_pages/network_map.py    Network Map
-app_pages/contracted.py     Contracted Network (MST)
-app_pages/route_planner.py  Route Planner (+ Cheapest supplier tab)
-app_pages/node_lookup.py    Node Lookup (+ hash table view)
-app_pages/settings.py       Settings
-ui/state.py                 cached base network, current network/config, MST, selections
-ui/map_view.py              folium map builders
-ui/theme.py                 colours, node styles, legend HTML, branding header
-ui/formatters.py            peso(), km(), percent(), tons() — pure
-tests/test_ui_logic.py      unit tests for pure ui/ helpers
-tests/test_app_pages.py     every page runs under streamlit.testing.v1.AppTest with no exception
+main.py                 CLI only: python3 main.py --selftest -> headless check, exit code 0/1
+streamlit_app.py        the single page: calls the sections in order
+ui/theme.py             palette, inject_global_css(), render_top_bar(), section_label(), card helpers
+ui/state.py             cached network/MST per rates, plan inputs, generated plan, selected hub, layer
+ui/map_view.py          build_map(network, layer, plan, mst, focus) + legend
+ui/plan_panel.py        the Plan a delivery panel + cost rates + Generate
+ui/results.py           metric tiles, stacked cost bar, callouts, legs table, downloads
+ui/network_plan.py      Kruskal expander
+ui/under_the_hood.py    hash table + data files expander
+ui/formatters.py        peso(), km(), tons(), percent() — pure
+tests/test_ui_logic.py  unit tests for pure ui/ helpers
+tests/test_app_pages.py AppTest: page loads; Generate with defaults gives results; search finds "  davao MAIN supply "; Use it swaps supplier
 ```
+`app_pages/` and any sidebar module are deleted. Existing `ui/components.py` / `ui/logic.py` are folded into the files above (pure helpers may stay in `ui/logic.py` if `tests/test_ui_logic.py` uses them). Every file keeps its header comment and `# SECTION:` blocks.  # changed in D-040
 
-**`ui/state.py`**  # changed in D-028
+**Key signatures**  # changed in D-040
 ```python
+# ui/map_view.py
+def build_map(network: Network, layer: str, plan: dict | None, mst: MSTResult,
+              focus: str | None = None, height: int = 540) -> folium.Map
+    # layer: "all" | "contracted" | "route"; plan = the stored plan (comparison + via) or None; focus = hub name to
+    # centre/zoom on with its popup open
+    # tiles: folium.Map(tiles="OpenStreetMap") — standard OSM tiles, attribution "© OpenStreetMap contributors"  # changed in D-045
+    # kept visible; no CartoDB, no API key; softening is a CSS filter on .leaflet-tile-pane (ui/theme.py), not in Python  # changed in D-045
+# ui/state.py
 def get_base_network() -> Network                 # @st.cache_resource, build_network("data")
-def get_cost_config() -> CostConfig               # st.session_state, defaults from the base network
-def set_cost_config(config: CostConfig) -> None
-def get_network() -> Network                      # base.reweighted(current config), cached per config values
-def get_mst() -> MSTResult                        # kruskal_mst on get_network().graph, cached per config values
-def get_selected_node() -> str | None             # last clicked/searched node name  # changed in D-033
-def set_selected_node(name: str | None) -> None   # changed in D-033
-def set_route_prefill(source: str | None, destination: str | None) -> None   # changed in D-033
+def get_network(config: CostConfig) -> Network    # base.reweighted(config), cached per config values
+def get_mst(config: CostConfig) -> MSTResult      # kruskal_mst(get_network(config).graph), cached per config values
+# plan inputs (source, via|None, delivery type, target, tons, rates, truck), generated plan, selected hub and layer
+# live in st.session_state under keys defined as constants in ui/state.py
 ```
 
-**`ui/map_view.py`**  # changed in D-029
-```python
-def build_base_map(network, tiles: str = "CartoDB positron") -> folium.Map   # centre ~ (7.6, 124.9), zoom 7, fit bounds
-def add_corridors(fmap, network, edges, style: str) -> None   # style: "all" | "dimmed" | "mst" | "kruskal_current_ok" | "kruskal_current_rejected"  # changed in D-036
-def add_nodes(fmap, network, selected: str | None = None) -> None
-def add_route(fmap, network, path, style: str) -> None        # "route" = AntPath orange; "contracted" = dashed steel blue
-def add_legend(fmap) -> None
-```
-Every corridor is drawn with `network.shape_of(edge)` (D-030). Node tooltip = the exact node name (used to resolve clicks through `network.find`, D-033). Corridor tooltip: `"<A> – <B> · <km> km · ₱<cost>/ton"`.
+**Behaviour summary**  # changed in D-040, D-043, D-044
+- Top bar: `⬢ ProVision 2.0` + subtitle, search box (→ `network.find()`; hit = focus map + toast "Found in bucket b, position p" from `lookup.locate(query)`; miss = "No hub named …"), layer selector (`st.segmented_control`, else horizontal `st.radio`). Stat strip below: hubs · corridors · contracted ₱/ton (saves %) · diesel ₱/L · km verified (from `compute_kpis` + `network.edges`).
+- Map (~540 px; ~460 px under 1200 px wide): layers All / Contracted network / My route (cheapest = `ACCENT` AntPath, contracted-only = dashed `INK`, via depot = ring marker; Generate switches to My route). Popups built from the hash lookup; click (`returned_objects=["last_object_clicked_tooltip"]`) → `network.find()` → fills From (supplier) / Via (depot) / To + delivery type (branch, project site).
+- Plan panel: ① From, ② Via (default "Direct (no depot)"), ③ To filtered by delivery type, ④ Load tons; rates: diesel, truck (shows payload · km/L muted), driver, tolls & fees, maintenance; Reset rates; Generate plan. Nothing recomputes until Generate (D-043). Defaults: Davao supplier → Butuan branch, 20 t.
+- Results (after Generate only): 6 tiles (Total ₱, Fuel ₱, Other ₱, Distance km, Trips, ₱ per ton) from `cost_breakdown`; stacked HTML bar (fuel `PRIMARY`, driver `#5E8C6A`, tolls `#A98A3C`, maintenance `#B5523B`); comparison callout from `compare_routes_via`; cheaper-supplier tip from `cheapest_supplier` (only if another supplier is cheaper; with a depot, ranked to the depot) with **Use it**; legs table from `leg_breakdowns`; CSV downloads from `plan_to_json` / `mst_to_json`. Empty-state card before the first Generate.
+- Network plan expander: contracted totals + savings, Kruskal slider + Play over `mst.steps`, step caption, compact map (~360 px) with the current edge `ACCENT` (accepted) or dashed terracotta (rejected), sortable contracted-corridors table.
+- Under the hood expander: bucket chart (collided buckets `ACCENT`), load factor, non-empty buckets with chains, the three data files as tables.
 
-**Map styles**  # changed in D-029, D-034
+**Map styles**  # changed in D-040
 | Element | Style |
 |---|---|
-| Supplier | marker, steel blue, Font Awesome `industry` |
-| Branch | marker, green, `store` |
-| Depot | marker, orange, `warehouse` |
-| Project site | marker, red, `helmet-safety` (fall back to `flag` if missing) |
-| Corridor (all) | grey #9AA5B1, weight 3 |
-| Contracted (MST) | steel blue #1F4E79, weight 6 |
-| Cheapest route | safety orange #F28C28, weight 7, animated AntPath |
-| Contracted-only route | steel blue, dashed, weight 5 |
-| Selected node | larger marker + popup open |
+| Supplier | marker `#1F4D36`, Font Awesome `industry` |
+| Branch | marker `#5E8C6A`, `store` |
+| Depot | marker `#A98A3C`, `warehouse` |
+| Project site | marker `#B5523B`, `helmet-safety` (fall back to `flag`) |
+| Corridor (all) | `#A9B5AA` |
+| Contracted (MST) | `PRIMARY` `#2F5D46`, others dimmed |
+| Cheapest route | `ACCENT` `#C8742F`, animated AntPath |
+| Contracted-only route | `INK` `#1E3326`, dashed |
+| Via depot | ring marker |
+Every corridor is drawn with `network.shape_of(edge)` (D-030). Node tooltip = the exact node name (resolved through `network.find`). Corridor tooltip: `"<A> – <B> · <km> km · ₱<cost>/ton"`.
 
-**UI rules (D-035):** the UI never computes paths, spanning trees or hashes; it calls `build_network`, `network.find`, `network.reweighted`, `kruskal_mst`, `compare_routes`, `cheapest_supplier`, `order_total`, `compute_kpis` and draws the results. Every typed, selected or clicked node name goes through `network.find()`. Allowed imports: streamlit, folium, folium.plugins, streamlit_folium, branca, pandas, json, math, src.*, ui.*. No network calls from Python.
+**UI rules (D-035):** the UI never computes paths, spanning trees, hashes or cost formulas; it calls `build_network`, `network.find`, `network.reweighted`, `config_for_truck`, `kruskal_mst`, `compare_routes_via`, `cheapest_supplier`, `cost_breakdown`, `leg_breakdowns`, `compute_kpis`, `serializers` and draws the results. Every typed, selected or clicked node name goes through `network.find()`. Allowed imports: streamlit, folium, folium.plugins, streamlit_folium, branca, pandas, json, math, src.*, ui.*. No network calls from Python (web fonts and tiles are loaded by the browser).  # changed in D-040
 
 ## §12 Fake graph for parallel work (dev-algorithms)
 `tests/fake_graph.py` provides `FakeGraph` and `FakeEdge` with exactly the `Graph`/`Edge` methods algorithms use: `node_count`, `neighbors`, `edge_list`, `name_of`, `is_connected`, `subgraph_from_edges`. Once `src/graph.py` exists, the same tests also run against the real `Graph`. `FakeEdge` also gets `edge_id` (task R4).  # changed in D-030

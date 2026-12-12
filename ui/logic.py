@@ -1,39 +1,31 @@
 # ==============================================================
 # Mindanao Construction Supply Network Mapping System
 # File:        ui/logic.py
-# Description: Pure view helpers: turn core results (network, MST,
-#              paths, hash table) into rows and lists the pages show.
-#              Computes no paths, trees or hashes. No Streamlit import.
+# Description: Pure view helpers for the single page (D-040): turn core
+#              results (network, MST, paths, cost breakdowns, hash
+#              table) into lists, rows and choices the page shows.
+#              Computes no paths, trees, hashes or cost formulas.
+#              Standard library only (also used by main.py --selftest).
 # Group members: Feevol Into
 # ==============================================================
 
+from ui.theme import DRIVER_COLOR, FUEL_COLOR, MAINTENANCE_COLOR, TOLLS_COLOR
 from ui.formatters import km, peso, percent
 
 
 # --------------------------------------------------------------
-# SECTION: Node lists and delivery types
+# SECTION: Node lists, delivery types and click-to-fill (D-044)
 # --------------------------------------------------------------
-DELIVERY_TYPES = [("Branch restock", "Branch"), ("Project site", "Project site")]
+DELIVERY_TYPES = ["Branch", "Project site"]
+DIRECT_LABEL = "Direct (no depot)"
+LAYERS = [("all", "All corridors"), ("contracted", "Contracted network"), ("route", "My route")]
 
 
-def delivery_labels():
-    return [label for label, _node_type in DELIVERY_TYPES]
-
-
-def destination_type_for(delivery_choice):
-    """'Branch restock' -> 'Branch', 'Project site' -> 'Project site'."""
-    for label, node_type in DELIVERY_TYPES:
-        if label == delivery_choice:
-            return node_type
-    raise ValueError(f"Unknown delivery type: {delivery_choice}")
-
-
-def delivery_label_for(node_type):
-    """Reverse of destination_type_for; None for Supplier/Depot."""
-    for label, known_type in DELIVERY_TYPES:
-        if known_type == node_type:
+def layer_label(layer):
+    for key, label in LAYERS:
+        if key == layer:
             return label
-    return None
+    return layer
 
 
 def names_of_type(network, node_type):
@@ -42,24 +34,39 @@ def names_of_type(network, node_type):
     return sorted(network.nodes[i].name for i in network.indices_of_type(node_type))
 
 
-def names_of_types(network, node_types):
-    names = []
-    for node_type in node_types:
-        names += names_of_type(network, node_type)
-    return names
+def via_choices(network):
+    """'Direct (no depot)' first, then every depot."""
+    return [DIRECT_LABEL] + names_of_type(network, "Depot")
 
 
-def route_actions_for(node_type):
-    """Which buttons a clicked node gets (D-033)."""
+def via_name(choice):
+    """Via selectbox value -> depot name, or None for a direct delivery."""
+    if choice is None or choice == DIRECT_LABEL:
+        return None
+    return choice
+
+
+def plan_field_for(node_type):
+    """Which Plan-panel field a clicked marker fills (D-044):
+    'source' (①), 'via' (②), 'target' (③) or None."""
     if node_type == "Supplier":
-        return ["from"]
-    if node_type in ("Branch", "Project site"):
-        return ["to"]
-    return []
+        return "source"
+    if node_type == "Depot":
+        return "via"
+    if node_type in DELIVERY_TYPES:
+        return "target"
+    return None
+
+
+def pick_default(choices, preferred):
+    """preferred if it is in choices, else the first choice (None if empty)."""
+    if preferred in choices:
+        return preferred
+    return choices[0] if choices else None
 
 
 # --------------------------------------------------------------
-# SECTION: Edges (matched by endpoints, never by object identity)
+# SECTION: Edges (matched by edge_id or endpoints, never identity)
 # --------------------------------------------------------------
 def edge_key(edge):
     """(smaller index, larger index). Contracted-only route edges are new
@@ -75,16 +82,6 @@ def edges_not_in(all_edges, chosen_edges):
     return [edge for edge in all_edges if edge_key(edge) not in chosen]
 
 
-def split_edges_by_visibility(network, edges, visible_types):
-    """(edges with both ends visible, the rest) for the node-type filter."""
-    shown, hidden = [], []
-    for edge in edges:
-        ends_visible = (network.nodes[edge.u].node_type in visible_types
-                        and network.nodes[edge.v].node_type in visible_types)
-        (shown if ends_visible else hidden).append(edge)
-    return shown, hidden
-
-
 def same_route(path_a, path_b):
     return list(path_a.node_indices) == list(path_b.node_indices)
 
@@ -97,8 +94,14 @@ def oriented_leg_points(shape, from_index, edge):
     return points
 
 
+def verified_counts(edge_records):
+    """(corridors with verified km, all corridors) from network.edges."""
+    verified = len([record for record in edge_records if record.verified])
+    return verified, len(edge_records)
+
+
 # --------------------------------------------------------------
-# SECTION: Kruskal slider (D-036)
+# SECTION: Kruskal slider (D-036, D-044)
 # --------------------------------------------------------------
 def kruskal_view(steps, step_count):
     """State of the map after `step_count` steps (0 = nothing yet).
@@ -107,6 +110,18 @@ def kruskal_view(steps, step_count):
     accepted = [step.edge for step in steps[:step_count] if step.accepted]
     current = steps[step_count - 1] if step_count > 0 else None
     return accepted, current
+
+
+# --------------------------------------------------------------
+# SECTION: Map view bounds
+# --------------------------------------------------------------
+def bounds_of(points):
+    """[(south, west), (north, east)] around (lat, lon) points, or None."""
+    if not points:
+        return None
+    lats = [float(point[0]) for point in points]
+    lons = [float(point[1]) for point in points]
+    return [(min(lats), min(lons)), (max(lats), max(lons))]
 
 
 # --------------------------------------------------------------
@@ -122,58 +137,88 @@ def mst_rows(graph, mst):
     return rows
 
 
-def path_leg_rows(graph, path):
-    """One row per leg in travel order, with the running total."""
+def leg_rows(graph, path, legs):
+    """One row per leg (legs = leg_breakdowns(path.edges, ...)), travel order."""
     rows = []
-    running = 0.0
     indices = path.node_indices
-    for leg in range(len(path.edges)):
-        edge = path.edges[leg]
-        running += edge.weight
-        rows.append({"Leg": leg + 1, "From": graph.name_of(indices[leg]),
-                     "To": graph.name_of(indices[leg + 1]),
-                     "km": round(edge.distance_km, 1), "₱/ton": round(edge.weight, 2),
-                     "Running ₱/ton": round(running, 2)})
+    for number in range(len(legs)):
+        leg = legs[number]
+        rows.append({"#": number + 1,
+                     "From → To": f"{graph.name_of(indices[number])} → "
+                                  f"{graph.name_of(indices[number + 1])}",
+                     "km": round(leg.distance_km, 1),
+                     "Fuel ₱": round(leg.fuel_cost, 2),
+                     "Other ₱": round(leg.other_cost, 2),
+                     "Subtotal ₱": round(leg.total_cost, 2)})
     return rows
 
 
-def supplier_ranking_rows(graph, ranking, order_tons, order_total_fn):
-    """Ranked suppliers from cheapest_supplier(); order total via order_total."""
+def contracted_csv_rows(mst_json):
+    """mst_to_json(...)['edges'] -> flat rows for the contracted-network CSV."""
     rows = []
-    rank = 1
-    for supplier_index, path in ranking:
-        rows.append({"Rank": rank, "Supplier": graph.name_of(supplier_index),
-                     "₱/ton": round(path.total_cost, 2),
-                     "km": round(path.total_distance_km, 1),
-                     "Legs": len(path.edges),
-                     "Order total ₱": order_total_fn(path, order_tons)})
-        rank += 1
+    for edge in mst_json["edges"]:
+        rows.append({"edge_id": edge.get("edge_id"), "from": edge["from"], "to": edge["to"],
+                     "distance_km": edge["distance_km"],
+                     "weight_php_per_ton": edge["weight_php_per_ton"]})
     return rows
 
 
 # --------------------------------------------------------------
-# SECTION: Overview KPI cards (D-032)
+# SECTION: Results (cost breakdown, supplier tip)
 # --------------------------------------------------------------
-def kpi_cards(kpis, diesel_price):
-    """(label, value, help) for the 8 Overview cards."""
+def breakdown_segments(breakdown):
+    """(label, amount text, value, colour) for the stacked cost bar."""
     return [
-        ("Nodes", str(kpis.node_count), "Suppliers, branches, depots and project sites"),
-        ("Corridors", str(kpis.corridor_count), "Road corridors between nodes"),
-        ("Cost of all corridors", f"{peso(kpis.all_corridors_cost)}/ton",
-         "Sum of every corridor's ₱/ton"),
-        ("Contracted network cost", f"{peso(kpis.contracted_cost)}/ton",
-         "Kruskal MST total"),
-        ("Savings", f"{peso(kpis.savings)} ({percent(kpis.savings_percent)})",
-         "All corridors minus contracted network"),
-        ("Average ₱/ton per corridor", f"{peso(kpis.average_cost_per_ton)}/ton",
-         "Mean corridor weight"),
-        ("Contracted network length", km(kpis.contracted_km), "Total km of the MST"),
-        ("Diesel price", f"{peso(diesel_price)}/L", "Current cost setting"),
+        ("Fuel", peso(breakdown.fuel_cost), breakdown.fuel_cost, FUEL_COLOR),
+        ("Driver & helper", peso(breakdown.driver_cost), breakdown.driver_cost, DRIVER_COLOR),
+        ("Tolls & fees", peso(breakdown.tolls_fees_cost), breakdown.tolls_fees_cost, TOLLS_COLOR),
+        ("Maintenance", peso(breakdown.maintenance_cost), breakdown.maintenance_cost,
+         MAINTENANCE_COLOR),
     ]
 
 
+def result_tiles(breakdown):
+    """(label, value) for the six result tiles."""
+    return [
+        ("Total cost", peso(breakdown.total_cost)),
+        ("Fuel", peso(breakdown.fuel_cost)),
+        ("Other costs", peso(breakdown.other_cost)),
+        ("Distance", km(breakdown.distance_km)),
+        ("Trips", str(breakdown.trips)),
+        ("₱ per ton", peso(breakdown.cost_per_ton)),
+    ]
+
+
+def supplier_tip(ranking, current_source):
+    """From cheapest_supplier(): (best supplier index, its path, current
+    supplier's path) when another supplier is strictly cheaper, else None."""
+    if not ranking:
+        return None
+    best_index, best_path = ranking[0]
+    current_path = None
+    for supplier_index, path in ranking:
+        if supplier_index == current_source:
+            current_path = path
+    if best_index == current_source or current_path is None:
+        return None
+    if best_path.total_cost >= current_path.total_cost:
+        return None
+    return best_index, best_path, current_path
+
+
+def comparison_callout_text(comparison):
+    """Callout under the tiles (₱/ton of the contracted-only route)."""
+    contracted = comparison.contracted_only
+    if same_route(comparison.cheapest, contracted):
+        return (f"Contracted corridors only: {peso(contracted.total_cost)}/ton — same route: "
+                "every leg is already a contracted corridor.")
+    return (f"Contracted corridors only: {peso(contracted.total_cost)}/ton "
+            f"(+{peso(comparison.extra_cost)}, +{percent(comparison.extra_percent)}) — "
+            "dashed dark line on the map.")
+
+
 # --------------------------------------------------------------
-# SECTION: Hash table view (D-024)
+# SECTION: Hash table view (D-024, D-044)
 # --------------------------------------------------------------
 def bucket_chains(lookup):
     """chains[b] = keys stored in bucket b, in chain order. Built only
@@ -194,7 +239,7 @@ def non_empty_bucket_rows(lookup, highlight_bucket=None):
         if chain:
             rows.append({"Bucket": index, "Chain length": len(chain),
                          "Keys (chain order)": " → ".join(chain),
-                         "Last lookup": "◀" if index == highlight_bucket else ""})
+                         "Last search": "◀" if index == highlight_bucket else ""})
     return rows
 
 
@@ -208,16 +253,27 @@ def bucket_summary(lookup):
             "collisions": len([length for length in lengths if length > 1])}
 
 
+def node_table_rows(network):
+    return [{"name": r.name, "node_type": r.node_type, "city": r.city, "province": r.province,
+             "lat": r.lat, "lon": r.lon, "materials": "; ".join(r.materials),
+             "stock_capacity_tons": r.stock_capacity_tons} for r in network.nodes]
+
+
+def edge_table_rows(network):
+    return [{"from_name": r.from_name, "to_name": r.to_name, "distance_km": r.distance_km,
+             "verified": r.verified} for r in network.edges]
+
+
 # --------------------------------------------------------------
 # SECTION: Self-test sample (main.py --selftest)
 # --------------------------------------------------------------
 def pick_sample_route(network, mst, compare_routes):
     """(supplier name, destination name, comparison). Prefers the first pair
     whose contracted-only route differs from the cheapest. Names resolved
-    through network.find() like the pages do."""
+    through network.find() like the page does."""
     first = None
     for supplier_name in names_of_type(network, "Supplier"):
-        for _label, node_type in DELIVERY_TYPES:
+        for node_type in DELIVERY_TYPES:
             for destination_name in names_of_type(network, node_type):
                 source = network.find(supplier_name).index
                 target = network.find(destination_name).index

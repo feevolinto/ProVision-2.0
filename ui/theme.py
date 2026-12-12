@@ -1,71 +1,89 @@
 # ==============================================================
 # Mindanao Construction Supply Network Mapping System
 # File:        ui/theme.py
-# Description: ProVision 2.0 branding: palette, node and line styles,
-#              map legend HTML, page header and footer HTML (D-034).
-#              Pure data and strings, no Streamlit import.
+# Description: ProVision 2.0 look (D-040): green workspace palette,
+#              node/line styles, global CSS, top bar, stat strip,
+#              legend, popups, stacked cost bar and bucket chart HTML.
+#              Palette and HTML builders are pure; only the render_*
+#              and inject_* functions import Streamlit (lazily, so
+#              main.py and the tests can use the rest without it).
 # Group members: Feevol Into
 # ==============================================================
 
 
 # --------------------------------------------------------------
-# SECTION: Branding and palette (D-034)
+# SECTION: Branding and palette (SPEC §8, prompt §3.3)
 # --------------------------------------------------------------
 APP_NAME = "ProVision 2.0"
-APP_SUBTITLE = "Mindanao Construction Supply Network Mapping System"
+APP_SUBTITLE_TOP = "Mindanao Construction Supply"
+APP_SUBTITLE_BOTTOM = "Network Mapping System"
+APP_SUBTITLE = f"{APP_SUBTITLE_TOP} {APP_SUBTITLE_BOTTOM}"
 FOOTER_TEXT = "CMSC 122 · Feevol Into"
+BRAND_GLYPH = "⬢"
 
-STEEL_BLUE = "#1F4E79"
-SAFETY_ORANGE = "#F28C28"
-LIGHT_STEEL = "#EEF3F8"
-TEXT_COLOR = "#1B2A3A"
-CORRIDOR_GREY = "#9AA5B1"
-BRANCH_GREEN = "#2E8B57"
-DEPOT_ORANGE = "#E07B00"
-PROJECT_RED = "#C0392B"
-REJECTED_RED = "#D62828"
+BG = "#F4F6F1"
+PANEL = "#E3EAE0"
+CARD = "#F7F9F5"
+BORDER = "#D6DDD2"
+WHITE = "#FFFFFF"
+INK = "#1E3326"
+TEXT = "#2B3A30"
+MUTED = "#5F6E63"
+PRIMARY = "#2F5D46"
+ACCENT = "#C8742F"
+
+SUPPLIER_COLOR = "#1F4D36"
+BRANCH_COLOR = "#5E8C6A"
+DEPOT_COLOR = "#A98A3C"
+PROJECT_COLOR = "#B5523B"
+CORRIDOR_COLOR = "#A9B5AA"
+REJECTED_COLOR = PROJECT_COLOR          # dashed terracotta (rejected Kruskal step)
+
+# Cost breakdown bar colours (fuel, driver, tolls, maintenance).
+FUEL_COLOR = PRIMARY
+DRIVER_COLOR = BRANCH_COLOR
+TOLLS_COLOR = DEPOT_COLOR
+MAINTENANCE_COLOR = PROJECT_COLOR
 
 NODE_TYPES = ["Supplier", "Branch", "Depot", "Project site"]
 
 
 # --------------------------------------------------------------
-# SECTION: Node styles (SPEC §8)
+# SECTION: Node and line styles (INTERFACES §11 map styles)
 # --------------------------------------------------------------
-# Font Awesome 6 icon names (folium loads FA 6.2, which has helmet-safety).
+# Font Awesome 6 names (folium loads FA 6, which has helmet-safety).
 NODE_STYLES = {
-    "Supplier": {"color": STEEL_BLUE, "icon": "industry"},
-    "Branch": {"color": BRANCH_GREEN, "icon": "store"},
-    "Depot": {"color": DEPOT_ORANGE, "icon": "warehouse"},
-    "Project site": {"color": PROJECT_RED, "icon": "helmet-safety"},
+    "Supplier": {"color": SUPPLIER_COLOR, "icon": "industry", "hint": "Set as supplier (①)"},
+    "Branch": {"color": BRANCH_COLOR, "icon": "store", "hint": "Set as destination (③)"},
+    "Depot": {"color": DEPOT_COLOR, "icon": "warehouse", "hint": "Set as via depot (②)"},
+    "Project site": {"color": PROJECT_COLOR, "icon": "helmet-safety",
+                     "hint": "Set as destination (③)"},
 }
-DEFAULT_NODE_STYLE = {"color": "#555555", "icon": "circle"}
+DEFAULT_NODE_STYLE = {"color": MUTED, "icon": "circle", "hint": ""}
 
 
 def node_style(node_type):
-    """Colour and icon for a node type; unknown types get a grey dot."""
+    """Colour, icon and click hint for a node type; unknown types get a grey dot."""
     return NODE_STYLES.get(node_type, DEFAULT_NODE_STYLE)
 
 
-# --------------------------------------------------------------
-# SECTION: Line styles (SPEC §8, D-036)
-# --------------------------------------------------------------
 CORRIDOR_STYLES = {
-    "all": {"color": CORRIDOR_GREY, "weight": 3, "opacity": 0.9},
-    "dimmed": {"color": CORRIDOR_GREY, "weight": 2, "opacity": 0.45},
-    "mst": {"color": STEEL_BLUE, "weight": 6, "opacity": 0.9},
-    "kruskal_current_ok": {"color": SAFETY_ORANGE, "weight": 8, "opacity": 1.0},
-    "kruskal_current_rejected": {"color": REJECTED_RED, "weight": 6, "opacity": 1.0,
+    "all": {"color": CORRIDOR_COLOR, "weight": 3, "opacity": 0.95},
+    "dimmed": {"color": CORRIDOR_COLOR, "weight": 2, "opacity": 0.4},
+    "mst": {"color": PRIMARY, "weight": 5, "opacity": 0.95},
+    "kruskal_current_ok": {"color": ACCENT, "weight": 8, "opacity": 1.0},
+    "kruskal_current_rejected": {"color": REJECTED_COLOR, "weight": 6, "opacity": 1.0,
                                  "dash_array": "8 8"},
 }
 
 ROUTE_STYLES = {
-    "route": {"color": SAFETY_ORANGE, "weight": 7, "opacity": 0.95},
-    "contracted": {"color": STEEL_BLUE, "weight": 5, "opacity": 0.9, "dash_array": "10 8"},
+    "route": {"color": ACCENT, "weight": 7, "opacity": 0.95},
+    "contracted": {"color": INK, "weight": 4, "opacity": 0.85, "dash_array": "10 8"},
 }
 
 
 def corridor_style(style):
-    """Style dict for add_corridors; raises ValueError for an unknown name."""
+    """Style dict for corridors; raises ValueError for an unknown name."""
     if style not in CORRIDOR_STYLES:
         raise ValueError(f"unknown corridor style: {style}")
     return CORRIDOR_STYLES[style]
@@ -78,11 +96,181 @@ def route_style(style):
 
 
 # --------------------------------------------------------------
-# SECTION: Legend HTML (drawn on the map)
+# SECTION: Global CSS (fonts, cards, inputs, laptop fit)
 # --------------------------------------------------------------
+# Web fonts are fetched by the browser via @import; Python makes no call.
+FONT_LINK = ("https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700"
+             "&family=Source+Sans+3:wght@400;600;700&display=swap")
+
+
+def global_css():
+    """One <style> block, no blank lines (a blank line would end a markdown
+    HTML block and print the rest as text). Injected with st.html."""
+    css = f"""
+@import url("{FONT_LINK}");
+html, body, [class*="css"], .stApp, .stMarkdown, input, textarea, button, select {{
+  font-family: "Source Sans 3", "Source Sans Pro", system-ui, sans-serif;
+}}
+.stApp {{ background: {BG}; color: {TEXT}; }}
+h1, h2, h3, h4, .pv-heading {{
+  font-family: "Inter Tight", "Source Sans 3", sans-serif; font-weight: 700;
+  letter-spacing: -0.02em; color: {INK};
+}}
+/* One page: no sidebar, no page nav, slim header */
+[data-testid="stSidebar"], [data-testid="stSidebarNav"], [data-testid="stSidebarCollapsedControl"],
+[data-testid="collapsedControl"] {{ display: none !important; }}
+header[data-testid="stHeader"] {{ background: transparent; height: 2.2rem; }}
+.block-container {{ padding-top: 1.2rem; padding-bottom: 1.5rem; max-width: 1480px; }}
+
+/* Cards and panels */
+.pv-card {{ background: {CARD}; border: 1px solid {BORDER}; border-radius: 14px; padding: 14px 18px; }}
+[data-testid="stVerticalBlockBorderWrapper"], [data-testid="stExpander"] details {{
+  border-color: {BORDER} !important; border-radius: 14px !important; background: {CARD};
+}}
+[data-testid="stMetric"] {{ background: {WHITE}; border: 1px solid {BORDER}; border-radius: 14px;
+  padding: 10px 14px; box-shadow: none; }}
+[data-testid="stMetricValue"] {{ font-family: "Inter Tight", sans-serif; font-weight: 700;
+  letter-spacing: -0.02em; color: {INK}; font-size: 1.55rem; }}
+[data-testid="stMetricLabel"] {{ color: {MUTED}; }}
+
+/* Inputs: white, 10px radius, about 44px tall */
+[data-baseweb="input"], [data-baseweb="select"] > div, [data-baseweb="base-input"] {{
+  background: {WHITE} !important; border-radius: 10px !important; min-height: 44px;
+}}
+[data-baseweb="input"] input {{ background: {WHITE} !important; }}
+
+/* Buttons: secondary white with border, primary green and large */
+.stButton > button, .stDownloadButton > button {{ border-radius: 10px; min-height: 44px;
+  border: 1px solid {BORDER}; background: {WHITE}; color: {TEXT}; font-weight: 600; }}
+.stButton > button[kind="primary"] {{ background: {PRIMARY}; border-color: {PRIMARY}; color: {WHITE};
+  font-size: 1.05rem; min-height: 48px; }}
+.stButton > button[kind="primary"]:hover {{ background: {INK}; border-color: {INK}; }}
+
+/* Section labels */
+.pv-label {{ font-size: 13px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+  color: {MUTED}; margin: 6px 0 6px 0; }}
+.pv-muted {{ color: {MUTED}; font-size: 0.92rem; }}
+.pv-arrow {{ color: {MUTED}; font-size: 1.8rem; text-align: center; padding-top: 2.6rem; }}
+
+/* Top bar and stat strip */
+.pv-brand {{ display: flex; align-items: center; gap: 12px; }}
+.pv-brand-name {{ font-family: "Inter Tight", sans-serif; font-weight: 700; letter-spacing: -0.02em;
+  font-size: 1.6rem; color: {INK}; line-height: 1.1; white-space: nowrap; }}
+.pv-brand-name .pv-glyph, .pv-brand-name .pv-version {{ color: {PRIMARY}; }}
+.pv-brand-sub {{ font-size: 0.82rem; color: {MUTED}; line-height: 1.2; }}
+.pv-strip {{ display: flex; flex-wrap: wrap; background: {PANEL}; border: 1px solid {BORDER};
+  border-radius: 14px; padding: 8px 6px; margin: 4px 0 12px 0; }}
+.pv-strip-item {{ padding: 2px 16px; border-right: 1px solid {BORDER}; color: {TEXT}; font-size: 0.95rem; }}
+.pv-strip-item:last-child {{ border-right: none; }}
+.pv-strip-item b {{ color: {INK}; }}
+
+/* Map card */
+.st-key-main_map_card, .st-key-kruskal_map_card {{ border: 1px solid {BORDER}; border-radius: 14px;
+  overflow: hidden; background: {WHITE}; }}
+.st-key-main_map_card iframe, .st-key-kruskal_map_card iframe {{ border-radius: 14px; }}
+
+/* Results */
+.pv-callout {{ background: {PANEL}; border-left: 5px solid {ACCENT}; border-radius: 10px;
+  padding: 12px 16px; color: {TEXT}; }}
+.pv-empty {{ background: {CARD}; border: 1px dashed {BORDER}; border-radius: 14px; padding: 26px;
+  text-align: center; color: {MUTED}; font-size: 1.02rem; }}
+.pv-bar {{ display: flex; height: 26px; border-radius: 8px; overflow: hidden; border: 1px solid {BORDER}; }}
+.pv-bar-legend {{ display: flex; flex-wrap: wrap; gap: 18px; margin-top: 8px; font-size: 0.92rem; }}
+.pv-swatch {{ display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px;
+  vertical-align: -1px; }}
+.pv-footer {{ margin-top: 28px; padding-top: 10px; border-top: 1px solid {BORDER}; font-size: 12px;
+  color: {MUTED}; text-align: center; }}
+
+/* Laptop fit (1366x768): plan cards two per row, shorter map */
+@media (max-width: 1200px) {{
+  .st-key-plan_cards [data-testid="stHorizontalBlock"] {{ flex-wrap: wrap; row-gap: 0.6rem; }}
+  .st-key-plan_cards [data-testid="stColumn"] {{ flex: 1 1 calc(50% - 1rem) !important;
+    min-width: calc(50% - 1rem) !important; }}
+  .st-key-plan_cards .pv-arrow {{ display: none; }}
+  .st-key-plan_cards [data-testid="stColumn"]:has(.pv-arrow) {{ display: none; }}
+  .st-key-main_map_card iframe {{ height: 460px !important; }}
+  .st-key-main_map_card [data-testid="stCustomComponentV1"] {{ height: 460px !important; }}
+}}
+"""
+    lines = [line for line in css.splitlines() if line.strip()]
+    return "<style>\n" + "\n".join(lines) + "\n</style>"
+
+
+# --------------------------------------------------------------
+# SECTION: Pure HTML builders
+# --------------------------------------------------------------
+def brand_html():
+    return (f'<div class="pv-brand"><div class="pv-brand-name">'
+            f'<span class="pv-glyph">{BRAND_GLYPH}</span> ProVision '
+            f'<span class="pv-version">2.0</span></div>'
+            f'<div class="pv-brand-sub">{APP_SUBTITLE_TOP}<br>{APP_SUBTITLE_BOTTOM}</div></div>')
+
+
+def section_label_html(text):
+    return f'<div class="pv-label">{text}</div>'
+
+
+def stat_strip_html(items):
+    """items: list of (bold value, rest of the text)."""
+    cells = [f'<div class="pv-strip-item"><b>{value}</b> {rest}</div>' for value, rest in items]
+    return '<div class="pv-strip">' + "".join(cells) + "</div>"
+
+
+def empty_state_html():
+    return ('<div class="pv-empty">Choose a supplier and a destination, '
+            'then press <b>Generate plan</b>.</div>')
+
+
+def callout_html(text):
+    return f'<div class="pv-callout">{text}</div>'
+
+
+def stacked_bar_html(segments):
+    """segments: list of (label, amount text, value, colour). One bar whose
+    widths are each value's share of the total, plus a legend with amounts."""
+    total = sum(value for _label, _amount, value, _color in segments)
+    parts, legend = [], []
+    for label, amount, value, color in segments:
+        share = (value / total * 100) if total > 0 else 0
+        parts.append(f'<div title="{label}: {amount}" '
+                     f'style="width:{share:.2f}%;background:{color};"></div>')
+        legend.append(f'<span><span class="pv-swatch" style="background:{color};"></span>'
+                      f'{label} <b>{amount}</b> <span class="pv-muted">({share:.0f}%)</span></span>')
+    return ('<div class="pv-bar">' + "".join(parts) + '</div><div class="pv-bar-legend">'
+            + "".join(legend) + "</div>")
+
+
+def pill_html(text):
+    return (f'<span style="display:inline-block;background:{PANEL};color:{INK};border-radius:999px;'
+            f'padding:1px 8px;margin:2px 3px 0 0;font-size:11px;">{text}</span>')
+
+
+def popup_html(name, node_type, city, province, materials, capacity_text):
+    """Marker popup, filled from the hash-table lookup of the hub (D-044)."""
+    style = node_style(node_type)
+    pills = "".join(pill_html(material) for material in materials)
+    return (f'<div style="font-family:Source Sans 3,sans-serif;color:{TEXT};min-width:190px;">'
+            f'<div style="font-weight:700;font-size:14px;color:{INK};">{name}</div>'
+            f'<div style="color:{style["color"]};font-weight:600;">{node_type}</div>'
+            f'<div style="color:{MUTED};">{city}, {province}</div>'
+            f'<div style="margin-top:4px;">{pills}</div>'
+            f'<div style="margin-top:4px;">Capacity: <b>{capacity_text}</b></div>'
+            f'<div style="margin-top:6px;color:{ACCENT};font-weight:600;">Click marker: '
+            f'{style["hint"]}</div></div>')
+
+
+def pin_html(node_type):
+    """Round coloured pin with a Font Awesome icon (DivIcon body)."""
+    style = node_style(node_type)
+    return (f'<div style="width:28px;height:28px;border-radius:50%;background:{style["color"]};'
+            f'border:2px solid {WHITE};box-shadow:0 1px 3px rgba(0,0,0,0.35);display:flex;'
+            f'align-items:center;justify-content:center;color:{WHITE};font-size:13px;">'
+            f'<i class="fa-solid fa-{style["icon"]}"></i></div>')
+
+
 def _legend_dot(color, label):
-    return (f'<div><span style="display:inline-block;width:12px;height:12px;'
-            f'border-radius:50%;background:{color};margin-right:6px;"></span>{label}</div>')
+    return (f'<div><span style="display:inline-block;width:11px;height:11px;border-radius:50%;'
+            f'background:{color};margin-right:6px;"></span>{label}</div>')
 
 
 def _legend_line(color, label, dashed=False):
@@ -92,35 +280,124 @@ def _legend_line(color, label, dashed=False):
             f'</span>{label}</div>')
 
 
-def legend_html():
-    """Fixed box in the map's bottom-left corner explaining colours."""
+def legend_html(layer="all"):
+    """Legend box in the map's bottom-left corner, rows for the layer shown."""
     rows = [_legend_dot(node_style(node_type)["color"], node_type) for node_type in NODE_TYPES]
-    rows += [
-        _legend_line(CORRIDOR_GREY, "Corridor"),
-        _legend_line(STEEL_BLUE, "Contracted (MST)"),
-        _legend_line(SAFETY_ORANGE, "Cheapest route"),
-        _legend_line(STEEL_BLUE, "Contracted-only route", dashed=True),
-    ]
-    return ('<div style="position:fixed;bottom:24px;left:24px;z-index:9999;'
-            f'background:white;border:1px solid {CORRIDOR_GREY};border-radius:6px;'
-            f'padding:8px 10px;font-size:12px;color:{TEXT_COLOR};'
-            'box-shadow:0 1px 4px rgba(0,0,0,0.2);">'
-            f'<b style="color:{STEEL_BLUE};">Legend</b>' + "".join(rows) + "</div>")
+    if layer == "contracted":
+        rows += [_legend_line(PRIMARY, "Contracted corridor (MST)"),
+                 _legend_line(CORRIDOR_COLOR, "Other corridor")]
+    elif layer == "route":
+        rows += [_legend_line(ACCENT, "Cheapest route"),
+                 _legend_line(INK, "Contracted-only route", dashed=True),
+                 _legend_line(CORRIDOR_COLOR, "Other corridor")]
+    elif layer == "kruskal":
+        rows += [_legend_line(PRIMARY, "Accepted so far"),
+                 _legend_line(ACCENT, "Current: added"),
+                 _legend_line(REJECTED_COLOR, "Current: rejected", dashed=True)]
+    else:
+        rows += [_legend_line(CORRIDOR_COLOR, "Road corridor")]
+    return ('<div style="position:fixed;bottom:22px;left:14px;z-index:9999;'
+            f'background:{WHITE};border:1px solid {BORDER};border-radius:12px;'
+            f'padding:8px 12px;font-size:12px;color:{TEXT};font-family:Source Sans 3,sans-serif;'
+            'box-shadow:0 1px 3px rgba(0,0,0,0.08);line-height:1.6;">'
+            f'<b style="color:{INK};">Legend</b>' + "".join(rows) + "</div>")
 
 
-# --------------------------------------------------------------
-# SECTION: Page header and footer HTML
-# --------------------------------------------------------------
-def header_html():
-    """Text-only logo: name in steel blue, orange accent bar, subtitle."""
-    return (f'<div style="border-left:6px solid {SAFETY_ORANGE};padding:4px 0 4px 14px;'
-            f'margin-bottom:8px;background:{LIGHT_STEEL};border-radius:4px;">'
-            f'<div style="font-size:30px;font-weight:700;color:{STEEL_BLUE};'
-            f'line-height:1.2;">{APP_NAME}</div>'
-            f'<div style="font-size:15px;color:{TEXT_COLOR};">{APP_SUBTITLE}</div></div>')
+def bucket_chart_html(lengths, highlight_bucket=None, bar_px=18):
+    """Vertical bar per bucket; chains longer than 1 (collisions) in ACCENT,
+    the last-searched bucket outlined."""
+    longest = max(lengths) if lengths else 1
+    longest = max(longest, 1)
+    bars = []
+    for index in range(len(lengths)):
+        length = lengths[index]
+        color = ACCENT if length > 1 else (PRIMARY if length == 1 else BORDER)
+        height = max(3, int(length / longest * 90))
+        outline = f"outline:2px solid {INK};" if index == highlight_bucket else ""
+        bars.append(f'<div title="bucket {index}: {length} key(s)" style="display:flex;'
+                    f'flex-direction:column;justify-content:flex-end;align-items:center;'
+                    f'width:{bar_px}px;"><div style="width:{bar_px - 4}px;height:{height}px;'
+                    f'background:{color};border-radius:3px 3px 0 0;{outline}"></div>'
+                    f'<div style="font-size:9px;color:{MUTED};">{index}</div></div>')
+    return ('<div style="display:flex;gap:2px;align-items:flex-end;height:112px;overflow-x:auto;'
+            f'padding:6px;background:{WHITE};border:1px solid {BORDER};border-radius:10px;">'
+            + "".join(bars) + "</div>"
+            + f'<div class="pv-bar-legend"><span><span class="pv-swatch" style="background:{PRIMARY};">'
+            f'</span>1 key</span><span><span class="pv-swatch" style="background:{ACCENT};"></span>'
+            f'collision (2+ keys)</span><span><span class="pv-swatch" style="background:{BORDER};">'
+            f'</span>empty</span></div>')
+
+
+def single_block_html(html):
+    """Drop blank lines so markdown keeps the whole string as one HTML block."""
+    return "\n".join(line for line in html.splitlines() if line.strip())
 
 
 def footer_html():
-    return (f'<div style="margin-top:28px;padding-top:8px;border-top:1px solid {LIGHT_STEEL};'
-            f'font-size:12px;color:{CORRIDOR_GREY};text-align:center;">'
-            f'{APP_NAME} · {FOOTER_TEXT}</div>')
+    return f'<div class="pv-footer">{APP_NAME} · {FOOTER_TEXT}</div>'
+
+
+# --------------------------------------------------------------
+# SECTION: Streamlit renderers (Streamlit imported here only)
+# --------------------------------------------------------------
+def inject_global_css():
+    """st.html applies a style-only block without taking layout space and
+    never runs it through the markdown parser (fix for CSS shown as text)."""
+    import streamlit as st
+    if hasattr(st, "html"):
+        st.html(global_css())
+    else:
+        st.markdown(global_css(), unsafe_allow_html=True)
+
+
+def section_label(text):
+    import streamlit as st
+    st.markdown(section_label_html(text), unsafe_allow_html=True)
+
+
+def render_html(html):
+    """Raw HTML via markdown; blank lines are stripped so the block stays HTML."""
+    import streamlit as st
+    st.markdown(single_block_html(html), unsafe_allow_html=True)
+
+
+def render_table(rows):
+    """st.dataframe of rows; peso/km columns are shown with the same text as
+    the metric tiles (Styler keeps the numbers, so sorting stays numeric)."""
+    import pandas as pd
+    import streamlit as st
+    from ui.formatters import column_formatters
+    frame = pd.DataFrame(rows)
+    formats = column_formatters(list(frame.columns))
+    st.dataframe(frame.style.format(formats) if formats else frame, hide_index=True,
+                 width="stretch")
+
+
+def render_footer():
+    render_html(footer_html())
+
+
+def render_top_bar():
+    """Brand, hub search (hash table, D-044) and layer selector."""
+    import streamlit as st
+    from ui import state
+    from ui.logic import LAYERS, layer_label
+
+    brand_column, search_column, layer_column = st.columns([3.2, 3.2, 3.6],
+                                                           vertical_alignment="center")
+    with brand_column:
+        render_html(brand_html())
+    with search_column:
+        st.text_input("Find a hub", key=state.KEY_SEARCH, placeholder="🔍 Find a hub…",
+                      on_change=state.run_search, label_visibility="collapsed")
+        result = st.session_state.get(state.KEY_SEARCH_RESULT)
+        if result:
+            st.caption(result[0])
+    with layer_column:
+        options = [key for key, _label in LAYERS]
+        if hasattr(st, "segmented_control"):
+            st.segmented_control("Layers", options, key=state.KEY_LAYER, format_func=layer_label,
+                                 selection_mode="single", label_visibility="collapsed")
+        else:
+            st.radio("Layers", options, key=state.KEY_LAYER, format_func=layer_label,
+                     horizontal=True, label_visibility="collapsed")

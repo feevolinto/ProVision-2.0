@@ -21,7 +21,7 @@ Read these before doing anything else:
 
 1. **Rules are split by layer** (enforced by `scripts/check_restrictions.py`):
    - **Core — `src/*.py`, `main.py`:** Python 3.10+ standard library only (`csv`, `json`, `math`, `os`, `sys`, `unittest`, `dataclasses`, `typing`, `argparse`). Forbidden: `networkx`, `igraph`, `scipy`, `numpy`, `heapq`, `queue`, `graphlib`, `collections`, any UI library, any network library, `tools`.
-   - **UI — `streamlit_app.py`, `app_pages/*.py`, `ui/*.py`:** may also use `streamlit`, `folium`, `streamlit_folium`, `branca`, `pandas`. Must NOT use any graph, hashing, shortest-path, MST or routing library and must NOT make network calls (forbidden: `networkx`, `igraph`, `scipy`, `heapq`, `queue`, `graphlib`, `osmnx`, `routingpy`, `openrouteservice`, `polyline`, `requests`, `urllib`, `httpx`, `sklearn`, `tools`). The UI only calls the core and draws results.
+   - **UI — `streamlit_app.py`, `ui/*.py`:** may also use `streamlit`, `folium`, `streamlit_folium`, `branca`, `pandas`. Must NOT use any graph, hashing, shortest-path, MST or routing library and must NOT make network calls (forbidden: `networkx`, `igraph`, `scipy`, `heapq`, `queue`, `graphlib`, `osmnx`, `routingpy`, `openrouteservice`, `polyline`, `requests`, `urllib`, `httpx`, `sklearn`, `tools`). The UI only calls the core and draws results.
    - **Tools — `tools/*.py`:** data-prep scripts run by hand; may use `urllib`; never imported by any other layer.
    - UI libraries are pinned in `requirements.txt` and installed in `.venv/`. Confirm them with the instructor.
 2. **Forbidden imports anywhere in `src/`:** see the core list above.
@@ -36,7 +36,7 @@ Read these before doing anything else:
 | `project-manager` | Logs decisions, keeps SPEC/INTERFACES/TASKS current, writes change briefs, gives status. Writes no code. | `docs/*` |
 | `dev-core` | Data files, loading, cost model, hash table, graph, network builder, serializers, road-shape fetch tool | `data/*`, `src/data_loader.py`, `src/cost_model.py`, `src/hash_table.py`, `src/graph.py`, `src/network.py`, `src/serializers.py`, `tools/fetch_road_geometry.py`, matching tests (incl. `tests/test_corridor_shapes.py`) |
 | `dev-algorithms` | Union-find, Kruskal, min-heap, Dijkstra, route services, KPIs | `src/union_find.py`, `src/kruskal.py`, `src/min_heap.py`, `src/dijkstra.py`, `src/routing.py`, `src/metrics.py`, matching tests, `tests/fake_graph.py` |
-| `dev-ui` | Streamlit dashboard, Leaflet map, pages, session state, theming, `--selftest` CLI | `streamlit_app.py`, `app_pages/*.py`, `ui/*.py`, `main.py`, `tests/test_ui_logic.py`, `tests/test_app_pages.py` |
+| `dev-ui` | Streamlit dashboard, Leaflet map, pages, session state, theming, `--selftest` CLI | `streamlit_app.py`, `ui/*.py`, `main.py`, `tests/test_ui_logic.py`, `tests/test_app_pages.py` |
 
 `src/__init__.py`, `tests/__init__.py`, `scripts/*`, `.vscode/*`, `.gitignore`, `requirements.txt`, `.streamlit/*`, `README.md`, `CLAUDE.md` and all git operations belong to the Lead. `src/serializers.py` belongs to `dev-core`.
 
@@ -137,7 +137,7 @@ The web front end (Streamlit) reuses the core unchanged. These rules are now in 
 1. **No shared-state mutation for "what-if" changes.** Changing cost settings creates a new weighted network (`Network.reweighted(config)`); the cached base network is never edited.
 2. **UI-facing results go through `src/serializers.py`** where plain data is needed (plain dicts/lists of str/float/int/bool). The algorithm files themselves still use no dict/set.
 3. **Only `data_loader.py` touches data files** (CSV, JSON, GeoJSON). The app never calls a routing service at runtime; `tools/fetch_road_geometry.py` is run by hand to produce `data/corridor_shapes.geojson`.
-4. **`src/` modules never import UI libraries.** Only `streamlit_app.py`, `app_pages/` and `ui/` may import `streamlit`/`folium`/`streamlit_folium`/`branca`/`pandas`.
+4. **`src/` modules never import UI libraries.** Only `streamlit_app.py` and `ui/` may import `streamlit`/`folium`/`streamlit_folium`/`branca`/`pandas`.
 5. The UI never computes paths, spanning trees or hashes: it calls `build_network`, `network.find`, `network.reweighted`, `kruskal_mst`, `compare_routes`, `cheapest_supplier`, `order_total`, `compute_kpis` and draws the results. Every node name typed, selected or clicked is resolved through `network.find()`.
 
 ## 7. Pivot history

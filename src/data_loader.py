@@ -1,13 +1,15 @@
 # ==============================================================
 # Mindanao Construction Supply Network Mapping System
 # File:        src/data_loader.py
-# Description: Reads nodes.csv, edges.csv, config.json and
-#              corridor_shapes.geojson into plain record objects.
+# Description: Reads nodes.csv, edges.csv, config.json (rates and
+#              truck types, D-042) and corridor_shapes.geojson into
+#              plain record objects.
 #              The only module in src/ that opens files.
 # Group members: Feevol Into
 # ==============================================================
 
 import csv
+import dataclasses
 import json
 import os
 from dataclasses import dataclass, field
@@ -26,8 +28,11 @@ VALID_NODE_TYPES = ["Supplier", "Branch", "Depot", "Project site"]
 NODE_COLUMNS = ["name", "node_type", "city", "province", "lat", "lon",
                 "materials", "stock_capacity_tons"]
 EDGE_COLUMNS = ["from_name", "to_name", "distance_km", "verified"]
-CONFIG_KEYS = ["diesel_price_php_per_liter", "truck_km_per_liter",
-               "other_cost_php_per_km", "payload_tons"]
+# Numeric rate keys in config.json (D-042). Truck km/L and payload come from
+# the "truck_types" list instead, via "default_truck".
+CONFIG_RATE_KEYS = ["diesel_price_php_per_liter", "driver_php_per_km",
+                    "tolls_fees_php_per_km", "maintenance_php_per_km"]
+TRUCK_NUMBER_KEYS = ["payload_tons", "km_per_liter"]
 
 
 @dataclass
@@ -62,12 +67,33 @@ class CorridorShape:
     source_km: float = None    # OSRM road km, for comparison only
 
 
-@dataclass
-class CostConfig:
-    diesel_price_php_per_liter: float
-    truck_km_per_liter: float
-    other_cost_php_per_km: float
+@dataclass(frozen=True)
+class TruckType:
+    """One truck option from config.json (D-042)."""
+    name: str
     payload_tons: float
+    km_per_liter: float
+
+
+@dataclass(frozen=True)
+class CostConfig:
+    """Every rate the cost model needs. Frozen (immutable and hashable) so
+    the UI can cache results per config, and so a what-if change always
+    makes a NEW config instead of editing a shared one (D-018)."""
+    diesel_price_php_per_liter: float
+    truck_km_per_liter: float          # from the chosen TruckType
+    payload_tons: float                # from the chosen TruckType
+    driver_php_per_km: float           # driver & helper
+    tolls_fees_php_per_km: float
+    maintenance_php_per_km: float
+    truck_name: str = ""               # name of the TruckType used
+
+    @property
+    def other_cost_php_per_km(self):
+        """Non-fuel ₱/km = driver + tolls/fees + maintenance (D-042).
+        Read-only, so the ₱/ton formula (D-004) keeps using one number."""
+        return (self.driver_php_per_km + self.tolls_fees_php_per_km
+                + self.maintenance_php_per_km)
 
 
 # --------------------------------------------------------------
@@ -193,8 +219,9 @@ def load_edges(path):
     return edges
 
 
-def load_config(path):
-    """Read config.json into a CostConfig. Keys starting with '_' are notes."""
+def _read_config_json(path):
+    """Open config.json and return its top-level dict (shared by
+    load_config and load_truck_types so both report errors the same way)."""
     file_name = os.path.basename(path)
     if not os.path.isfile(path):
         raise DataError(f"{file_name}: file not found ({path})")
@@ -206,19 +233,95 @@ def load_config(path):
                             f"({error.msg})") from None
     if not isinstance(raw, dict):
         raise DataError(f"{file_name}: top level must be a JSON object")
+    return raw
 
-    numbers = []
-    for key in CONFIG_KEYS:
+
+def _positive_number(value, label, file_name):
+    """Check one config value is a positive number and return it as float."""
+    # bool is a subclass of int in Python, so reject it explicitly.
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise DataError(f"{file_name}: '{label}' must be a number, got {value!r}")
+    if value <= 0:
+        raise DataError(f"{file_name}: '{label}' must be positive, got {value}")
+    return float(value)
+
+
+def _parse_truck_types(raw, file_name):
+    """Validate the "truck_types" list and "default_truck" (D-042).
+    Returns (trucks in file order, the default TruckType)."""
+    entries = raw.get("truck_types")
+    if not isinstance(entries, list) or not entries:
+        raise DataError(f"{file_name}: 'truck_types' must be a non-empty list")
+    trucks = []
+    for position, entry in enumerate(entries, start=1):
+        where = f"truck_types[{position}]"
+        if not isinstance(entry, dict):
+            raise DataError(f"{file_name}: {where} must be an object")
+        name = entry.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise DataError(f"{file_name}: {where} needs a 'name'")
+        name = name.strip()
+        for truck in trucks:
+            if truck.name == name:
+                raise DataError(f"{file_name}: duplicate truck name '{name}'")
+        numbers = []
+        for key in TRUCK_NUMBER_KEYS:
+            if key not in entry:
+                raise DataError(f"{file_name}: {where} missing key '{key}'")
+            numbers.append(_positive_number(entry[key], f"{where}.{key}", file_name))
+        trucks.append(TruckType(name=name, payload_tons=numbers[0],
+                                km_per_liter=numbers[1]))
+
+    default_name = raw.get("default_truck")
+    for truck in trucks:
+        if truck.name == default_name:
+            return trucks, truck
+    raise DataError(f"{file_name}: 'default_truck' {default_name!r} is not "
+                    f"in truck_types")
+
+
+def load_config(path):
+    """Read config.json into a CostConfig. Keys starting with '_' are notes.
+    km/L and payload come from the truck named by "default_truck" (D-042)."""
+    file_name = os.path.basename(path)
+    raw = _read_config_json(path)
+    rates = []
+    for key in CONFIG_RATE_KEYS:
         if key not in raw:
-            raise DataError(f"{file_name}: missing key '{key}'")
-        value = raw[key]
-        # bool is a subclass of int in Python, so reject it explicitly.
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise DataError(f"{file_name}: '{key}' must be a number, got {value!r}")
-        if value <= 0:
-            raise DataError(f"{file_name}: '{key}' must be positive, got {value}")
-        numbers.append(float(value))
-    return CostConfig(*numbers)
+            hint = ""
+            if "other_cost_php_per_km" in raw:
+                # Old single-rate file (before D-042): say what replaced it.
+                hint = (" ('other_cost_php_per_km' was split into driver_php_per_km, "
+                        "tolls_fees_php_per_km and maintenance_php_per_km)")
+            raise DataError(f"{file_name}: missing key '{key}'{hint}")
+        rates.append(_positive_number(raw[key], key, file_name))
+    _trucks, default_truck = _parse_truck_types(raw, file_name)
+    return CostConfig(
+        diesel_price_php_per_liter=rates[0],
+        truck_km_per_liter=default_truck.km_per_liter,
+        payload_tons=default_truck.payload_tons,
+        driver_php_per_km=rates[1],
+        tolls_fees_php_per_km=rates[2],
+        maintenance_php_per_km=rates[3],
+        truck_name=default_truck.name,
+    )
+
+
+def load_truck_types(path):
+    """Read the "truck_types" list from config.json, in file order (D-042).
+    DataError if it is empty, a name repeats, a value is not positive, or
+    "default_truck" names no truck in the list."""
+    file_name = os.path.basename(path)
+    trucks, _default = _parse_truck_types(_read_config_json(path), file_name)
+    return trucks
+
+
+def config_for_truck(config, truck):
+    """Return a NEW CostConfig with this truck's km/L, payload and name;
+    every rate is kept. The input config is never changed (D-018)."""
+    return dataclasses.replace(config, truck_km_per_liter=truck.km_per_liter,
+                               payload_tons=truck.payload_tons,
+                               truck_name=truck.name)
 
 
 def load_corridor_shapes(path):

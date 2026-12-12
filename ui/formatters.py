@@ -2,8 +2,9 @@
 # Mindanao Construction Supply Network Mapping System
 # File:        ui/formatters.py
 # Description: Pure text formatting for money, distance, percent and
-#              tons, plus the corridor tooltip and Kruskal caption.
-#              No Streamlit import (also used by main.py --selftest).
+#              tons, plus the corridor tooltip, Kruskal caption, truck
+#              text and search messages. Standard library only (also
+#              used by main.py --selftest).
 # Group members: Feevol Into
 # ==============================================================
 
@@ -51,3 +52,54 @@ def comparison_text(contracted_cost, extra_cost, extra_percent):
     """'Contracted corridors only: ₱X/ton (+₱Y, +Z%)' (SPEC §6.3)."""
     return (f"Contracted corridors only: {peso(contracted_cost)}/ton "
             f"(+{peso(extra_cost)}, +{percent(extra_percent)})")
+
+
+# --------------------------------------------------------------
+# SECTION: Plan panel and search text (D-040, D-042, D-044)
+# --------------------------------------------------------------
+def number_text(value):
+    """15.0 -> '15', 3.5 -> '3.5' (no trailing zeros)."""
+    return f"{value:,.2f}".rstrip("0").rstrip(".")
+
+
+def truck_text(payload_tons, km_per_liter):
+    """'15 t · 3.5 km/L' (muted text next to the truck picker)."""
+    return f"{number_text(payload_tons)} t · {number_text(km_per_liter)} km/L"
+
+
+def search_hit_text(name, bucket_index, chain_position):
+    return f"{name}: found in bucket {bucket_index}, position {chain_position}"
+
+
+def search_miss_text(query):
+    return f"No hub named \"{query.strip()}\""
+
+
+# --------------------------------------------------------------
+# SECTION: Table columns (same text as the metric tiles)
+# --------------------------------------------------------------
+KM_COLUMNS = ("km", "distance_km")
+PLAIN_NUMBER_COLUMNS = ("stock_capacity_tons",)
+
+
+def column_formatter(column):
+    """Formatter for one table column, or None to show it as is:
+    '... ₱' / '₱/ton' / weight_php_per_ton -> peso, km columns -> km,
+    capacity -> number_text."""
+    if "₱" in column or column.startswith("weight_php"):
+        return peso
+    if column in KM_COLUMNS:
+        return km
+    if column in PLAIN_NUMBER_COLUMNS:
+        return number_text
+    return None
+
+
+def column_formatters(columns):
+    """{column: formatter} for the columns that need one (for Styler.format)."""
+    formats = {}
+    for column in columns:
+        formatter = column_formatter(column)
+        if formatter is not None:
+            formats[column] = formatter
+    return formats

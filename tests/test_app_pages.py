@@ -1,9 +1,11 @@
 # ==============================================================
 # Mindanao Construction Supply Network Mapping System
 # File:        tests/test_app_pages.py
-# Description: Every dashboard page runs under Streamlit's AppTest
-#              with no exception, plus the key interactions: node
-#              details, route prefill, lookup, slider, settings.
+# Description: The single-page planner (D-040) runs under Streamlit's
+#              AppTest with no exception, plus the key interactions:
+#              Generate with defaults, hub search through the hash
+#              table, "Use it" supplier swap, rates apply on Generate,
+#              via depot, Kruskal slider.
 # Group members: Feevol Into
 # ==============================================================
 
@@ -16,22 +18,16 @@ HAS_STREAMLIT = (importlib.util.find_spec("streamlit") is not None
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_FILE = os.path.join(PROJECT_ROOT, "streamlit_app.py")
-PAGES = ["overview", "network_map", "contracted", "route_planner", "node_lookup", "settings"]
 TIMEOUT_SECONDS = 60
 
 
 # --------------------------------------------------------------
 # SECTION: Helpers
 # --------------------------------------------------------------
-def open_page(page, session=None):
-    """Run the app, then switch to `page` (session values set first)."""
+def open_app():
     from streamlit.testing.v1 import AppTest
     app = AppTest.from_file(APP_FILE, default_timeout=TIMEOUT_SECONDS)
-    for key, value in (session or {}).items():
-        app.session_state[key] = value
     app.run()
-    if page != "overview":
-        app.switch_page(f"app_pages/{page}.py").run()
     return app
 
 
@@ -50,7 +46,7 @@ def metric_values(app):
 # SECTION: Tests
 # --------------------------------------------------------------
 @unittest.skipUnless(HAS_STREAMLIT, "streamlit not installed (use .venv/bin/python)")
-class AppPageTests(unittest.TestCase):
+class SinglePageTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls._old_cwd = os.getcwd()
@@ -63,101 +59,105 @@ class AppPageTests(unittest.TestCase):
     def assertNoException(self, app):
         self.assertEqual([element.value for element in app.exception], [])
 
-    def test_every_page_runs(self):
-        for page in PAGES:
-            with self.subTest(page=page):
-                app = open_page(page)
-                self.assertNoException(app)
-                text = all_text(app)
-                self.assertIn("ProVision 2.0", text)
-                self.assertIn("CMSC 122 · Feevol Into", text)
-
-    def test_overview_kpis_match_selftest_numbers(self):
-        app = open_page("overview")
-        values = metric_values(app)
-        self.assertEqual(values["Nodes"], "15")
-        self.assertEqual(values["Corridors"], "22")
-        self.assertEqual(values["Contracted network cost"], "₱5,071.21/ton")
-        self.assertEqual(values["Diesel price"], "₱60.00/L")
-
-    def test_network_map_details_for_selected_node(self):
-        app = open_page("network_map", {"selected_node": "Davao Main Supply"})
+    def generate(self, app):
+        app.button(key="generate_plan").click().run()
         self.assertNoException(app)
-        self.assertIn("Davao Main Supply", all_text(app))
-        labels = [button.label for button in app.button]
-        self.assertIn("Route from here", labels)
-        self.assertNotIn("Route to here", labels)
+        return metric_values(app)
 
-    def test_route_from_here_prefills_planner(self):
-        app = open_page("network_map", {"selected_node": "Mati Project Site"})
-        app.button(key="map_details_to").click().run()
+    def test_page_loads_with_empty_state(self):
+        app = open_app()
         self.assertNoException(app)
-        self.assertEqual(app.session_state["rp_destination"], "Mati Project Site")
-        self.assertEqual(app.session_state["rp_delivery"], "Project site")
-        self.assertIn("Cost per ton", metric_values(app))
+        text = all_text(app)
+        self.assertIn("ProVision", text)
+        self.assertIn("CMSC 122 · Feevol Into", text)
+        self.assertIn("15 hubs · 22 corridors", text)
+        self.assertIn("₱5,071.21/ton", text)              # contracted network in the stat strip
+        self.assertIn("Choose a supplier and a destination", text)
+        self.assertNotIn("Total cost", metric_values(app))
+        self.assertEqual(app.selectbox(key="plan_source").value, "Davao Main Supply")
+        self.assertEqual(app.selectbox(key="plan_target").value, "Butuan Branch")
+        self.assertEqual(app.number_input(key="plan_tons").value, 20.0)
 
-    def test_route_planner_find_and_compare(self):
-        app = open_page("route_planner")
-        app.selectbox(key="rp_supplier").select("Cagayan de Oro Supply Hub")
-        app.radio(key="rp_delivery").set_value("Branch restock").run()
-        app.selectbox(key="rp_destination").select("Koronadal Branch")
-        app.number_input(key="rp_tons").set_value(10.0)
-        app.button(key="rp_find").click().run()
-        self.assertNoException(app)
-        values = metric_values(app)
-        self.assertEqual(values["Cost per ton"], "₱1,334.53/ton")
-        self.assertEqual(values["Order total (10 tons)"], "₱13,345.30")
-        self.assertIn("Contracted corridors only: ₱1,727.87/ton (+₱393.34, +29.5%)", all_text(app))
-        # Tab 2: cheapest supplier for Koronadal Branch.
-        app.selectbox(key="cs_destination").select("Koronadal Branch").run()
-        self.assertNoException(app)
-        self.assertIn("**General Santos Supply Yard** at ₱154.52/ton", all_text(app))
+    def test_generate_with_defaults_produces_results(self):
+        app = open_app()
+        values = self.generate(app)
+        self.assertEqual(values["Total cost"], "₱25,285.71")
+        self.assertEqual(values["Fuel"], "₱10,285.71")
+        self.assertEqual(values["Other costs"], "₱15,000.00")
+        self.assertEqual(values["Distance"], "300.0 km")
+        self.assertEqual(values["Trips"], "2")
+        self.assertEqual(values["₱ per ton"], "₱1,264.29")
+        self.assertEqual(app.session_state["map_layer"], "route")
+        text = all_text(app)
+        self.assertIn("Contracted corridors only", text)
+        self.assertIn("Driver", text)                       # stacked-bar legend
+        self.assertNotIn("Choose a supplier and a destination", text)
 
-    def test_lookup_is_case_and_space_insensitive_and_takes_cities(self):
-        app = open_page("node_lookup")
+    def test_search_goes_through_the_hash_table(self):
+        app = open_app()
+        app.text_input(key="hub_search").input("  davao MAIN supply ").run()
         self.assertNoException(app)
-        values = metric_values(app)
-        self.assertEqual(values["Matched key"], "facility name")     # "  davao MAIN supply "
-        self.assertIn("Davao Main Supply", all_text(app))
-        app.text_input(key="lookup_query").input("cagayan DE oro").run()
-        values = metric_values(app)
-        self.assertEqual(values["Matched key"], "city")
-        self.assertIn("Cagayan de Oro Supply Hub", all_text(app))
-        app.text_input(key="lookup_query").input("Atlantis").run()
-        self.assertIn('No node found for "Atlantis"', all_text(app))
-
-    def test_lookup_hash_view_counts(self):
-        app = open_page("node_lookup")
-        values = metric_values(app)
+        self.assertEqual(app.session_state["focus_hub"], "Davao Main Supply")
         from src.network import build_network
-        lookup = build_network("data").lookup
-        self.assertEqual(values["Capacity (buckets)"], str(lookup.capacity()))
-        self.assertEqual(values["Keys stored"], str(lookup.size()))
-
-    def test_kruskal_slider_end_and_start(self):
-        app = open_page("contracted")
+        bucket, position = build_network("data").lookup.locate("  davao MAIN supply ")
+        expected = f"found in bucket {bucket}, position {position}"
+        self.assertIn(expected, all_text(app))
+        self.assertTrue(any(expected in toast.value for toast in app.toast))
+        app.text_input(key="hub_search").input("Atlantis").run()
         self.assertNoException(app)
+        self.assertIn('No hub named "Atlantis"', all_text(app))
+
+    def test_use_it_swaps_supplier_and_regenerates(self):
+        app = open_app()
+        app.selectbox(key="plan_source").select("Cagayan de Oro Supply Hub")
+        app.selectbox(key="plan_target").select("Koronadal Branch")
+        self.generate(app)
+        self.assertIn("Contracted corridors only: ₱1,727.87/ton (+₱393.34, +29.5%)",
+                      all_text(app))
+        self.assertIn("General Santos Supply Yard", all_text(app))
+        before = metric_values(app)["Total cost"]
+        app.button(key="use_supplier").click().run()
+        self.assertNoException(app)
+        self.assertEqual(app.session_state["plan_source"], "General Santos Supply Yard")
+        self.assertEqual(app.session_state["generated_plan"]["source"],
+                         "General Santos Supply Yard")
+        self.assertNotEqual(metric_values(app)["Total cost"], before)
+        self.assertEqual([b for b in app.button if b.key == "use_supplier"], [])  # no tip now
+
+    def test_rates_apply_only_on_generate(self):
+        app = open_app()
+        app.number_input(key="rate_diesel").set_value(80.0).run()
+        self.assertNoException(app)
+        self.assertIn("₱60.00/L", all_text(app))            # unchanged until Generate
+        self.generate(app)
+        self.assertIn("₱80.00/L", all_text(app))
+        app.button(key="reset_rates").click().run()
+        self.assertEqual(app.number_input(key="rate_diesel").value, 60.0)
+
+    def test_truck_and_via_depot(self):
+        app = open_app()
+        app.selectbox(key="rate_truck").select("Trailer")
+        app.selectbox(key="plan_via").select("Valencia Depot")
+        values = self.generate(app)
+        self.assertEqual(values["Trips"], "1")              # 20 t fits one 25 t trailer
+        self.assertIn("Valencia Depot", all_text(app))
+        app.radio(key="plan_delivery").set_value("Project site").run()
+        self.assertNoException(app)
+        self.assertIn("Project Site", app.selectbox(key="plan_target").value)
+
+    def test_kruskal_slider_and_hash_view(self):
+        app = open_app()
         slider = app.slider(key="kruskal_step")
-        self.assertEqual(slider.value, slider.max)                    # end = full MST
+        self.assertEqual(slider.value, slider.max)          # end = full MST
         self.assertIn("14 of 14 contracted corridors", all_text(app))
         slider.set_value(1).run()
-        self.assertIn("Step 1:", all_text(app))
-        self.assertIn("added", all_text(app))
-
-    def test_settings_recompute_changes_overview(self):
-        app = open_page("settings")
-        app.number_input(key="set_diesel").set_value(80.0)
-        app.get("form_submit_button")[0].click().run()
         self.assertNoException(app)
-        self.assertIn("Contracted cost after", metric_values(app))
-        app.switch_page("app_pages/overview.py").run()
+        self.assertIn("Step 1:", all_text(app))
+        from src.network import build_network
+        lookup = build_network("data").lookup
         values = metric_values(app)
-        self.assertEqual(values["Diesel price"], "₱80.00/L")
-        self.assertNotEqual(values["Contracted network cost"], "₱5,071.21/ton")
-        app.switch_page("app_pages/settings.py").run()
-        app.button(key="settings_reset").click().run()
-        app.switch_page("app_pages/overview.py").run()
-        self.assertEqual(metric_values(app)["Diesel price"], "₱60.00/L")
+        self.assertEqual(values["Capacity (buckets)"], str(lookup.capacity()))
+        self.assertEqual(values["Keys stored"], str(lookup.size()))
 
 
 if __name__ == "__main__":

@@ -1,8 +1,9 @@
 # ==============================================================
 # Mindanao Construction Supply Network Mapping System
 # File:        src/serializers.py
-# Description: Turns nodes, edges, MST, path and route results into
-#              plain JSON-ready dicts/lists for a future web front end (D-018).
+# Description: Turns nodes, edges, MST, path and route results, and
+#              the delivery plan with its cost breakdown (D-042), into
+#              plain JSON-ready dicts/lists (D-018).
 # Group members: Feevol Into
 # ==============================================================
 
@@ -10,6 +11,8 @@
 # It reads algorithm results only through attributes, so it never imports
 # src.kruskal / src.dijkstra / src.routing at runtime (INTERFACES §5a).
 # Every number is converted with float()/int() so json.dumps always works.
+
+from src.cost_model import cost_breakdown, leg_breakdowns
 
 
 # --------------------------------------------------------------
@@ -53,11 +56,16 @@ def _edges_to_json(graph, edges, network=None):
 
 
 def _config_to_json(config):
+    """Every rate, the truck used, and the derived other ₱/km (D-042)."""
     return {
         "diesel_price_php_per_liter": float(config.diesel_price_php_per_liter),
+        "truck_name": str(config.truck_name),
         "truck_km_per_liter": float(config.truck_km_per_liter),
-        "other_cost_php_per_km": float(config.other_cost_php_per_km),
         "payload_tons": float(config.payload_tons),
+        "driver_php_per_km": float(config.driver_php_per_km),
+        "tolls_fees_php_per_km": float(config.tolls_fees_php_per_km),
+        "maintenance_php_per_km": float(config.maintenance_php_per_km),
+        "other_cost_php_per_km": float(config.other_cost_php_per_km),
     }
 
 
@@ -144,3 +152,68 @@ def lookup_to_json(network, name):
     result["chain_position"] = int(chain_position)
     result["capacity"] = int(network.lookup.capacity())
     return result
+
+
+# --------------------------------------------------------------
+# SECTION: Delivery plan and cost breakdown (D-042)
+# --------------------------------------------------------------
+BREAKDOWN_FLOAT_FIELDS = ["distance_km", "tons", "fuel_liters", "fuel_cost",
+                          "driver_cost", "tolls_fees_cost", "maintenance_cost",
+                          "other_cost", "total_cost", "cost_per_ton"]
+
+
+def breakdown_to_json(breakdown):
+    """CostBreakdown -> dict with every field under the same name.
+    Values stay unrounded; the UI rounds for display."""
+    data = {"trips": int(breakdown.trips)}
+    for name in BREAKDOWN_FLOAT_FIELDS:
+        data[name] = float(getattr(breakdown, name))
+    return data
+
+
+def _legs_to_json(graph, path, tons, config):
+    """One flat dict per corridor of the path: from/to names plus that
+    leg's breakdown, so the UI can write it straight into the plan CSV."""
+    legs = []
+    breakdowns = leg_breakdowns(path.edges, tons, config)
+    # path.edges[i] runs from node_indices[i] to node_indices[i + 1].
+    for position, leg in enumerate(breakdowns):
+        row = {
+            "from": graph.name_of(path.node_indices[position]),
+            "to": graph.name_of(path.node_indices[position + 1]),
+        }
+        row.update(breakdown_to_json(leg))
+        legs.append(row)
+    return legs
+
+
+def _path_km(path):
+    """Route km summed from the edges (PathResult.total_distance_km is
+    rounded to 2 dp), so the route breakdown equals the sum of its legs."""
+    return sum(edge.distance_km for edge in path.edges)
+
+
+def plan_to_json(network, comparison, tons, via=None):
+    """The whole delivery plan for export: route, per-leg costs, the order
+    breakdown, and the contracted-corridors-only comparison with its own
+    breakdown. Uses network.config for every rate."""
+    graph = network.graph
+    config = network.config
+    cheapest = comparison.cheapest
+    contracted = comparison.contracted_only
+    comparison_data = comparison_to_json(graph, comparison)
+    comparison_data["contracted_breakdown"] = breakdown_to_json(
+        cost_breakdown(_path_km(contracted), tons, config))
+    return {
+        "source": graph.name_of(cheapest.node_indices[0]),
+        "via": None if via is None else graph.name_of(via),
+        "target": graph.name_of(cheapest.node_indices[-1]),
+        "tons": float(tons),
+        "truck": str(config.truck_name),
+        "config": _config_to_json(config),
+        "route": path_to_json(graph, cheapest),
+        "legs": _legs_to_json(graph, cheapest, tons, config),
+        "breakdown": breakdown_to_json(
+            cost_breakdown(_path_km(cheapest), tons, config)),
+        "comparison": comparison_data,
+    }

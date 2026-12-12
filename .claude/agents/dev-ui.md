@@ -12,7 +12,7 @@ fast Streamlit dashboard with a real map of Mindanao that makes every algorithm 
 `docs/INTERFACES.md` §5, §5a, §7, §9–11, §13, and the decisions the Lead names.
 
 ## You own (edit only these)
-`streamlit_app.py`, `app_pages/*.py`, `ui/*.py`, `main.py`, `tests/test_ui_logic.py`, `tests/test_app_pages.py`.
+`streamlit_app.py`, `ui/*.py`, `main.py`, `tests/test_ui_logic.py`, `tests/test_app_pages.py`.
 
 ## Hard rules
 - The UI never computes paths, spanning trees or hashes. It calls `build_network`, `network.find`,

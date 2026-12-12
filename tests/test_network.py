@@ -5,13 +5,15 @@
 # Group members: Feevol Into
 # ==============================================================
 
+import dataclasses
 import os
 import shutil
 import tempfile
 import unittest
 
 from src.cost_model import cost_per_ton
-from src.data_loader import CostConfig, DataError
+from src.data_loader import CostConfig, DataError, config_for_truck
+from src.kruskal import kruskal_mst
 from src.network import NodeInfo, build_network
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
@@ -54,8 +56,7 @@ class TestBuildNetworkRealData(unittest.TestCase):
 
     def test_reweighted_network_still_finds_city_keys(self):
         old = self.network.config
-        dearer = CostConfig(old.diesel_price_php_per_liter + 5.0, old.truck_km_per_liter,
-                            old.other_cost_php_per_km, old.payload_tons)
+        dearer = dataclasses.replace(old, diesel_price_php_per_liter=old.diesel_price_php_per_liter + 5.0)
         new_network = self.network.reweighted(dearer)
         self.assertIs(new_network.find("davao").record,
                       self.network.find("Davao Main Supply").record)
@@ -74,8 +75,7 @@ class TestBuildNetworkRealData(unittest.TestCase):
     def test_reweighted_returns_new_network_and_keeps_original(self):
         original_weights = [e.weight for e in self.network.graph.edge_list()]
         old = self.network.config
-        dearer = CostConfig(old.diesel_price_php_per_liter + 20.0, old.truck_km_per_liter,
-                            old.other_cost_php_per_km, old.payload_tons)
+        dearer = dataclasses.replace(old, diesel_price_php_per_liter=old.diesel_price_php_per_liter + 20.0)
         new_network = self.network.reweighted(dearer)
         self.assertIsNot(new_network, self.network)
         self.assertIsNot(new_network.graph, self.network.graph)
@@ -89,6 +89,42 @@ class TestBuildNetworkRealData(unittest.TestCase):
             self.assertEqual(new_edge.weight, cost_per_ton(new_edge.distance_km, dearer))
         self.assertIs(new_network.find("Butuan Branch").record,
                       self.network.find("Butuan Branch").record)
+
+
+# --------------------------------------------------------------
+# SECTION: Split rates and truck types (D-042)
+# --------------------------------------------------------------
+class TestTruckTypesAndRates(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.network = build_network(DATA_DIR)
+
+    def test_default_rates_keep_every_weight_and_the_mst_total(self):
+        # Before D-042 the config had one other rate of 25.0; the three split
+        # rates (12 + 5 + 8) must give the same ₱/ton everywhere.
+        weights = [e.weight for e in self.network.graph.edge_list()]
+        self.assertEqual(weights, [154.52, 421.43, 309.05, 435.48, 309.05, 688.33,
+                                   927.14, 323.1, 547.86, 252.86, 323.1, 407.38,
+                                   646.19, 421.43, 772.62, 927.14, 646.19, 309.05,
+                                   351.19, 154.52, 505.71, 463.57])
+        self.assertEqual(kruskal_mst(self.network.graph).total_cost, 5071.21)
+
+    def test_network_has_truck_types(self):
+        names = [truck.name for truck in self.network.truck_types]
+        self.assertEqual(names, ["6-wheeler", "10-wheeler", "Trailer"])
+        self.assertEqual(self.network.config.truck_name, "10-wheeler")
+
+    def test_reweighted_keeps_truck_types(self):
+        trailer = self.network.truck_types[2]
+        new_network = self.network.reweighted(config_for_truck(self.network.config, trailer))
+        self.assertEqual(new_network.truck_types, self.network.truck_types)
+        self.assertEqual(new_network.config.truck_name, "Trailer")
+        self.assertEqual(self.network.config.truck_name, "10-wheeler")
+        for edge in new_network.graph.edge_list():
+            self.assertEqual(edge.weight, cost_per_ton(edge.distance_km, new_network.config))
+
+    def test_config_is_a_costconfig(self):
+        self.assertIsInstance(self.network.config, CostConfig)
 
 
 class TestBuildNetworkBadData(unittest.TestCase):
