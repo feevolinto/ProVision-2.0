@@ -10,6 +10,7 @@
 #              validation, Reset tables, Recommend truck + Use this truck,
 #              3D chart remount after a click (RM10). The intro overlay
 #              (D-055) is switched off first ("intro_shown" = True).
+#              Base-network cache rebuilds on a new data_version.
 # Group members: Feevol Into
 # ==============================================================
 
@@ -387,6 +388,60 @@ class SinglePageTests(unittest.TestCase):
         rows = [element.value for element in app.markdown if 'class="pv-rec-truck"' in element.value]
         self.assertIn("Trailer", rows[0])
         self.assertIn("· in use", rows[0])
+
+
+@unittest.skipUnless(HAS_STREAMLIT, "streamlit not installed (use .venv/bin/python)")
+class BaseNetworkCacheTests(unittest.TestCase):
+    """A new data_version (data or core code changed, e.g. a Streamlit
+    Cloud update without a restart) must rebuild the cached base network."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._old_cwd = os.getcwd()
+        os.chdir(PROJECT_ROOT)
+
+    @classmethod
+    def tearDownClass(cls):
+        os.chdir(cls._old_cwd)
+
+    def setUp(self):
+        from ui import state
+        self.state = state
+        state.build_base_network.clear()
+
+    def tearDown(self):
+        self.state.build_base_network.clear()
+
+    def test_same_version_gives_the_same_network(self):
+        first = self.state.build_base_network("version-a")
+        self.assertIs(self.state.build_base_network("version-a"), first)
+
+    def test_changed_version_rebuilds_the_network(self):
+        first = self.state.build_base_network("version-a")
+        second = self.state.build_base_network("version-b")
+        self.assertIsNot(first, second)
+        self.assertIsNotNone(second.config.planning_truck)
+
+    def test_version_is_stable_and_covers_data_and_core(self):
+        version = self.state.current_data_version()
+        self.assertEqual(version, self.state.current_data_version())
+        self.assertIn("data/edges.csv:", version)
+        self.assertIn("data/config.json:", version)
+        self.assertIn("src/network.py:", version)
+
+    def test_get_base_network_has_the_needed_parts(self):
+        network = self.state.get_base_network()
+        self.assertTrue(self.state.has_needed_parts(network))
+        self.assertIs(self.state.get_base_network(), network)
+
+    def test_old_network_object_is_detected(self):
+        class OldConfig:
+            diesel_price_php_per_liter = 60.0
+
+        class OldNetwork:
+            config = OldConfig()
+
+        self.assertFalse(self.state.has_needed_parts(OldNetwork()))
 
 
 if __name__ == "__main__":

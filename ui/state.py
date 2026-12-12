@@ -5,10 +5,13 @@
 #              network, networks / MST / plans per cost config and
 #              rate tables (D-050..D-053), plan inputs, the editable
 #              rate tables, the generated plan, focused hub (search),
-#              map layer and the 3D chart key (RM10).
+#              map layer and the 3D chart key (RM10). Cache keys carry a
+#              data_version so a code/data update rebuilds the network.
 #              Every node name is resolved through network.find().
 # Group members: Feevol Into
 # ==============================================================
+
+import os
 
 import streamlit as st
 
@@ -25,6 +28,9 @@ from ui.logic import (DELIVERY_TYPES, DIRECT_LABEL, crew_from_row, fee_from_row,
 from ui.map3d import chart_key
 
 DATA_DIR = "data"
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Files whose changes must rebuild the cached network (see current_data_version).
+VERSIONED_FOLDERS = [("data", (".csv", ".json", ".geojson")), ("src", (".py",))]
 
 # --------------------------------------------------------------
 # SECTION: Session-state keys (one place, so nothing is misspelled)
@@ -67,21 +73,64 @@ MIN_RATE = 0.01                      # diesel / speed / hours inputs must be > 0
 # SECTION: Cached network, rate tables and algorithm results
 # --------------------------------------------------------------
 @st.cache_resource(show_spinner="Loading the network…")
-def get_base_network():
-    """Built once per server from data/ (never edited afterwards, D-018)."""
+def build_base_network(data_version):
+    """Built once per data_version from data/ (never edited afterwards,
+    D-018). data_version is only part of the cache key: when a data file
+    or a core file changes, the key changes and the network is rebuilt.
+    (Streamlit Cloud updates files without restarting the server, so a
+    key without it could keep a Network made by older code.)"""
     return build_network(DATA_DIR)
 
 
+def current_data_version():
+    """Cheap fingerprint of data/ and src/: name, size and modification
+    time of every file the network is built from (os.stat only)."""
+    parts = []
+    for folder, endings in VERSIONED_FOLDERS:
+        folder_path = os.path.join(PROJECT_ROOT, folder)
+        if not os.path.isdir(folder_path):
+            continue
+        for name in sorted(os.listdir(folder_path)):
+            if name.endswith(endings):
+                info = os.stat(os.path.join(folder_path, name))
+                parts.append(f"{folder}/{name}:{info.st_size}:{info.st_mtime_ns}")
+    return "|".join(parts)
+
+
+def has_needed_parts(network):
+    """False for a Network made by older code (no rates / planning truck)."""
+    config = getattr(network, "config", None)
+    return (getattr(config, "planning_truck", None) is not None
+            and getattr(network, "rates", None) is not None)
+
+
+def get_base_network():
+    """The base network for the current data_version. If the cached object
+    still lacks what this code needs, the cache is cleared and the network
+    is rebuilt once."""
+    network = build_base_network(current_data_version())
+    if not has_needed_parts(network):
+        build_base_network.clear()
+        network = build_base_network(current_data_version())
+    return network
+
+
+# Every cached helper below takes data_version as its last argument, so its
+# results are also rebuilt when the data or the core code changes.
 @st.cache_resource(show_spinner=False)
-def file_table_rows():
+def file_table_rows_for(data_version):
     """(truck rows, crew rows, fee rows) as loaded from data/ (the values
     Reset tables goes back to), via rate_tables_to_json."""
     tables = rate_tables_to_json(get_base_network().rates)
     return (rows_key(tables["trucks"]), rows_key(tables["crew"]), rows_key(tables["fees"]))
 
 
+def file_table_rows():
+    return file_table_rows_for(current_data_version())
+
+
 @st.cache_resource(show_spinner=False)
-def rates_for(tables_key):
+def rates_for_version(tables_key, data_version):
     """RateTables for a hashable copy of the three tables. The file values
     give the base network's own RateTables; edits give a NEW object from
     RateTables.with_overrides (DataError if a value is rejected)."""
@@ -96,30 +145,52 @@ def rates_for(tables_key):
         fees=[fee_from_row(row, truck_names) for row in fee_rows])
 
 
+def rates_for(tables_key):
+    return rates_for_version(tables_key, current_data_version())
+
+
 @st.cache_resource(show_spinner=False)
-def network_for(config, tables_key, truck_name):
+def network_for_version(config, tables_key, truck_name, data_version):
     """A NEW Network weighted for one truck; the base network is unchanged."""
     return get_base_network().reweighted(config, rates_for(tables_key), truck_name)
 
 
+def network_for(config, tables_key, truck_name):
+    return network_for_version(config, tables_key, truck_name, current_data_version())
+
+
 @st.cache_resource(show_spinner=False)
-def mst_for(config, tables_key):
+def mst_for_version(config, tables_key, data_version):
     """Contracted network: Kruskal on the planning-truck weights (D-052)."""
     return kruskal_mst(network_for(config, tables_key, config.planning_truck).graph)
 
 
+def mst_for(config, tables_key):
+    return mst_for_version(config, tables_key, current_data_version())
+
+
 @st.cache_resource(show_spinner=False)
-def option_for(config, tables_key, source, via, target, tons, truck_name):
+def option_for_version(config, tables_key, source, via, target, tons, truck_name, data_version):
     """One delivery priced for one truck (src.planner.plan_delivery)."""
     return plan_delivery(get_base_network(), config, rates_for(tables_key), source, via, target,
                          tons, truck_name)
 
 
+def option_for(config, tables_key, source, via, target, tons, truck_name):
+    return option_for_version(config, tables_key, source, via, target, tons, truck_name,
+                              current_data_version())
+
+
 @st.cache_resource(show_spinner=False)
-def options_for(config, tables_key, source, via, target, tons):
+def options_for_version(config, tables_key, source, via, target, tons, data_version):
     """The same delivery for every truck, cheapest first (recommend_truck)."""
     return recommend_truck(get_base_network(), config, rates_for(tables_key), source, via,
                            target, tons)
+
+
+def options_for(config, tables_key, source, via, target, tons):
+    return options_for_version(config, tables_key, source, via, target, tons,
+                               current_data_version())
 
 
 def active_tables_key():
