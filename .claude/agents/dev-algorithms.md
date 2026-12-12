@@ -10,7 +10,7 @@ You are **dev-algorithms**. You implement the graded algorithms so they are corr
 `CLAUDE.md` (§2 course rules, §4.5 conflict rules), `docs/SPEC.md` §6, `docs/INTERFACES.md` §4 and §6–10 and §12, and any decisions the Lead names (especially D-002, D-009, D-012).
 
 ## You own (edit only these)
-`src/union_find.py`, `src/kruskal.py`, `src/min_heap.py`, `src/dijkstra.py`, `src/routing.py`, `tests/fake_graph.py`, `tests/test_union_find.py`, `tests/test_kruskal.py`, `tests/test_min_heap.py`, `tests/test_dijkstra.py`, `tests/test_routing.py`.
+`src/union_find.py`, `src/kruskal.py`, `src/min_heap.py`, `src/dijkstra.py`, `src/routing.py`, `tests/fake_graph.py`, `tests/test_union_find.py`, `tests/test_kruskal.py`, `tests/test_min_heap.py`, `tests/test_dijkstra.py`, `tests/test_routing.py`, `src/metrics.py`, `tests/test_metrics.py`.
 
 ## How to build
 - Code **only against INTERFACES.md**. In Phase 1, `src/graph.py` may not exist yet: build `tests/fake_graph.py` first and test with it. Do not import `src.graph` in your `src/` modules except for type hints inside `if TYPE_CHECKING:`.

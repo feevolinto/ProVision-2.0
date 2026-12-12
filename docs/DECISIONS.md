@@ -56,7 +56,7 @@ Entry format:
 - Impact: `graph.py`.
 
 ## D-008 — Python + Tkinter Canvas, standard library only
-- Date: 2026-12-12 | Status: Accepted | Source: user
+- Date: 2026-12-12 | Status: Superseded by D-028 (front-end part only; `src/` stays standard-library only, see D-035) | Source: user
 - Decision: Tkinter for the window, controls and hand-drawn Canvas map. No matplotlib, no external packages.
 - Reason: Ships with Python, works offline for the live demo, and every drawing line is explainable.
 - Impact: All GUI files; `check_restrictions.py`.
@@ -74,7 +74,7 @@ Entry format:
 - Impact: `hash_table.py`, `network.py`, GUI lookup.
 
 ## D-011 — Map layout by latitude/longitude with type styling
-- Date: 2026-12-12 | Status: Accepted | Source: user
+- Date: 2026-12-12 | Status: Superseded by D-029 | Source: user
 - Decision: Nodes are placed by projected lat/lon. Colours/shapes by type; MST, route and contracted route have distinct styles (SPEC §8).
 - Reason: The map looks like Mindanao, which is clear in a demo.
 - Impact: `canvas_view.py`.
@@ -110,7 +110,7 @@ Entry format:
 - Impact: `data/config.json`.
 
 ## D-017 — Team setup and demo platform
-- Date: 2026-12-12 | Status: Accepted | Source: user
+- Date: 2026-12-12 | Status: Superseded by D-028 (demo-platform part) and D-037 (dev-gui → dev-ui); rest of the team setup stands | Source: user
 - Decision: Solo student. Built with Claude Code: Lead + project-manager + dev-core + dev-algorithms + dev-gui. Live demo runs offline on the user's laptop (`python main.py`), with a screen recording as backup.
 - Reason: Fast prototyping with clear file ownership.
 - Impact: `CLAUDE.md`, `.claude/agents/*`.
@@ -164,7 +164,7 @@ Entry format:
 - Impact: none (confirms INTERFACES §2 as is); task U6 closed.
 
 ## D-026 — Stretch features D-015 built
-- Date: 2026-12-12 | Status: Accepted | Source: user ("start phase 3")
+- Date: 2026-12-12 | Status: Superseded by D-036 (part (a), step-through format only; (b) and (c) stand) | Source: user ("start phase 3")
 - Decision: Supersedes D-015 (accepts it as built). The Phase 3 stretch features are in the app: (a) Kruskal step-through with Step / Play / Reset in the Contracted tab (G8); (b) order quantity (tons) → order total ₱, which was already core per SPEC §6.3 (G4 + A6 `order_total`); (c) hash bucket view via "Show hash buckets" in the Lookup tab (G9). Phase 3 gate passed: 166 tests OK, `check_restrictions` OK, `python3 main.py --selftest` exit 0 on real data and with `--fixtures`.
 - Reason: The user started Phase 3 after the core passed the Phase 2 gate, as D-015 required.
 - Impact: SPEC §6.2, §6.5; `src/gui.py`, `src/canvas_view.py`; tasks G8, G9 done.
@@ -174,3 +174,76 @@ Entry format:
 - Decision: Refines D-024. In `build_network` (`src/network.py`) the city keys are `put` into `Network.lookup` only **after** every edge has been resolved and the connectivity check has passed (`add_city_keys(lookup, nodes)` is the last step before `Network(...)` is returned). So `edges.csv` still accepts facility names only (INTERFACES §1); a city name in `edges.csv` raises `DataError` "unknown node". Also recorded: `pick_capacity` skips 37 by taking the next prime after it, so a requested capacity whose next prime is 37 gets 41 (e.g. `HashTable(32)` → capacity 41).
 - Reason: Keeps the data-file contract strict and unambiguous (one name per node in the data), while users can still search by city in the app.
 - Impact: SPEC §6.5 (note only); no INTERFACES signature change (§1 already says facility names only); no code change (C11 already implements this order).
+
+## D-028 — Front end is a Streamlit multipage web dashboard (ProVision 2.0 pivot)
+- Date: 2026-12-12 | Status: Accepted | Source: user (docs/PIVOT_PROMPT.md, Step V0.2)
+- Decision: "Front end is a Streamlit multipage web dashboard. Tkinter is dropped entirely." Supersedes the front-end part of D-008 (`src/` stays standard-library only, D-035) and the demo-platform part of D-017 (see D-031 for hosting). D-014 (cheapest-supplier finder, diesel recompute) and D-018 still hold: `Network.reweighted`, `src/serializers.py` and "only `data_loader.py` reads files" are now live and used by the UI; D-018(d) "no tkinter outside GUI files" becomes moot because Tkinter is removed. Work happens on branch `pivot/streamlit`; the Tkinter version is preserved at tag `tkinter-final`.
+- Reason: A web dashboard with a real map is clearer for the demo and shareable by link; the D-018 web-ready core was built for exactly this port.
+- Impact: SPEC §1, §2, §6, §7, §8, §10, §11, §12; INTERFACES §11 (replaced); new files `streamlit_app.py`, `app_pages/*.py`, `ui/*.py`; `main.py` becomes CLI-only (`--selftest`); tasks UI1–UI9.
+
+## D-029 — Map is Leaflet via folium + streamlit-folium, online tiles
+- Date: 2026-12-12 | Status: Accepted | Source: user (docs/PIVOT_PROMPT.md, Step V0.2)
+- Decision: "The map is Leaflet via folium + streamlit-folium, with online tiles (CartoDB Positron as default, OpenStreetMap as an option). Internet is available at the venue, so no offline fallback." Supersedes D-011. Nodes are still placed by their real lat/lon and styled by type; MST, route and contracted-only route keep distinct styles (SPEC §8).
+- Reason: A real basemap of Mindanao is far more readable than a projected canvas.
+- Impact: SPEC §2, §6.1, §8; INTERFACES §11 (`ui/map_view.py`); task UI3. Tiles are loaded by the browser, not by Python (no Python network calls, D-035).
+
+## D-030 — Corridors drawn along real road shapes (drawing only)
+- Date: 2026-12-12 | Status: Accepted | Source: user (docs/PIVOT_PROMPT.md, Step V0.2)
+- Decision: "Corridors are drawn along real road shapes. Shapes are fetched ONCE by a data-prep tool (tools/fetch_road_geometry.py) from the public OSRM demo server and saved to data/corridor_shapes.geojson. The shapes are for drawing only: costs still use the verified distances in edges.csv, and the MST and every route are still computed by our own Kruskal and Dijkstra. The app never calls a routing service at runtime. If the shapes file is missing, the app falls back to straight lines." `edges.csv` gains an optional `via` column (waypoints) used only by the fetch tool.
+- Reason: Realistic map lines without giving up the course rule that our own algorithms compute every result.
+- Impact: INTERFACES §1 (`CorridorShape`, `load_corridor_shapes`, `via`), §4 (`Edge.edge_id`), §5 (`Network.shape_of`), §5a (`edge_to_json` + `edge_id`, `shape`); SPEC §4, §6.8, §7; `tools/fetch_road_geometry.py`, `data/corridor_shapes.geojson`, `tests/test_corridor_shapes.py` (dev-core); tasks R1, R2, R4.
+
+## D-031 — Hosting: local graded demo + Streamlit Community Cloud
+- Date: 2026-12-12 | Status: Accepted | Source: user (docs/PIVOT_PROMPT.md, Step V0.2)
+- Decision: "The graded demo runs locally (streamlit run streamlit_app.py). The app is also deployed to Streamlit Community Cloud from the public GitHub repo for a shareable link. Because the repo is public: no secrets, no real business names, invented stock data only." The user deploys (Claude Code cannot sign in). Refines D-019/D-020: the deploy source is a **public** repo (D-019 mentioned a private one).
+- Reason: Local run is safest for grading; a public link is useful for sharing.
+- Impact: SPEC §10, §12, §13; `.streamlit/config.toml`, `.gitignore` (`.streamlit/secrets.toml`), `requirements.txt` (Lead); README deploy steps (V3); Needs-the-user U10, U11.
+
+## D-032 — Dashboard pages and Overview KPIs
+- Date: 2026-12-12 | Status: Accepted | Source: user (docs/PIVOT_PROMPT.md, Step V0.2)
+- Decision: "Dashboard pages: Overview · Network Map · Contracted Network · Route Planner · Node Lookup · Settings. Overview KPIs: number of nodes, number of corridors, cost of all corridors (sum of ₱/ton), contracted network cost, savings (₱ and %), average ₱/ton per corridor, contracted network km, current diesel price." KPIs come from new `src/metrics.py` `compute_kpis` (dev-algorithms); diesel price is read from `network.config`.
+- Reason: One page per algorithm/feature keeps the demo flow simple; KPIs give the "why it matters" numbers up front.
+- Impact: SPEC §6.0; INTERFACES §13 (new); tasks R3, UI4–UI9.
+
+## D-033 — Click a node → hash lookup → "Route from/to here"
+- Date: 2026-12-12 | Status: Accepted | Source: user (docs/PIVOT_PROMPT.md, Step V0.2)
+- Decision: "Clicking a node on the map opens its details through the hash table lookup, with buttons 'Route from here' (suppliers) and 'Route to here' (branches and project sites) that open the Route Planner pre-filled." The clicked marker's tooltip (exact facility name) is resolved with `network.find()`.
+- Reason: Ties the hash table to the map and the router in one gesture.
+- Impact: SPEC §6.1, §6.5; INTERFACES §11 (`ui/state.py` `set_selected_node`, `set_route_prefill`); task UI5, UI7.
+
+## D-034 — Branding: ProVision 2.0
+- Date: 2026-12-12 | Status: Accepted | Source: user (docs/PIVOT_PROMPT.md, Step V0.2)
+- Decision: "Display name 'ProVision 2.0', subtitle 'Mindanao Construction Supply Network Mapping System'. Palette: steel blue #1F4E79 (primary lines, headers), safety orange #F28C28 (accent, routes, buttons), light steel #EEF3F8 (panels), text #1B2A3A. Text-only logo. The repo name does not change."
+- Reason: Consistent, professional look tied to the construction theme.
+- Impact: SPEC §8; `ui/theme.py`, `.streamlit/config.toml`; task UI2. The SPEC §9 header template is unchanged.
+
+## D-035 — Restriction rules split by layer
+- Date: 2026-12-12 | Status: Accepted | Source: user (docs/PIVOT_PROMPT.md, Step V0.2)
+- Decision: "Restriction rules are split by layer. src/ and main.py: standard library only, as before. UI layer (streamlit_app.py, app_pages/, ui/): may also use streamlit, folium, streamlit_folium, branca, pandas; may NOT use any graph, hashing, shortest-path, MST or routing library, and may NOT make network calls. tools/: data-prep scripts, may use urllib; never imported by the app. Confirm UI libraries with the instructor (new 'Needs the user' item)."
+- Reason: Keeps the graded core (graph, hash table, union-find, heap, Kruskal, Dijkstra) hand-built while allowing a modern UI.
+- Course-rule check: this changes CLAUDE.md §2 rule 1 ("standard library only, no pip install"), which the Lead rewrites in V0.3 by the user's instruction. The course's core restriction (no built-in graph/hash/shortest-path/MST) is unchanged and still enforced. Third-party UI libraries depend on instructor approval (U8); compliant fallback if refused: the stdlib Tkinter version at tag `tkinter-final`.
+- Impact: SPEC §2, §14; CLAUDE.md §2 and `scripts/check_restrictions.py` layers (Lead, V0.3); `requirements.txt` (Lead); U8.
+
+## D-036 — Kruskal step-through becomes a slider
+- Date: 2026-12-12 | Status: Accepted | Source: user (docs/PIVOT_PROMPT.md, Step V0.2)
+- Decision: "The Kruskal step-through becomes a slider (plus Play) on the Contracted Network page that redraws the map with the corridors accepted so far and the current corridor marked accepted or rejected." Supersedes the step-through format of D-015a as built in D-026(a) (Step / Play / Reset buttons). Uses the existing `MSTResult.steps`; no algorithm change.
+- Reason: A slider is the natural Streamlit control and lets the presenter jump to any step.
+- Impact: SPEC §6.2; INTERFACES §11 (`add_corridors` styles `kruskal_current_ok` / `kruskal_current_rejected`); task UI6.
+
+## D-037 — dev-gui retired, replaced by dev-ui
+- Date: 2026-12-12 | Status: Accepted | Source: user (docs/PIVOT_PROMPT.md, Step V0.2)
+- Decision: "dev-gui is retired and replaced by dev-ui (Streamlit). Tkinter files are deleted on the pivot branch; they remain recoverable from the tkinter-final tag." dev-ui owns `streamlit_app.py`, `app_pages/*.py`, `ui/*.py`, `main.py`, `tests/test_ui_logic.py`, `tests/test_app_pages.py`. dev-core also owns `tools/fetch_road_geometry.py`, `data/corridor_shapes.geojson`, `tests/test_corridor_shapes.py`; dev-algorithms also owns `src/metrics.py`, `tests/test_metrics.py`. Supersedes the dev-gui part of D-017.
+- Reason: The new front end needs a Streamlit-focused agent; deleted files stay recoverable.
+- Impact: CLAUDE.md §3, `.claude/agents/dev-ui.md` (new), `dev-gui.md` (deleted), `dev-core.md`, `dev-algorithms.md` (Lead, V0.3); SPEC §15; TASKS (G-tasks retired, UI1–UI9 added). Deleted by UI1: `src/gui.py`, `src/canvas_view.py`, `src/gui_fixtures.py`, `tests/test_gui_logic.py`.
+
+## D-038 — Tkinter documentation removed from the working docs
+- Date: 2026-12-12 | Status: Accepted | Source: user ("remove the tkinter documentation")
+- Decision: "Remove the tkinter documentation." Tkinter-only sections, rows and text are deleted from `docs/SPEC.md`, `docs/INTERFACES.md`, `docs/TASKS.md` and `docs/DEMO_SCRIPT.md`. TASKS keeps one line: "Tkinter front end (dev-gui, G1–G11) retired by D-028/D-037; recoverable from git tag tkinter-final." Finished core tasks (C*, A*, P*) stay. DEMO_SCRIPT keeps the core file notes, instructor Q&A and checklist; its demo flow becomes a placeholder for P2. This log is **not** edited: D-008, D-011, D-015, D-017, D-026 and the other Tkinter-era entries stay for traceability (append-only rule). `docs/PIVOT_PROMPT.md` is unchanged.
+- Reason: Tkinter is dropped (D-028, D-037); old Tkinter text in the working docs would confuse the developers and the demo.
+- Impact: SPEC §6.2, §6.7, §7, §12, §14, §15; INTERFACES §5a notes, §11 header; TASKS (G1–G11 rows, Phase 2/3 Tkinter notes, UI1 wording); DEMO_SCRIPT §1, §2 (main.py, serializers, kruskal notes; gui/canvas_view/gui_fixtures notes deleted), §4. No code change.
+
+## D-039 — User answers: UI libraries allowed, public repo, course title, edge_to_json signature
+- Date: 2026-12-12 | Status: Accepted | Source: user ("CMSC 122", "it is allowed", "okay")
+- Decision: (a) U8: the instructor allows `streamlit`, `folium`, `streamlit-folium`, `branca`, `pandas` in the UI layer, so D-035 is no longer conditional and the Tkinter fallback is not needed. (b) U11: the repo `feevolinto/ProVision-2.0` is already public and the user is fine with it (confirms D-031 over D-019's "private"). (c) Accepts the D-030 signature `edge_to_json(graph, edge, network: Network | None = None)`. (d) U12: the course title is "CMSC 122"; footer text on every page is `CMSC 122 · Feevol Into`.
+- Reason: Closes the open "Needs the user" items U8, U11, U12 so V1 can proceed.
+- Impact: SPEC §6.0, §8, §13, §14; INTERFACES §5a (`edge_to_json` line); TASKS U8/U11/U12 done, R2 and UI2 acceptance; task UI2 (dev-ui) footer text.

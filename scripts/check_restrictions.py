@@ -1,9 +1,9 @@
 # ==============================================================
 # Mindanao Construction Supply Network Mapping System
 # File:        scripts/check_restrictions.py
-# Description: Checks project code against the course restrictions:
-#              forbidden imports, no dict/set in data-structure and
-#              algorithm files, and header comments in every file.
+# Description: Checks project code against the course restrictions,
+#              layer by layer: core (src/, main.py), UI (streamlit_app.py,
+#              app_pages/, ui/) and data-prep tools (tools/).
 # Group members: Feevol Into
 # ==============================================================
 
@@ -12,15 +12,29 @@ import os
 import sys
 
 # --------------------------------------------------------------
-# SECTION: Rules
+# SECTION: Rules per layer
 # --------------------------------------------------------------
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CODE_DIRS = ["src"]
-EXTRA_FILES = ["main.py"]
 
-FORBIDDEN_MODULES = [
+# Core layer: Python standard library only, no ready-made algorithms.
+CORE_FORBIDDEN = [
     "networkx", "igraph", "scipy", "numpy", "heapq", "queue",
-    "graphlib", "collections", "matplotlib", "PIL",
+    "graphlib", "collections", "matplotlib", "PIL", "tkinter",
+    "streamlit", "streamlit_folium", "folium", "branca", "pandas",
+    "requests", "urllib", "httpx", "tools",
+]
+
+# UI layer: may use streamlit/folium/streamlit_folium/branca/pandas, but no
+# graph, hashing, shortest-path, MST or routing library and no network calls.
+UI_FORBIDDEN = [
+    "networkx", "igraph", "scipy", "heapq", "queue", "graphlib",
+    "osmnx", "routingpy", "openrouteservice", "polyline",
+    "requests", "urllib", "httpx", "sklearn", "tools", "tkinter",
+]
+
+# Tools layer: data-prep scripts. Free to use urllib; checked for header only.
+TOOLS_FORBIDDEN = [
+    "networkx", "igraph", "osmnx", "routingpy", "openrouteservice",
 ]
 
 # Files that implement required data structures / algorithms themselves.
@@ -38,20 +52,27 @@ HEADER_MARKERS = [
 # --------------------------------------------------------------
 # SECTION: File discovery
 # --------------------------------------------------------------
-def list_code_files():
-    files = []
-    for folder in CODE_DIRS:
-        folder_path = os.path.join(PROJECT_ROOT, folder)
-        if not os.path.isdir(folder_path):
-            continue
-        for name in sorted(os.listdir(folder_path)):
-            if name.endswith(".py"):
-                files.append(os.path.join(folder_path, name))
-    for name in EXTRA_FILES:
-        path = os.path.join(PROJECT_ROOT, name)
-        if os.path.isfile(path):
-            files.append(path)
-    return files
+def python_files_in(folder):
+    folder_path = os.path.join(PROJECT_ROOT, folder)
+    if not os.path.isdir(folder_path):
+        return []
+    return [os.path.join(folder_path, name)
+            for name in sorted(os.listdir(folder_path)) if name.endswith(".py")]
+
+
+def existing_files(names):
+    paths = [os.path.join(PROJECT_ROOT, name) for name in names]
+    return [path for path in paths if os.path.isfile(path)]
+
+
+def list_layers():
+    """Returns (layer name, files, forbidden modules). tools is forbidden in core and ui."""
+    return [
+        ("core", python_files_in("src") + existing_files(["main.py"]), CORE_FORBIDDEN),
+        ("ui", existing_files(["streamlit_app.py"]) + python_files_in("app_pages")
+         + python_files_in("ui"), UI_FORBIDDEN),
+        ("tools", python_files_in("tools"), TOOLS_FORBIDDEN),
+    ]
 
 
 # --------------------------------------------------------------
@@ -62,18 +83,21 @@ def check_header(source_text):
     return [f"missing header text: '{m}'" for m in HEADER_MARKERS if m not in head]
 
 
-def check_imports(tree):
-    problems = []
+def imported_names(tree):
+    """Yields (line number, full module name) for every import statement."""
     for node in ast.walk(tree):
-        names = []
         if isinstance(node, ast.Import):
-            names = [alias.name for alias in node.names]
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            names = [node.module]
-        for name in names:
-            top_level = name.split(".")[0]
-            if top_level in FORBIDDEN_MODULES:
-                problems.append(f"line {node.lineno}: forbidden import '{name}'")
+            for alias in node.names:
+                yield node.lineno, alias.name
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            yield node.lineno, node.module
+
+
+def check_imports(tree, forbidden):
+    problems = []
+    for line, name in imported_names(tree):
+        if name.split(".")[0] in forbidden:
+            problems.append(f"line {line}: forbidden import '{name}'")
     return problems
 
 
@@ -95,34 +119,35 @@ def check_no_dict_set(tree):
 # SECTION: Main
 # --------------------------------------------------------------
 def main():
-    files = list_code_files()
-    if not files:
-        print("No code files found yet (src/ is empty). Nothing to check.")
+    layers = list_layers()
+    if not any(files for _, files, _ in layers):
+        print("No code files found yet. Nothing to check.")
         return 0
 
     total_problems = 0
-    for path in files:
-        relative = os.path.relpath(path, PROJECT_ROOT)
-        with open(path, encoding="utf-8") as handle:
-            text = handle.read()
-        try:
-            tree = ast.parse(text, filename=relative)
-        except SyntaxError as error:
-            print(f"FAIL {relative}: syntax error: {error}")
-            total_problems += 1
-            continue
+    for layer_name, files, forbidden in layers:
+        for path in files:
+            relative = os.path.relpath(path, PROJECT_ROOT)
+            with open(path, encoding="utf-8") as handle:
+                text = handle.read()
+            try:
+                tree = ast.parse(text, filename=relative)
+            except SyntaxError as error:
+                print(f"FAIL [{layer_name}] {relative}: syntax error: {error}")
+                total_problems += 1
+                continue
 
-        problems = check_header(text) + check_imports(tree)
-        if os.path.basename(path) in NO_DICT_SET_FILES:
-            problems += check_no_dict_set(tree)
+            problems = check_header(text) + check_imports(tree, forbidden)
+            if layer_name == "core" and os.path.basename(path) in NO_DICT_SET_FILES:
+                problems += check_no_dict_set(tree)
 
-        if problems:
-            total_problems += len(problems)
-            print(f"FAIL {relative}")
-            for problem in problems:
-                print(f"     - {problem}")
-        else:
-            print(f"ok   {relative}")
+            if problems:
+                total_problems += len(problems)
+                print(f"FAIL [{layer_name}] {relative}")
+                for problem in problems:
+                    print(f"     - {problem}")
+            else:
+                print(f"ok   [{layer_name}] {relative}")
 
     print()
     if total_problems:

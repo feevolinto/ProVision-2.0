@@ -9,7 +9,7 @@ import unittest
 
 from src.kruskal import kruskal_mst, order_edges
 from src.graph import Graph
-from tests.fake_graph import FakeGraph, build_graph, demo_graph
+from tests.fake_graph import FakeGraph, build_graph, demo_graph, full_edge_id
 
 # CLRS Figure 23.4 (a..i = 0..8); known MST weight 37.
 CLRS_NAMES = ["a", "b", "c", "d", "e", "f", "g", "h", "i"]
@@ -66,6 +66,17 @@ class TestKruskal(unittest.TestCase):
         before = [(e.u, e.v, e.weight) for e in graph.edge_list()]
         kruskal_mst(graph)
         self.assertEqual([(e.u, e.v, e.weight) for e in graph.edge_list()], before)
+
+    def test_edge_ids_match_full_graph(self):
+        graph = build_graph(CLRS_NAMES, CLRS_EDGES, self.graph_class)
+        mst = kruskal_mst(graph)
+        for edge in mst.edges:
+            self.assertEqual(edge.edge_id, full_edge_id(graph, edge.u, edge.v))
+        for step in mst.steps:
+            self.assertEqual(step.edge.edge_id,
+                             full_edge_id(graph, step.edge.u, step.edge.v))
+        # Every edge is considered once, so the step ids are exactly 0..13.
+        self.assertEqual(sorted(s.edge.edge_id for s in mst.steps), list(range(14)))
 
 
 class TestKruskalRealGraph(TestKruskal):

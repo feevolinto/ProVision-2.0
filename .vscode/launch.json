@@ -2,19 +2,14 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Run app",
+      "name": "Run ProVision (Streamlit)",
       "type": "debugpy",
       "request": "launch",
-      "program": "${workspaceFolder}/main.py",
-      "cwd": "${workspaceFolder}",
-      "console": "integratedTerminal"
-    },
-    {
-      "name": "Run app (fixtures)",
-      "type": "debugpy",
-      "request": "launch",
-      "program": "${workspaceFolder}/main.py",
-      "args": ["--fixtures"],
+      "module": "streamlit",
+      "args": [
+        "run",
+        "streamlit_app.py"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal"
     },
@@ -23,7 +18,9 @@
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/main.py",
-      "args": ["--selftest"],
+      "args": [
+        "--selftest"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal"
     },
@@ -32,7 +29,14 @@
       "type": "debugpy",
       "request": "launch",
       "module": "unittest",
-      "args": ["discover", "-s", "tests", "-t", ".", "-v"],
+      "args": [
+        "discover",
+        "-s",
+        "tests",
+        "-t",
+        ".",
+        "-v"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal"
     },

@@ -10,7 +10,7 @@ import unittest
 
 from src.dijkstra import dijkstra, reconstruct_path, shortest_path
 from src.graph import Graph
-from tests.fake_graph import FakeGraph, build_graph, demo_graph
+from tests.fake_graph import FakeGraph, build_graph, demo_graph, full_edge_id
 
 
 class TestDijkstra(unittest.TestCase):
@@ -51,6 +51,15 @@ class TestDijkstra(unittest.TestCase):
     def test_bad_source(self):
         with self.assertRaises(IndexError):
             dijkstra(demo_graph(self.graph_class), 99)
+
+    def test_edge_ids_match_full_graph(self):
+        graph = demo_graph(self.graph_class)
+        for source in range(graph.node_count()):
+            for target in range(graph.node_count()):
+                path = shortest_path(graph, source, target)
+                for edge in path.edges:
+                    self.assertGreaterEqual(edge.edge_id, 0)
+                    self.assertEqual(edge.edge_id, full_edge_id(graph, edge.u, edge.v))
 
 
 class TestDijkstraRealGraph(TestDijkstra):

@@ -10,7 +10,7 @@ You are **dev-core**. You build the foundation every other module stands on.
 `CLAUDE.md` (§2 course rules, §4.5 conflict rules), `docs/SPEC.md` §3–5 and §9, `docs/INTERFACES.md` §1–5, and any decisions the Lead names.
 
 ## You own (edit only these)
-`data/nodes.csv`, `data/edges.csv`, `data/config.json`, `src/data_loader.py`, `src/cost_model.py`, `src/hash_table.py`, `src/graph.py`, `src/network.py`, `src/serializers.py`, `tests/test_data_loader.py`, `tests/test_cost_model.py`, `tests/test_hash_table.py`, `tests/test_graph.py`, `tests/test_network.py`, `tests/test_serializers.py`.
+`data/nodes.csv`, `data/edges.csv`, `data/config.json`, `src/data_loader.py`, `src/cost_model.py`, `src/hash_table.py`, `src/graph.py`, `src/network.py`, `src/serializers.py`, `tests/test_data_loader.py`, `tests/test_cost_model.py`, `tests/test_hash_table.py`, `tests/test_graph.py`, `tests/test_network.py`, `tests/test_serializers.py`, `tools/fetch_road_geometry.py`, `data/corridor_shapes.geojson`, `tests/test_corridor_shapes.py`.
 
 ## Web-ready rules (D-018, CLAUDE.md §6)
 - `Network.reweighted(config)` returns a **new** Network with a copied graph; it never edits the original.
@@ -36,3 +36,7 @@ You are **dev-core**. You build the foundation every other module stands on.
 1. Your tests pass: `python -m unittest discover -s tests -t . -v`
 2. `python scripts/check_restrictions.py` passes for your files
 3. You return: files changed, tests added and results, a table of the 22 corridors with km and computed ₱/ton, open questions.
+
+## Pivot additions (ProVision 2.0)
+- `tools/fetch_road_geometry.py` is a data-prep script: it may use `urllib`, is run by hand, and is never imported by `src/` or the UI. It is the only code allowed to make network calls. `data_loader.py` stays the only `src/` module that opens files (it reads `data/corridor_shapes.geojson`).
+- Shapes are for drawing only; weights still come from `edges.csv` distances.

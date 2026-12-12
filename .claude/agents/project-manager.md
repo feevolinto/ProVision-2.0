@@ -25,7 +25,7 @@ Summary: <1–2 sentences>
 Dispatch:
   dev-core:        <tasks + files + what to do>  | none
   dev-algorithms:  <...>                          | none
-  dev-gui:         <...>                          | none
+  dev-ui:          <...>                          | none
 Interface changes: <list or none>
 Acceptance checks: <tests / behaviour the Lead should verify>
 Questions for user: <list or none>

@@ -12,7 +12,7 @@ from src.kruskal import kruskal_mst
 from src.network import build_network
 from src.routing import cheapest_supplier, compare_routes, order_total
 from src.graph import Graph
-from tests.fake_graph import FakeGraph, build_graph, demo_graph
+from tests.fake_graph import FakeGraph, build_graph, demo_graph, full_edge_id
 
 
 class TestRouting(unittest.TestCase):
@@ -66,6 +66,20 @@ class TestRouting(unittest.TestCase):
         with self.assertRaises(ValueError):
             order_total(path, 0)
 
+    def test_edge_ids_survive_subgraph(self):
+        count = self.graph.node_count()
+        for s in range(count):
+            for t in range(count):
+                result = compare_routes(self.graph, self.mst, s, t)
+                for path in (result.cheapest, result.contracted_only):
+                    for edge in path.edges:
+                        self.assertEqual(edge.edge_id,
+                                         full_edge_id(self.graph, edge.u, edge.v))
+        # cheapest_supplier reverses paths; ids must still match.
+        for _, path in cheapest_supplier(self.graph, 3, [0, 4]):
+            for edge in path.edges:
+                self.assertEqual(edge.edge_id, full_edge_id(self.graph, edge.u, edge.v))
+
 
 class TestRoutingRealGraph(TestRouting):
     """Same tests, run on the real src.graph.Graph (A7)."""
@@ -105,6 +119,22 @@ class TestRealNetwork(unittest.TestCase):
                 for edge in result.contracted_only.edges:
                     self.assertTrue(any(edge.u == m.u and edge.v == m.v
                                         for m in self.mst.edges))
+
+    def test_contracted_edge_ids_are_mst_edge_ids(self):
+        mst_ids = [e.edge_id for e in self.mst.edges]
+        for edge in self.mst.edges:
+            self.assertEqual(edge.edge_id, full_edge_id(self.graph, edge.u, edge.v))
+        count = self.graph.node_count()
+        for s in range(count):
+            for t in range(count):
+                result = compare_routes(self.graph, self.mst, s, t)
+                for edge in result.contracted_only.edges:
+                    self.assertIn(edge.edge_id, mst_ids)
+                    self.assertEqual(edge.edge_id,
+                                     full_edge_id(self.graph, edge.u, edge.v))
+                for edge in result.cheapest.edges:
+                    self.assertEqual(edge.edge_id,
+                                     full_edge_id(self.graph, edge.u, edge.v))
 
     def test_graph_not_modified(self):
         before = [(e.u, e.v, e.weight) for e in self.graph.edge_list()]
