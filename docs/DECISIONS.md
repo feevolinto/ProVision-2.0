@@ -1,0 +1,128 @@
+# DECISIONS LOG
+
+Owner: `project-manager`. Append-only: never edit or delete an old entry. To reverse a decision, add a new one that says `Supersedes D-xxx` and set the old one's status line to `Superseded by D-yyy` (this status line is the only edit allowed).
+
+Entry format:
+```
+## D-### — <short title>
+- Date: YYYY-MM-DD | Status: Accepted | Proposed | Open | Superseded by D-### | Source: user | lead | agent
+- Decision: <what>
+- Reason: <why>
+- Impact: <files / agents / SPEC sections touched>
+```
+
+---
+
+## D-001 — Scope: routing and network cost only
+- Date: 2026-12-12 | Status: Accepted | Source: user
+- Decision: The project covers network design (MST) and order routing (Dijkstra) plus node lookup. No inventory or scheduling.
+- Reason: Keeps the project focused on the graded topics.
+- Impact: SPEC §1, §10.
+
+## D-002 — MST = contracted corridors; Dijkstra runs on the full graph (Option A)
+- Date: 2026-12-12 | Status: Accepted | Source: user
+- Decision: The full graph holds every possible corridor. The MST is the set of corridors under long-term contract. Dijkstra finds the cheapest route on the full graph, and the app also shows the cost of the route that uses contracted corridors only.
+- Reason: On a tree there is exactly one path, so Dijkstra on the MST alone would be pointless. The comparison shows that a cheapest *network* ≠ cheapest *route*.
+- Impact: SPEC §6.2–6.3; INTERFACES §10 `compare_routes`.
+
+## D-003 — Node roles and delivery type
+- Date: 2026-12-12 | Status: Accepted | Source: user
+- Decision: Hardware **Suppliers** are the sources. Destinations are hardware **Branches** (restock) or **Project sites**, chosen with a delivery-type selector. **Depots** are transit hubs.
+- Reason: Gives every node type a role and makes the route feature meaningful.
+- Impact: SPEC §3, §6.3; GUI route panel.
+
+## D-004 — Edge weight = fuel-based ₱ per ton, real distances
+- Date: 2026-12-12 | Status: Accepted | Source: user
+- Decision: weight = distance_km × (diesel ₱/L ÷ km/L + other ₱/km) ÷ payload tons. Distances are real road km (Google Maps).
+- Reason: Realistic and explainable; fuel price is a live lever.
+- Impact: SPEC §5; `cost_model.py`; `edges.csv` has a `verified` column.
+
+## D-005 — Road-only network, no ports/sea legs
+- Date: 2026-12-12 | Status: Accepted | Source: lead (user agreed "settle as suggested")
+- Decision: All 15 nodes are on mainland Mindanao; every corridor is a road.
+- Reason: One cost formula, simpler data.
+- Impact: SPEC §4, §10.
+
+## D-006 — 15 nodes, 22 corridors, invented facility names
+- Date: 2026-12-12 | Status: Accepted | Source: user
+- Decision: Node and corridor list as in SPEC §3–4. Facility names are invented (e.g. "Davao Main Supply"), not real store chains.
+- Reason: Readable map with >20 edges. Stock data is invented, so real business names would be misleading.
+- Impact: `data/nodes.csv`, `data/edges.csv`.
+
+## D-007 — Undirected graph
+- Date: 2026-12-12 | Status: Accepted | Source: user
+- Decision: Corridors are two-way and symmetric.
+- Reason: Kruskal requires an undirected graph; roads run both ways.
+- Impact: `graph.py`.
+
+## D-008 — Python + Tkinter Canvas, standard library only
+- Date: 2026-12-12 | Status: Accepted | Source: user
+- Decision: Tkinter for the window, controls and hand-drawn Canvas map. No matplotlib, no external packages.
+- Reason: Ships with Python, works offline for the live demo, and every drawing line is explainable.
+- Impact: All GUI files; `check_restrictions.py`.
+
+## D-009 — Kruskal with own union-find; Dijkstra with own min-heap
+- Date: 2026-12-12 | Status: Accepted | Source: user
+- Decision: MST via Kruskal + hand-built union-find (path compression, union by rank). Dijkstra uses a hand-built binary min-heap, not `heapq` or `queue`.
+- Reason: Course restriction; easiest to explain.
+- Impact: `union_find.py`, `kruskal.py`, `min_heap.py`, `dijkstra.py`.
+
+## D-010 — Hash table design
+- Date: 2026-12-12 | Status: Accepted | Source: user
+- Decision: Own polynomial rolling hash (base 31), prime capacity, separate chaining with own linked list, resize above load factor 0.75. Keys ignore case and extra spaces. Fields: type, city/province, materials, stock capacity. The table also maps name → graph index, so every user-entered name passes through it. No operating-hours field.
+- Reason: Course requirement + integration with the other features.
+- Impact: `hash_table.py`, `network.py`, GUI lookup.
+
+## D-011 — Map layout by latitude/longitude with type styling
+- Date: 2026-12-12 | Status: Accepted | Source: user
+- Decision: Nodes are placed by projected lat/lon. Colours/shapes by type; MST, route and contracted route have distinct styles (SPEC §8).
+- Reason: The map looks like Mindanao, which is clear in a demo.
+- Impact: `canvas_view.py`.
+
+## D-012 — Built-in `sorted()` for Kruskal edge ordering
+- Date: 2026-12-12 | Status: Open | Source: lead
+- Decision: Use `sorted()` with a key to order edges. Sorting is not one of the restricted categories. **Confirm with instructor**; fallback is a hand-written merge sort in `kruskal.py`.
+- Reason: Saves time; low risk.
+- Impact: `kruskal.py`.
+
+## D-013 — Data in files
+- Date: 2026-12-12 | Status: Accepted | Source: user
+- Decision: `data/nodes.csv`, `data/edges.csv`, `data/config.json`, loaded at start-up.
+- Reason: Data is easy to fix and show without touching code.
+- Impact: `data_loader.py`.
+
+## D-014 — Interactive extras: cheapest-supplier finder, diesel-price recompute
+- Date: 2026-12-12 | Status: Accepted | Source: user ("settle as suggested")
+- Decision: (a) Cheapest supplier finder for a chosen destination. (b) Diesel price field that recomputes all weights, MST and current route.
+- Reason: Strong demo moments; small code cost.
+- Impact: `routing.py`, `network.py`, `gui.py`.
+
+## D-015 — Stretch features added in the build plan
+- Date: 2026-12-12 | Status: Proposed | Source: lead
+- Decision: (a) Kruskal step-through (Next/Play). (b) Order quantity (tons) → order total ₱. (c) Hash-table bucket view showing chains. Built in Phase 3 only, after the core passes the gate.
+- Reason: Makes the algorithms visible during the defense. Safe to drop.
+- Impact: `gui.py`, `canvas_view.py`.
+
+## D-016 — Cost parameter defaults are placeholders
+- Date: 2026-12-12 | Status: Accepted | Source: lead
+- Decision: Defaults: km/L 3.5, other ₱/km 25.0, payload 15 t; diesel price placeholder. All are estimates to verify before the demo.
+- Reason: Unblocks development; the user owns the final numbers.
+- Impact: `data/config.json`.
+
+## D-017 — Team setup and demo platform
+- Date: 2026-12-12 | Status: Accepted | Source: user
+- Decision: Solo student. Built with Claude Code: Lead + project-manager + dev-core + dev-algorithms + dev-gui. Live demo runs offline on the user's laptop (`python main.py`), with a screen recording as backup.
+- Reason: Fast prototyping with clear file ownership.
+- Impact: `CLAUDE.md`, `.claude/agents/*`.
+
+## D-018 — Keep Tkinter for the course, make the core web-ready
+- Date: 2026-12-12 | Status: Accepted | Source: user
+- Decision: Build the Tkinter app for the course. Design the core so a Flask/FastAPI web version can reuse it later: (a) diesel-price changes create a new network via `Network.reweighted(config)` instead of mutating shared state; (b) add `src/serializers.py` to turn results into JSON-ready data; (c) only `data_loader.py` reads files; (d) no `tkinter` imports outside the GUI files.
+- Reason: Tkinter is the safer bet for the deadline and live demo; these rules make a later web port a front-end rewrite only.
+- Impact: INTERFACES §4 (`Graph.copy`), §5 (`reweighted` replaces `recompute_weights`), new §5a; SPEC §5, §7, §11; CLAUDE.md §6; tasks C9, G10.
+
+## D-019 — Git repo and VS Code workflow
+- Date: 2026-12-12 | Status: Accepted | Source: user
+- Decision: The Lead initialises a git repo, commits the kit, optionally creates a **private** GitHub repo only with the user's yes, and opens the project in VS Code. Work continues in VS Code (Claude Code in its terminal via `claude --continue`, or the Claude Code extension). The Lead commits after every passing gate and tags phase milestones.
+- Reason: Rollback safety and a comfortable editor for reviewing and explaining code.
+- Impact: CLAUDE.md §5; `.gitignore`; `.vscode/*`; task S3.

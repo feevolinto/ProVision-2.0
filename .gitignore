@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.spec
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+.idea/
+
+# Claude Code personal settings (team settings in .claude/agents are committed)
+.claude/settings.local.json
+
+# Secrets (none expected, but never commit them)
+.env
+*.pem
