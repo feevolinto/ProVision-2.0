@@ -1,10 +1,11 @@
 // ==============================================================
 // Mindanao Construction Supply Network Mapping System
 // File:        ui/map3d.js
-// Description: Draws the 3D map with MapLibre GL JS (D-049 to D-051).
-//              Everything that matters (hubs, corridors, the Dijkstra
-//              route, the MST corridors and every peso amount) arrives
-//              ready-made from ui/map3d.py in one object, the "payload".
+// Description: Draws the 3D map with MapLibre GL JS (D-057 to D-059) and
+//              the hub models with deck.gl (D-060). Everything that
+//              matters (hubs, corridors, the Dijkstra route, the MST
+//              corridors and every peso amount) arrives ready-made from
+//              ui/map3d.py in one object, the "payload".
 //              This file only draws and animates it: no routes, trees,
 //              look-ups or costs are computed here. Streets, buildings
 //              and place names are OpenStreetMap data from OpenFreeMap;
@@ -15,6 +16,7 @@
 // --------------------------------------------------------------
 // SECTION: Settings
 // --------------------------------------------------------------
+// Every time, angle, zoom and size that decides how the map looks and moves.
 const TILES_ADDRESS = "https://tiles.openfreemap.org/planet";
 const FONTS_ADDRESS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf";
 const TILES_PATIENCE_MS = 5000;       // no map tile for this long: use the stored outline
@@ -36,8 +38,7 @@ const REST_BEFORE_DRIFT_MS = 8000;    // untouched time before the camera drifts
 const ISLAND_PITCH = 48;              // camera tilt in degrees
 const CITY_PITCH = 62;
 const BEARING = -7;                   // camera direction (0 = north up)
-const ISLAND_LENS = 24;               // a long lens: hardly any distortion at the edges
-const CITY_LENS = 36;                 // a wide lens: more depth between the buildings
+const LENS_DEGREES = 30;              // one lens for the whole map, so models and map always agree
 const CITY_ZOOM = 15.4;               // streets and buildings
 const REGION_ZOOM = 8.4;              // closest useful view without tiles
 const FRAME_MAX_ZOOM = 9;             // a very short route is not enlarged more than this
@@ -46,12 +47,28 @@ const LIGHTS_MAX_ZOOM = 12;           // closer than this there are no moving li
 const TRAVEL_LIMITS = [[117, 3.5], [131, 13]];                     // the camera stays near Mindanao
 const FREE_SPACE = { left: 60, right: 60, top: 96, bottom: 34 };   // pixels kept around a framed area
 
-const PIXELS_PER_METRE = 1 / 900;     // height of a hub column on the screen
+const PIXELS_PER_METRE = 1 / 900;     // height of a fallback column on the screen
+
+// Hub models: size in pixels of a model with scale 1, far away and close by.
+const MODEL_PIXELS = { small: 30, island: 50, city: 42 };
+// Per hub type: the model's height (its longest side is 1), how far it is
+// turned to the left to show its best side, and "fill". The warehouse and the
+// backhoe are narrow, so at the same length they would look too small.
+const MODEL_SHAPES = {
+  "Supplier": { height: 0.56, turn: 205, fill: 1 },
+  "Branch": { height: 0.52, turn: -28, fill: 1.15 },
+  "Depot": { height: 0.62, turn: 22, fill: 1 },
+  "Project site": { height: 0.48, turn: 80, fill: 1.4 },
+};
+const FADED_OPACITY = 120;            // of 255, for hubs that are not on the route
+const INTRO_CHECK_MS = 400;           // while the opening animation covers the page
 const CLEAR = "rgba(255, 255, 255, 0)";
 
 // --------------------------------------------------------------
 // SECTION: Small helpers
 // --------------------------------------------------------------
+// Colours, numbers and the plain data forms MapLibre asks for (GeoJSON).
+
 // "#2F5D46" with opacity 0.5 -> "rgba(47, 93, 70, 0.5)"
 function fade(hex, opacity) {
   const parts = [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
@@ -66,6 +83,7 @@ function blend(fromHex, toHex, share) {
   return `rgb(${parts.join(", ")})`;
 }
 
+// The value itself, but never below low or above high.
 function clamp(value, low, high) {
   return Math.max(low, Math.min(high, value));
 }
@@ -80,10 +98,12 @@ function byZoom(...stops) {
   return ["interpolate", ["exponential", 1.4], ["zoom"], ...stops.flat()];
 }
 
+// One line in GeoJSON, the form in which the map takes its data.
 function lineFeature(path, properties) {
   return { type: "Feature", properties, geometry: { type: "LineString", coordinates: path } };
 }
 
+// Several GeoJSON features together.
 function collection(features) {
   return { type: "FeatureCollection", features };
 }
@@ -94,6 +114,7 @@ function pageMemory() {
   return window.provisionMap3d;
 }
 
+// Can this browser draw 3D at all? The test picture is given back at once.
 function webglWorks() {
   const context = document.createElement("canvas").getContext("webgl2");
   if (context) context.getExtension("WEBGL_lose_context")?.loseContext();
@@ -103,6 +124,10 @@ function webglWorks() {
 // --------------------------------------------------------------
 // SECTION: Map style, part 1: streets, water, buildings and names
 // --------------------------------------------------------------
+// The quiet background. All its colours are mixed from the theme colours that
+// Python sends (ui/theme.py).
+
+// Green for parks and orange for food and shops, used for dots and names.
 function placeColours(theme) {
   return { green: blend(theme.contracted_halo, theme.contracted, 0.45), warm: blend(theme.route, theme.muted, 0.35) };
 }
@@ -293,9 +318,11 @@ function ourStyle(payload) {
 const ROUTE_LAYERS = ["route-halo", "route-edge", "route-body", "route-core"];
 const GREEN_LAYERS = ["green-halo", "green-body", "green-core"];
 const FIRST_OWN_LAYER = "corridor-edge";
+const MODELS_LAYER = "models-in-front";
 const OUTLINE_LAYERS = ["outline-glow", "outline-land", "outline-edge"];
 const HOVER_LAYERS = ["route-body", "contracted-body", "corridor-grey"];   // strongest first
 
+// Switch some of the map's layers on or off.
 function showLayers(scene, ids, visible) {
   for (const id of ids) scene.map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
 }
@@ -312,9 +339,10 @@ function startTiles(scene) {
   scene.map.addSource("tiles", { type: "vector", url: TILES_ADDRESS });
   const labels = scene.payload.hubs.flatMap((hub) => [hub.label, `${hub.label} City`]);
   for (const layer of baseLayers(scene.payload.theme, labels)) {
-    // Streets and buildings go under our ribbons, names on top of everything.
-    const before = layer.type === "symbol" ? undefined : FIRST_OWN_LAYER;
-    scene.map.addLayer(layer, before);
+    // Streets and buildings go under our ribbons, names above them. Only the
+    // hub models (there already when the internet comes back) are above the names.
+    const aboveNames = scene.map.getLayer(MODELS_LAYER) ? MODELS_LAYER : undefined;
+    scene.map.addLayer(layer, layer.type === "symbol" ? aboveNames : FIRST_OWN_LAYER);
   }
   if (scene.tiles === "waiting") expectTile(scene);
 }
@@ -324,6 +352,7 @@ function expectTile(scene) {
   if (scene.tileClock === null) scene.tileClock = setTimeout(() => stopTiles(scene), TILES_PATIENCE_MS);
 }
 
+// A tile is here. When all asked-for tiles are, the stored outline can go.
 function tileArrived(scene) {
   clearTimeout(scene.tileClock);
   scene.tileClock = null;
@@ -335,11 +364,13 @@ function tileArrived(scene) {
   }
 }
 
+// One lost tile is no problem, several in a row are. A lost tile list is final.
 function tileFailed(scene, isOneTile) {
   scene.tileFailures += 1;
   if (!isOneTile || scene.tileFailures >= TILES_MAX_FAILURES) stopTiles(scene);
 }
 
+// Back to the stored outline, and try the tiles again later.
 function stopTiles(scene) {
   clearTimeout(scene.tileClock);
   scene.tileClock = null;
@@ -353,12 +384,13 @@ function stopTiles(scene) {
   showLayers(scene, OUTLINE_LAYERS, true);
   const goal = scene.glide ? scene.glide.to : viewNow(scene);
   if (goal.zoom > REGION_ZOOM) {                         // an empty city: step back to the region
-    glideTo(scene, { ...goal, zoom: REGION_ZOOM, pitch: ISLAND_PITCH, lens: ISLAND_LENS });
+    glideTo(scene, { ...goal, zoom: REGION_ZOOM, pitch: ISLAND_PITCH });
   }
   scene.retryClock = setTimeout(() => startTiles(scene), TILES_RETRY_MS);
   wake(scene);
 }
 
+// Connect the three functions above to what the map reports.
 function watchTiles(scene) {
   scene.map.on("sourcedataloading", (event) => {
     if (event.sourceId === "tiles") expectTile(scene);
@@ -379,19 +411,22 @@ function watchTiles(scene) {
 // --------------------------------------------------------------
 // SECTION: Camera
 // --------------------------------------------------------------
+// Where the camera looks, and how it glides from one position to the next.
+
+// Size of the map on the page, in pixels.
 function mapSize(scene) {
   return { width: scene.stage.clientWidth, height: scene.stage.clientHeight };
 }
 
-// A camera position is { lon, lat, zoom, pitch, bearing, lens }.
+// A camera position is { lon, lat, zoom, pitch, bearing }.
 function viewNow(scene) {
   const centre = scene.map.getCenter();
   return { lon: centre.lng, lat: centre.lat, zoom: scene.map.getZoom(),
-           pitch: scene.map.getPitch(), bearing: scene.map.getBearing(), lens: scene.map.getVerticalFieldOfView() };
+           pitch: scene.map.getPitch(), bearing: scene.map.getBearing() };
 }
 
+// Put the camera there at once.
 function setView(scene, view) {
-  scene.map.setVerticalFieldOfView(view.lens);
   scene.map.jumpTo({ center: [view.lon, view.lat], zoom: view.zoom, pitch: view.pitch, bearing: view.bearing });
 }
 
@@ -407,7 +442,7 @@ function viewOfBounds(scene, bounds) {
   const before = viewNow(scene);
   if (roomWidth <= 0 || roomHeight <= 0) return before;  // the card has no size yet
   const view = { lon: (west + east) / 2, lat: (south + north) / 2, zoom: 7,
-                 pitch: ISLAND_PITCH, bearing: BEARING, lens: ISLAND_LENS };
+                 pitch: ISLAND_PITCH, bearing: BEARING };
   scene.measuring = true;
   for (let attempt = 0; attempt < 6; attempt++) {
     setView(scene, view);
@@ -441,8 +476,8 @@ function hubView(scene, hub) {
   const offline = scene.tiles === "offline";
   const place = { lon: hub.position[0], lat: hub.position[1] };
   return offline
-    ? { ...place, zoom: REGION_ZOOM, pitch: ISLAND_PITCH, bearing: BEARING, lens: ISLAND_LENS }
-    : { ...place, zoom: CITY_ZOOM, pitch: CITY_PITCH, bearing: BEARING - 18, lens: CITY_LENS };
+    ? { ...place, zoom: REGION_ZOOM, pitch: ISLAND_PITCH, bearing: BEARING }
+    : { ...place, zoom: CITY_ZOOM, pitch: CITY_PITCH, bearing: BEARING - 18 };
 }
 
 // Move the camera smoothly, or at once when the user prefers no motion.
@@ -453,6 +488,7 @@ function glideTo(scene, target) {
   if (scene.reducedMotion.matches) stepGlide(scene, scene.glide.duration);
 }
 
+// One small step of a glide: the camera is somewhere between "from" and "to".
 function stepGlide(scene, milliseconds) {
   const { from, to, duration } = scene.glide;
   scene.glide.elapsed += milliseconds;
@@ -465,7 +501,7 @@ function stepGlide(scene, milliseconds) {
   const moved = Math.abs(zoomed) < 0.01 ? share
     : (1 - Math.pow(2, from.zoom - zoom)) / (1 - Math.pow(2, -zoomed));
   setView(scene, { lon: from.lon + (to.lon - from.lon) * moved, lat: from.lat + (to.lat - from.lat) * moved,
-                   zoom, pitch: between("pitch"), bearing: between("bearing"), lens: between("lens") });
+                   zoom, pitch: between("pitch"), bearing: between("bearing") });
   if (scene.glide.elapsed >= duration) scene.glide = null;
 }
 
@@ -483,6 +519,7 @@ function stepDrift(scene, milliseconds) {
 // Dijkstra's peso amounts are the clock: "draw up to 500" means "draw up to
 // where the trip has cost 500". The map wants that place as a share of the
 // line's length, so the length at every point is measured once per route.
+// Give the map the two routes of a plan (or none) and measure the cheapest one.
 function buildRoute(scene) {
   const { cheapest_route: route, contracted_route: contracted } = scene.payload;
   scene.map.getSource("route").setData(collection(route ? [lineFeature(route.path, {})] : []));
@@ -525,6 +562,7 @@ function showRouteUpTo(scene, share) {
 // --------------------------------------------------------------
 // The lights are painted on a clear sheet above the map. The map itself can
 // then stay still, which costs far less than redrawing it 30 times a second.
+// Wipe the sheet.
 function lightsOff(scene) {
   scene.pen.clearRect(0, 0, scene.lights.width, scene.lights.height);
 }
@@ -558,6 +596,7 @@ function paintLight(scene, path, shares, head, look) {
   }
 }
 
+// Paint all lights for this moment: one on the route, or one per contracted corridor.
 function showLights(scene) {
   lightsOff(scene);
   const { theme, cheapest_route: route, corridors } = scene.payload;
@@ -580,21 +619,99 @@ function showLights(scene) {
 }
 
 // --------------------------------------------------------------
-// SECTION: Hub columns (change only this section to draw something else)
+// SECTION: Hub models (deck.gl) and the fallback columns
 // --------------------------------------------------------------
-// The shape that stands on the ground at a hub. The badge sits on its top.
-function addColumn(body) {
-  part("column-shadow", body);
-  part("column", body);
+// A hub starts as a simple column. As soon as the model of its type has been
+// drawn for the first time, the column gives way to it. So if a model file or
+// deck.gl itself is missing, the column simply stays: no hub is ever lost.
+// Add deck.gl to the map. Any problem here only means: columns instead of models.
+function startModels(scene) {
+  const { deck } = window;
+  if (!deck) return;
+  try {
+    scene.models = new deck.MapLibreOverlay({
+      interleaved: true,                                 // drawn by the map itself, in the same picture
+      views: new deck.MapView({ id: "maplibre", fovy: LENS_DEGREES }),
+      effects: [new deck.LightingEffect({
+        sky: new deck.AmbientLight({ color: [255, 255, 255], intensity: 2.5 }),
+        sun: new deck.DirectionalLight({ color: [255, 250, 238], intensity: 3.6, direction: [-1.6, 1.6, -2] }),
+      })],
+      layers: modelLayers(scene),
+      onDeviceInitialized: (device) => { scene.modelDevice = device; },      // kept to switch it off later
+    });
+    // The models come after this layer. It makes the map forget how far away
+    // the houses are, so a house in front can never hide a hub.
+    scene.map.addLayer({ id: MODELS_LAYER, type: "custom", renderingMode: "3d",
+      render: (gl) => { gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); } });
+    scene.map.addControl(scene.models);
+  } catch (error) {
+    console.warn("3D map: no hub models,", error.message);
+    scene.models = null;
+  }
 }
 
-// Height on the screen, in pixels. Upright things look taller the more the
-// camera is tilted, and the columns get shorter near the ground so they never
-// tower over a city.
-function columnHeight(scene, hub) {
-  const tilt = Math.sin((scene.map.getPitch() * Math.PI) / 180) / Math.sin((ISLAND_PITCH * Math.PI) / 180);
+// Width in pixels of a model with scale 1. Small when the whole island is far
+// away, largest at the normal island view, smaller again near the ground so a
+// model never towers over a real city.
+function modelPixels(zoom) {
+  const { small, island, city } = MODEL_PIXELS;
+  if (zoom < 7) return Math.round(clamp(island - (7 - zoom) * 18, small, island));
+  return Math.round(clamp(island - (zoom - 7) * 2.6, city, island));
+}
+
+// One layer per hub type, because each type has its own model file.
+function modelLayers(scene) {
+  const { hubs, cheapest_route: route } = scene.payload;
+  scene.modelSize = modelPixels(scene.map.getZoom());
+  return Object.keys(MODEL_SHAPES).map((type) => {
+    const rows = hubs.filter((hub) => hub.type === type);
+    const { turn, fill } = MODEL_SHAPES[type];
+    const pixels = scene.modelSize * fill;
+    return new window.deck.ScenegraphLayer({
+      id: `hubs ${type}`, data: rows, scenegraph: rows.length > 0 ? rows[0].model : null,
+      getPosition: (hub) => hub.position,
+      getScale: (hub) => [hub.scale, hub.scale, hub.scale],
+      getOrientation: [0, turn, 90],                     // 90: the files are y-up, the map is z-up
+      getColor: (hub) => [255, 255, 255, route && !hub.on_route ? FADED_OPACITY : 255],   // white = no tint
+      sizeScale: 1, sizeMinPixels: pixels, sizeMaxPixels: pixels,                // a size in pixels, not metres
+      _lighting: "pbr", pickable: false,                 // clicks are handled by the page elements below
+      updateTriggers: { getColor: scene.payload.plan_id },
+      onFirstDraw: () => modelReady(scene, type),
+      onError: (error) => { console.warn("3D map: model not loaded,", type, error.message); return true; },
+    });
+  });
+}
+
+// The first models of a type are on the screen: its columns can go.
+function modelReady(scene, type) {
+  if (scene.closed || scene.readyModels.includes(type)) return;
+  scene.readyModels.push(type);
+  for (const item of scene.hubs) showModel(scene, item);
+  placeHubs(scene);
+}
+
+// Model or column? The class hides the column and opens a clickable area.
+function showModel(scene, item) {
+  item.body.classList.toggle("as-model", scene.readyModels.includes(item.hub.type));
+}
+
+// Hand deck.gl new layers, after a new plan or a new model size.
+function updateModels(scene) {
+  if (scene.models) scene.models.setProps({ layers: modelLayers(scene) });
+}
+
+// Width and height on the screen, in pixels, of what stands at a hub. Upright
+// things look taller the more the camera is tilted.
+function hubSize(scene, hub) {
+  const pitch = (scene.map.getPitch() * Math.PI) / 180;
+  if (scene.readyModels.includes(hub.type)) {
+    const { height, fill } = MODEL_SHAPES[hub.type];
+    const width = scene.modelSize * fill * hub.scale;
+    return { width, height: width * (height * Math.sin(pitch) + 0.2 * Math.cos(pitch)) };
+  }
+  const tilt = Math.sin(pitch) / Math.sin((ISLAND_PITCH * Math.PI) / 180);
   const closer = clamp(1.15 - (scene.map.getZoom() - 8) * 0.09, 0.6, 1.1);
-  return hub.elevation * PIXELS_PER_METRE * tilt * closer;
+  return { width: 10, height: hub.elevation * PIXELS_PER_METRE * tilt * closer };
 }
 
 // --------------------------------------------------------------
@@ -602,6 +719,7 @@ function columnHeight(scene, hub) {
 // --------------------------------------------------------------
 // They are ordinary page elements, so they stay sharp and slim at every zoom
 // and need no map fonts or pictures from the internet.
+// A new empty box inside another one.
 function part(className, parent) {
   const element = document.createElement("div");
   element.className = className;
@@ -609,6 +727,7 @@ function part(className, parent) {
   return element;
 }
 
+// Make the elements of every hub again, for new data from Python.
 function buildHubs(scene) {
   const { hubs, cheapest_route: route, via } = scene.payload;
   scene.hubBox.textContent = "";
@@ -617,26 +736,33 @@ function buildHubs(scene) {
     const ring = part("ring" + (hub.name === via ? " via" : ""), scene.hubBox);
     const body = part("hub" + state, scene.hubBox);
     body.style.setProperty("--hub", hub.color);
-    addColumn(body);
+    part("column-shadow", body);
+    part("column", body);
+    part("model-area", body);
     const badge = part("badge", body);
     const icon = scene.root.querySelector(`.icons [data-type="${hub.type}"]`);
     if (icon) badge.appendChild(icon.cloneNode(true));
     const label = part("label" + state, scene.hubBox);
     label.textContent = hub.label;
     for (const element of [body, label]) connectHub(scene, element, hub);
-    return { hub, ring, body, badge, label, side: "above",
-             width: label.offsetWidth, height: label.offsetHeight };
+    const item = { hub, ring, body, badge, label, side: "above",
+                   width: label.offsetWidth, height: label.offsetHeight };
+    showModel(scene, item);
+    return item;
   });
-  // Hubs on the route choose their label place first, then the tallest columns.
+  // Hubs on the route choose their label place first, then the largest ones.
   scene.hubs.sort((a, b) => (b.hub.on_route - a.hub.on_route) || (b.hub.elevation - a.hub.elevation));
   showRings(scene);
+  updateModels(scene);
   placeHubs(scene);
 }
 
+// Only the chosen hub has the dark ring.
 function showRings(scene) {
   for (const { hub, ring } of scene.hubs) ring.classList.toggle("chosen", hub.name === scene.chosenHub);
 }
 
+// Hover card and click for one hub. A click is the only thing sent to Python.
 function connectHub(scene, element, hub) {
   element.addEventListener("pointermove", (event) => {
     scene.lastTouch = performance.now();
@@ -651,6 +777,7 @@ function connectHub(scene, element, hub) {
   });
 }
 
+// Do two boxes on the screen touch?
 function overlaps(a, b) {
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
@@ -659,31 +786,36 @@ function overlaps(a, b) {
 // first, then the others, and takes the first that covers no hub or name.
 function placeHubs(scene) {
   const pitch = (scene.map.getPitch() * Math.PI) / 180;
+  if (scene.models && modelPixels(scene.map.getZoom()) !== scene.modelSize) updateModels(scene);
   const spots = scene.hubs.map(({ hub }) => {
     const { x, y } = scene.map.project(hub.position);
-    return { x, y, column: columnHeight(scene, hub) };
+    const size = hubSize(scene, hub);
+    return { x, y, tall: size.height, half: Math.max(12, size.width * 0.4) };
   });
   const move = (element, x, y) => {
     element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
   };
   scene.hubs.forEach((item, number) => {
-    const { x, y, column } = spots[number];
+    const { x, y, tall, half } = spots[number];
     move(item.body, x, y);
-    item.body.style.setProperty("--tall", `${column.toFixed(1)}px`);
+    item.body.style.setProperty("--tall", `${tall.toFixed(1)}px`);
+    item.body.style.setProperty("--half", `${half.toFixed(1)}px`);
     item.body.style.zIndex = String(1000 + Math.round(clamp(y, 0, 5000)));      // nearer hubs in front
+    item.ring.style.setProperty("--half", `${half.toFixed(1)}px`);
     item.ring.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scaleY(${Math.cos(pitch).toFixed(3)})`;
   });
-  const taken = spots.map(({ x, y, column }) =>
-    ({ left: x - 12, right: x + 12, top: y - column - 22, bottom: y + 4 }));
+  const taken = spots.flatMap(({ x, y, tall, half }) => [
+    { left: x - 12, right: x + 12, top: y - tall - 22, bottom: y - tall },       // the badge
+    { left: x - half, right: x + half, top: y - tall, bottom: y + 4 }]);         // the model
   scene.hubs.forEach((item, number) => {
-    const { x, y, column } = spots[number];
+    const { x, y, tall, half } = spots[number];
     const { width, height } = item;
     const corners = {
-      above: [x - width / 2, y - column - 25 - height],
-      right: [x + 15, y - column - 11 - height / 2],
-      left: [x - width - 15, y - column - 11 - height / 2],
+      above: [x - width / 2, y - tall - 25 - height],
+      right: [x + 15, y - tall - 11 - height / 2],
+      left: [x - width - 15, y - tall - 11 - height / 2],
       below: [x - width / 2, y + 6],
-      lowRight: [x + 10, y - height / 2],
+      lowRight: [x + half + 2, y - height / 2],
     };
     let chosen = null;
     for (const side of [item.side, "above", "right", "left", "below", "lowRight"]) {
@@ -713,6 +845,10 @@ function placeTip(scene) {
 // --------------------------------------------------------------
 // SECTION: Counter, hover card and buttons
 // --------------------------------------------------------------
+// The small panels on the map. Their texts come ready-made from Python; only
+// the running amount is written here while the route is being drawn.
+
+// Fill the counter for a plan: which truck the price is for, and the stops.
 function buildCounter(scene) {
   const route = scene.payload.cheapest_route;
   scene.counter.hidden = !route;
@@ -721,6 +857,7 @@ function buildCounter(scene) {
   scene.stopsBox.textContent = "";
   scene.stopNames = [];
   if (!route) return;
+  scene.noteBox.textContent = route.rate_note;           // which truck the price is for
   route.stops.forEach((stop, number) => {
     if (number > 0) scene.stopsBox.append(" › ");
     const name = document.createElement("span");
@@ -742,6 +879,7 @@ function showCost(scene) {
     scene.stopNames[number].classList.toggle("reached", cost >= stop.cumulative_cost));
 }
 
+// Show a card next to the pointer, or hide it when there is none.
 function showHoverCard(scene, card, x, y) {
   scene.hoverCard.hidden = !card;
   if (!card) return;
@@ -772,6 +910,7 @@ function hoverLine(scene, event) {
   showHoverCard(scene, card, x, y);
 }
 
+// A hub was clicked: ring it and fly there.
 function chooseHub(scene, hub) {
   scene.chosenHub = hub.name;
   showRings(scene);
@@ -781,12 +920,14 @@ function chooseHub(scene, hub) {
   wake(scene);
 }
 
+// The pause button says what is going on now.
 function showPauseButton(scene) {
   const paused = pageMemory().paused;
   scene.pauseButton.setAttribute("aria-pressed", String(paused));
   scene.pauseButton.textContent = paused ? "Motion paused" : "Pause motion";
 }
 
+// Buttons, and every way to touch the map.
 function connectControls(scene) {
   const listen = { signal: scene.listeners.signal };     // all removed together in stopScene()
   const goHome = () => {
@@ -814,6 +955,10 @@ function connectControls(scene) {
 // --------------------------------------------------------------
 // SECTION: Motion (one loop, and only while something moves)
 // --------------------------------------------------------------
+// frame() runs about 30 times a second and moves everything one small step.
+// When nothing is left to move it stops, and wake() starts it again.
+
+// Draw the route from the beginning. It waits a moment for the camera.
 function startDraw(scene) {
   scene.draw = { planId: scene.payload.plan_id, elapsed: -DRAW_DELAY_MS, cost: 0, place: placeAtCost(scene, 0) };
   scene.routeClock = 0;
@@ -823,13 +968,16 @@ function startDraw(scene) {
   showCost(scene);
 }
 
+// The whole route is there: remember it, and tell screen readers the result.
 function finishDraw(scene) {
+  const route = scene.payload.cheapest_route;
   pageMemory().drawnPlanId = scene.draw.planId;
   scene.draw = null;
   showRouteUpTo(scene, 1);
-  scene.spoken.textContent = `Cheapest route: ${scene.payload.cheapest_route.total_text}, full-truck rate.`;
+  scene.spoken.textContent = `Cheapest route: ${route.total_text}, ${route.rate_note}.`;
 }
 
+// One small step of the drawing. The cost leads, the line follows.
 function stepDraw(scene, milliseconds) {
   scene.draw.elapsed += milliseconds;
   if (scene.draw.elapsed <= 0) return;
@@ -841,12 +989,27 @@ function stepDraw(scene, milliseconds) {
   showCost(scene);
 }
 
-// Is there anything to animate right now?
+// True while the opening animation (ui/intro.py) covers the page. The browser
+// keeps this list up to date by itself, so looking at it costs nothing.
+const introBoxes = document.getElementsByClassName("pv-intro");
+
+function introCovers() {
+  return introBoxes.length > 0 && introBoxes[0].checkVisibility({ visibilityProperty: true });
+}
+
+// Is there anything to animate right now? Under the opening animation nothing
+// moves, so the route is not drawn where nobody can see it.
 function somethingMoves(scene) {
   if (!scene.ready || document.hidden || !scene.onScreen || scene.reducedMotion.matches) return false;
+  if (introCovers()) {
+    clearTimeout(scene.introClock);
+    scene.introClock = setTimeout(() => wake(scene), INTRO_CHECK_MS);        // look again a little later
+    return false;
+  }
   return Boolean(scene.glide || scene.draw || !pageMemory().paused);
 }
 
+// One picture of the animation.
 function frame(scene, now) {
   scene.frameRequest = null;
   if (!somethingMoves(scene)) return;                    // the loop ends here
@@ -881,6 +1044,8 @@ function wake(scene) {
 // --------------------------------------------------------------
 // SECTION: New data from Python (called on every Streamlit rerun)
 // --------------------------------------------------------------
+// Compares the new data with the old and moves only what changed, so an
+// ordinary rerun leaves the camera alone and does not draw the route again.
 function showPayload(scene, payload) {
   const before = scene.payload;
   const firstTime = !scene.ready;
@@ -927,6 +1092,9 @@ function showPayload(scene, payload) {
 // --------------------------------------------------------------
 // SECTION: Start and clean up
 // --------------------------------------------------------------
+// A "scene" is one 3D map on the page with everything that belongs to it.
+
+// Make the map itself, once the drawing libraries are on the page.
 function createMap(scene, payload) {
   scene.maplibre = window.provisionLibrary.maplibre;
   scene.root.adoptedStyleSheets = [window.provisionLibrary.css];
@@ -941,6 +1109,7 @@ function createMap(scene, payload) {
     canvasContextAttributes: { antialias: true },
     fadeDuration: 0, refreshExpiredTiles: false, renderWorldCopies: false,
   });
+  scene.map.setVerticalFieldOfView(LENS_DEGREES);
   scene.map.getCanvas().setAttribute("aria-label",
     "Map. Arrow keys move it, plus and minus zoom, Shift with arrows turns and tilts.");
   // Inside the map's own box, so dragging or scrolling over a hub still moves the map.
@@ -964,6 +1133,7 @@ function createMap(scene, payload) {
     showPayload(scene, scene.waitingPayload);
     addPlaceDots(scene);
     startTiles(scene);
+    startModels(scene);
   });
 }
 
@@ -975,16 +1145,19 @@ function sizeLights(scene) {
   scene.pen.lineCap = "round";
 }
 
+// Everything around the map: its boxes, buttons and the watchers.
 function startScene(root) {
   const find = (name) => root.querySelector("." + name);
   const scene = {
     root, stage: find("stage"), message: find("message"), counter: find("counter"),
-    counterValue: find("counter-value"), stopsBox: find("counter-stops"), spoken: find("spoken"),
+    counterValue: find("counter-value"), noteBox: find("counter-note"),
+    stopsBox: find("counter-stops"), spoken: find("spoken"),
     hoverCard: find("hover-card"), resetButton: find("reset"), pauseButton: find("pause"),
     replayButton: find("replay"),
     map: null, maplibre: null, ready: false, closed: false, payload: null, hubs: [],
     chosenHub: null, userMoved: false, measuring: false, glide: null, draw: null,
-    tiles: "waiting", tileFailures: 0, tileClock: null, retryClock: null,
+    tiles: "waiting", tileFailures: 0, tileClock: null, retryClock: null, introClock: null,
+    models: null, modelDevice: null, readyModels: [], modelSize: 0,
     restClock: 0, routeClock: 0, driftTime: 0, driftWait: 0,
     lastTouch: performance.now() - REST_BEFORE_DRIFT_MS / 2, lastFrame: 0, frameRequest: null,
     onScreen: true, listeners: new AbortController(),
@@ -1032,10 +1205,15 @@ function stopScene(scene) {
   if (scene.frameRequest !== null) cancelAnimationFrame(scene.frameRequest);
   clearTimeout(scene.tileClock);
   clearTimeout(scene.retryClock);
+  clearTimeout(scene.introClock);
   scene.listeners.abort();
   scene.screenWatcher.disconnect();
   scene.sizeWatcher.disconnect();
-  if (scene.map) scene.map.remove();
+  if (scene.map) scene.map.remove();                     // also ends the model layers
+  // deck.gl keeps watching the screen's sharpness for a map that is gone,
+  // which would hold every closed map in memory. This stops it.
+  if (scene.modelDevice) scene.modelDevice.getDefaultCanvasContext().destroy();
+  scene.modelDevice = null;
   scene.map = null;
   scene.root.map3dScene = null;
 }

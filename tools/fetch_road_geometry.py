@@ -8,14 +8,23 @@
 #              distances in edges.csv. The app never imports this file.
 # Group members: Feevol Into
 # ==============================================================
-#
-# Usage (from the project root):
-#     python3 tools/fetch_road_geometry.py
-#
-# It prints a review table: our km vs OSRM km, and WARN lines when the
-# road shape passes within 3 km of another node (probably through another
-# hub) or the km differ by more than 10%. Fix those by adding 'via'
-# waypoints in edges.csv or by checking the distance by hand.
+"""Fetch real road shapes for every corridor (run by hand, once).
+
+Layer: tools (data-prep). Like tools/build_mindanao_outline.py it makes
+network calls, which is why it lives in tools/: nothing in src/ or the UI
+imports it, and the app never calls a routing service at runtime. Its output file,
+data/corridor_shapes.geojson, is read by src/data_loader.py.
+
+Usage (from the project root):
+    python3 tools/fetch_road_geometry.py
+
+Key idea: for each edges.csv row, ask OSRM for a driving route from one
+facility to the other (through any 'via' waypoints), and save the line.
+It prints a review table: our km vs OSRM km, and WARN lines when the
+road shape passes within 3 km of another node (probably through another
+hub) or the km differ by more than 10%. Fix those by adding 'via'
+waypoints in edges.csv or by checking the distance by hand.
+"""
 
 import json
 import math
@@ -37,6 +46,7 @@ from src.data_loader import load_edges, load_nodes  # noqa: E402
 # --------------------------------------------------------------
 # SECTION: Settings
 # --------------------------------------------------------------
+# Server address, politeness/retry timings, warning thresholds and paths.
 OSRM_URL = ("https://router.project-osrm.org/route/v1/driving/{points}"
             "?overview=simplified&geometries=geojson")
 USER_AGENT = "ProVision2-coursework-fetch/1.0"   # generic, no personal info
@@ -53,6 +63,8 @@ OUTPUT_PATH = os.path.join(DATA_DIR, "corridor_shapes.geojson")
 # --------------------------------------------------------------
 # SECTION: Geometry helpers
 # --------------------------------------------------------------
+# Distances on the globe, used to flag a road that runs close to a third
+# facility (which would mean the corridor really passes through it).
 def haversine_km(lat1, lon1, lat2, lon2):
     """Great-circle distance between two points in km."""
     radius = 6371.0
@@ -87,8 +99,9 @@ def closest_approach_km(lat, lon, coordinates):
 
 
 # --------------------------------------------------------------
-# SECTION: OSRM request (the only network call in the project)
+# SECTION: OSRM request (network call; tools/ only, never at app runtime)
 # --------------------------------------------------------------
+# One HTTPS request per corridor, with certificate checks and retries.
 def make_tls_context():
     """Certificate checks stay ON. The python.org macOS build ships without
     CA certificates, so use certifi's bundle when it is installed (it comes
@@ -130,9 +143,22 @@ def fetch_route(points):
 # --------------------------------------------------------------
 # SECTION: Main
 # --------------------------------------------------------------
+# Loop over the corridors, collect shapes and warnings, write the file,
+# and print the review table.
 def main():
+    """Fetch every corridor's shape, write the GeoJSON, print the review.
+
+    How: for each edge, request the route, pin its ends to our node
+    coordinates, compare OSRM km with our km, and check how close the line
+    passes to every other node. The file is written only if at least one
+    shape was fetched.
+
+    Returns:
+        0 if every corridor succeeded, 1 if any failed (process exit code).
+    """
     nodes = load_nodes(os.path.join(DATA_DIR, "nodes.csv"))
     edges = load_edges(os.path.join(DATA_DIR, "edges.csv"))
+    # A dict is fine here: tools/ is not an algorithm file.
     coordinate_of = {record.name: (record.lat, record.lon) for record in nodes}
 
     features = []

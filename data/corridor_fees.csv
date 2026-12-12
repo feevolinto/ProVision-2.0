@@ -1,0 +1,23 @@
+from_name,to_name,fee_6_wheeler,fee_10_wheeler,fee_trailer,note,verified
+Davao Main Supply,Tagum Branch,100,150,250,estimate,false
+Davao Main Supply,General Santos Supply Yard,100,150,250,estimate,false
+Davao Main Supply,Kidapawan Project Site,100,150,250,estimate,false
+Davao Main Supply,Valencia Depot,100,150,250,estimate,false
+Tagum Branch,Mati Project Site,100,150,250,estimate,false
+Tagum Branch,Butuan Branch,100,150,250,estimate,false
+Mati Project Site,Butuan Branch,100,150,250,estimate,false
+Butuan Branch,Surigao Project Site,100,150,250,estimate,false
+Butuan Branch,Cagayan de Oro Supply Hub,100,150,250,estimate,false
+Cagayan de Oro Supply Hub,Iligan Branch,100,150,250,estimate,false
+Cagayan de Oro Supply Hub,Valencia Depot,100,150,250,estimate,false
+Iligan Branch,Pagadian Depot,100,150,250,estimate,false
+Iligan Branch,Dipolog Project Site,100,150,250,estimate,false
+Pagadian Depot,Dipolog Project Site,100,150,250,estimate,false
+Pagadian Depot,Zamboanga Branch,100,150,250,estimate,false
+Dipolog Project Site,Zamboanga Branch,100,150,250,estimate,false
+Pagadian Depot,Cotabato Depot,100,150,250,estimate,false
+Cotabato Depot,Kidapawan Project Site,100,150,250,estimate,false
+Cotabato Depot,Koronadal Branch,100,150,250,estimate,false
+Koronadal Branch,General Santos Supply Yard,100,150,250,estimate,false
+Kidapawan Project Site,Valencia Depot,100,150,250,estimate,false
+General Santos Supply Yard,Kidapawan Project Site,100,150,250,estimate,false

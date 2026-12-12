@@ -5,6 +5,11 @@
 #              the real Graph, and the real data set.
 # Group members: Feevol Into
 # ==============================================================
+"""Unit tests for the dashboard KPIs (src/metrics.py).
+
+Small graphs with hand-checked numbers (FakeGraph, then real Graph),
+plus consistency checks on the real data set.
+"""
 
 import os
 import unittest
@@ -22,6 +27,8 @@ DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 # SECTION: Small graphs (FakeGraph, then real Graph)
 # --------------------------------------------------------------
 class TestMetrics(unittest.TestCase):
+    """KPI values and zero/empty guards on small FakeGraph graphs."""
+
     graph_class = FakeGraph
 
     def test_demo_graph_by_hand(self):
@@ -70,6 +77,8 @@ class TestMetrics(unittest.TestCase):
 
 
 class TestMetricsRealGraph(TestMetrics):
+    """Same tests, run on the real src.graph.Graph."""
+
     graph_class = Graph
 
 
@@ -77,6 +86,8 @@ class TestMetricsRealGraph(TestMetrics):
 # SECTION: Real data
 # --------------------------------------------------------------
 class TestMetricsRealData(unittest.TestCase):
+    """KPIs on the real data/ files agree with Kruskal and with each other."""
+
     def setUp(self):
         self.network = build_network(DATA_DIR)
         self.graph = self.network.graph

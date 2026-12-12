@@ -4,12 +4,22 @@
 # Description: Unit tests for src/graph.py (adjacency lists, copy, subgraph, BFS).
 # Group members: Feevol Into
 # ==============================================================
+"""Tests for the adjacency-list Graph in src/graph.py.
+
+They build a small 4-node square with one diagonal and check counts,
+canonical edges (u < v), shared Edge objects, rejected bad edges,
+BFS connectivity, subgraphs and deep copies.
+"""
 
 import unittest
 
 from src.graph import Graph
 
 
+# --------------------------------------------------------------
+# SECTION: Test graph
+# --------------------------------------------------------------
+# A tiny graph small enough to check every answer by hand.
 def make_square():
     """0-1-2-3 cycle plus diagonal 0-2."""
     graph = Graph()
@@ -23,7 +33,13 @@ def make_square():
     return graph
 
 
+# --------------------------------------------------------------
+# SECTION: Graph tests
+# --------------------------------------------------------------
+# Building, querying, copying and connectivity of the graph.
 class TestGraph(unittest.TestCase):
+    """Every public Graph method, on the square from make_square()."""
+
     def test_counts_names_and_indices(self):
         graph = make_square()
         self.assertEqual(graph.node_count(), 4)

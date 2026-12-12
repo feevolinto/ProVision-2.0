@@ -34,7 +34,7 @@ Read these before doing anything else:
 | Agent | Role | Owns (only this agent edits these) |
 |---|---|---|
 | `project-manager` | Logs decisions, keeps SPEC/INTERFACES/TASKS current, writes change briefs, gives status. Writes no code. | `docs/*` |
-| `dev-core` | Data files, loading, cost model, hash table, graph, network builder, serializers, road-shape fetch tool | `data/*`, `src/data_loader.py`, `src/cost_model.py`, `src/hash_table.py`, `src/graph.py`, `src/network.py`, `src/serializers.py`, `tools/fetch_road_geometry.py`, matching tests (incl. `tests/test_corridor_shapes.py`) |
+| `dev-core` | Data files, loading, cost model, hash table, graph, network builder, serializers, road-shape fetch tool | `data/*`, `src/data_loader.py`, `src/cost_model.py`, `src/hash_table.py`, `src/graph.py`, `src/network.py`, `src/serializers.py`, `tools/fetch_road_geometry.py`, `tools/build_hub_models.py`, `static/models/*.glb`, matching tests (incl. `tests/test_corridor_shapes.py`, `tests/test_hub_models.py`) |
 | `dev-algorithms` | Union-find, Kruskal, min-heap, Dijkstra, route services, KPIs | `src/union_find.py`, `src/kruskal.py`, `src/min_heap.py`, `src/dijkstra.py`, `src/routing.py`, `src/metrics.py`, matching tests, `tests/fake_graph.py` |
 | `dev-ui` | Streamlit dashboard, Leaflet map, pages, session state, theming, `--selftest` CLI | `streamlit_app.py`, `ui/*.py`, `main.py`, `tests/test_ui_logic.py`, `tests/test_app_pages.py` |
 
@@ -82,6 +82,7 @@ Return: files changed, tests added, test result, open questions, anything you ne
 ```
 .venv/bin/python -m unittest discover -s tests -t . -v   # includes Streamlit AppTest page tests
 .venv/bin/python scripts/check_restrictions.py
+.venv/bin/python scripts/check_comments.py      # comment standard (SPEC §9): every file/section/function documented
 .venv/bin/python main.py --selftest   # headless: builds network, runs MST + one route, prints, exits 0
 .venv/bin/streamlit run streamlit_app.py   # must start without errors; watch the log ~10 s, then stop it
 ```

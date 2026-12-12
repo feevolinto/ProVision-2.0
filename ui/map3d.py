@@ -1,13 +1,30 @@
 # ==============================================================
 # Mindanao Construction Supply Network Mapping System
 # File:        ui/map3d.py
-# Description: 3D view of the network (D-049). build_payload() turns the
-#              core's results (network, MST, Dijkstra route) into one
-#              plain dict; render_map3d() hands that dict to our own
-#              Streamlit component, whose JavaScript (ui/map3d.js) only
-#              draws it. No route, tree, hash or cost is computed here.
+# Description: 3D view of the network (D-057 to D-060). build_payload()
+#              turns the core's results (network, MST, Dijkstra route)
+#              into one plain dict; render_map3d() hands that dict to our
+#              own Streamlit component, whose JavaScript (ui/map3d.js)
+#              only draws it with MapLibre GL JS and the hub models with
+#              deck.gl. No route, tree, hash or cost is computed here.
 # Group members: Feevol Into
 # ==============================================================
+"""The 3D map (UI layer), used by streamlit_app.py when "3D view" is on.
+
+Python and the browser share the work. build_payload() is pure: it takes
+the Network, the MST and the stored plan and returns a dict of plain
+numbers, texts and colours. Streamlit sends that dict to the browser as
+JSON, where ui/map3d.js draws and animates it.
+
+Key ideas:
+- Every hub record comes from network.find() (our hash table), the
+  contracted corridors from kruskal_mst and the route from Dijkstra.
+- Since D-052 a plan has its own truck, so its route is priced with the
+  plan's own network. The corridors at rest are priced for the planning
+  truck, like the MST.
+- The drawing libraries are large, so they travel in a component of
+  their own that never changes and is therefore sent only once.
+"""
 
 import json
 import os
@@ -20,7 +37,19 @@ from ui.logic import (bounds_of, costs_along, edge_key, length_shares, oriented_
 from ui.map_view import corridor_points, network_points, path_points
 from ui.theme import MAP3D_COLORS, map3d_css, node_style
 
-# Column heights in metres. ui/map3d.js rescales them a little with the zoom.
+# The 3D model of each node type (D-049, D-060): files built by
+# tools/build_hub_models.py and served by Streamlit itself.
+MODEL_URLS = {
+    "supplier": "app/static/models/supplier.glb",
+    "branch": "app/static/models/branch.glb",
+    "depot": "app/static/models/depot.glb",
+    "project_site": "app/static/models/project_site.glb",
+}
+MIN_SCALE = 0.6               # model size of a hub without stock
+MAX_SCALE = 1.4               # model size of the largest stock capacity
+
+# Fallback columns, when a model cannot load: heights in metres. ui/map3d.js
+# rescales them a little with the zoom.
 MIN_COLUMN_M = 11000          # smallest hub still clearly a column
 MAX_COLUMN_M = 46000          # largest stock capacity
 COORDINATE_DECIMALS = 5       # about 1 metre; keeps the message small
@@ -29,6 +58,7 @@ COORDINATE_DECIMALS = 5       # about 1 metre; keeps the message small
 # --------------------------------------------------------------
 # SECTION: Small pure helpers
 # --------------------------------------------------------------
+# Change points, sizes and texts into the form the 3D map needs.
 def lon_lat(point):
     """(lat, lon) as used in src/ -> [lon, lat] as the 3D map wants it."""
     return [round(float(point[1]), COORDINATE_DECIMALS),
@@ -36,6 +66,7 @@ def lon_lat(point):
 
 
 def lon_lat_list(points):
+    """lon_lat for every point of a line."""
     return [lon_lat(point) for point in points]
 
 
@@ -45,13 +76,34 @@ def lon_lat_bounds(points):
     return [lon_lat((south, west)), lon_lat((north, east))]
 
 
-def column_elevation(capacity, largest_capacity):
-    """Column height in metres, proportional to stock capacity, between
-    MIN_COLUMN_M (empty) and MAX_COLUMN_M (the largest hub)."""
+def capacity_share(capacity, largest_capacity):
+    """Stock capacity as a share (0.0 to 1.0) of the largest hub's."""
     if largest_capacity <= 0:
-        return float(MIN_COLUMN_M)
-    share = max(0.0, min(1.0, float(capacity) / float(largest_capacity)))
+        return 0.0
+    return max(0.0, min(1.0, float(capacity) / float(largest_capacity)))
+
+
+def model_scale(capacity, largest_capacity):
+    """Model size, linear in stock capacity, from MIN_SCALE to MAX_SCALE."""
+    return MIN_SCALE + capacity_share(capacity, largest_capacity) * (MAX_SCALE - MIN_SCALE)
+
+
+def column_elevation(capacity, largest_capacity):
+    """Fallback column height in metres, linear in stock capacity, from
+    MIN_COLUMN_M to MAX_COLUMN_M."""
+    share = capacity_share(capacity, largest_capacity)
     return MIN_COLUMN_M + share * (MAX_COLUMN_M - MIN_COLUMN_M)
+
+
+def model_url(node_type):
+    """'Project site' -> address of its model file."""
+    return MODEL_URLS[node_type.lower().replace(" ", "_")]
+
+
+def rate_note(truck_name):
+    """What the ₱/ton of a route is based on (D-060): a full truck, with the
+    crew's pay spread over the kilometres (cost_model.crew_cost_per_km)."""
+    return f"full {truck_name}, crew pay by km"
 
 
 def card(title, line1="", line2=""):
@@ -62,6 +114,7 @@ def card(title, line1="", line2=""):
 # --------------------------------------------------------------
 # SECTION: Parts of the payload (INTERFACES §11 "3D payload")
 # --------------------------------------------------------------
+# One function per part: hubs, corridors, cheapest and contracted route.
 def hub_rows(network, route_indices):
     """One row per hub, in network.nodes order, filled from the hash lookup."""
     infos = [network.find(record.name) for record in network.nodes]    # hash lookup (D-044)
@@ -75,6 +128,8 @@ def hub_rows(network, route_indices):
             "type": record.node_type,
             "color": node_style(record.node_type)["color"],
             "position": lon_lat((record.lat, record.lon)),
+            "model": model_url(record.node_type),
+            "scale": model_scale(record.stock_capacity_tons, largest),
             "elevation": column_elevation(record.stock_capacity_tons, largest),
             "on_route": info.index in route_indices,
             "card": card(record.name, f"{record.node_type} · {record.city}, {record.province}",
@@ -84,7 +139,9 @@ def hub_rows(network, route_indices):
 
 
 def corridor_rows(network, mst):
-    """One row per corridor, in edge_id order, along its real road shape."""
+    """One row per corridor, in edge_id order, along its real road shape.
+    ₱/ton comes from `network`, so it is for that network's truck. `mst`
+    tells which corridors are contracted (matched by their end points)."""
     graph = network.graph
     contracted_keys = [edge_key(edge) for edge in mst.edges]
     rows = []
@@ -96,7 +153,8 @@ def corridor_rows(network, mst):
             "path": lon_lat_list(points),
             "progress": length_shares(points),
             "card": card(f"{graph.name_of(edge.u)} – {graph.name_of(edge.v)}",
-                         f"{km(edge.distance_km)} · {peso(edge.weight)}/ton"),
+                         f"{km(edge.distance_km)} · {peso(edge.weight)}/ton",
+                         f"Full {network.truck_name}"),
         })
     return rows
 
@@ -124,33 +182,43 @@ def cheapest_route_row(network, path):
         stops.append({"name": names[leg + 1], "label": labels[names[leg + 1]],
                       "point_index": len(points) - 1, "cumulative_cost": spent})
     total_text = f"{peso(path.total_cost)}/ton"
+    note = rate_note(network.truck_name)
     return {"path": lon_lat_list(points), "costs": costs, "stops": stops,
             "total_cost": path.total_cost, "total_text": total_text,
-            "card": card("Cheapest route", total_text)}
+            "rate_note": note, "card": card("Cheapest route", total_text, note)}
 
 
 def contracted_route_row(network, path):
+    """The route over contracted corridors only (drawn still, so no costs list)."""
     return {"path": lon_lat_list(path_points(network, path)), "total_cost": path.total_cost,
-            "card": card("Contracted-only route", f"{peso(path.total_cost)}/ton")}
+            "card": card("Contracted-only route", f"{peso(path.total_cost)}/ton",
+                         rate_note(network.truck_name))}
 
 
 # --------------------------------------------------------------
 # SECTION: The whole payload (pure: no Streamlit calls)
 # --------------------------------------------------------------
+# Decides what is shown (a route or the resting network) and whose prices.
 def build_payload(network, layer, plan, mst, outline, focus=None):
-    """layer: 'all' | 'contracted' | 'route'. plan: dict with 'comparison',
-    'via' (index or None) and 'plan_id', or None. outline: land rings from
-    load_land_outline. focus: hub name, resolved with network.find."""
+    """Everything ui/map3d.js draws, as one JSON-ready dict.
+
+    network, mst: the planning truck's (the resting state). layer: 'all' |
+    'contracted' | 'route'. plan: state.current_plan() or None; its own
+    'network' (D-052) prices the routes and, while a route is shown, the
+    corridors too, so their hover cards add up to the route. outline: land
+    rings from load_outline. focus: hub name, resolved with network.find."""
     comparison = plan.get("comparison") if plan and layer == "route" else None
     cheapest = comparison.cheapest if comparison is not None else None
     if cheapest is not None and not cheapest.edges:
         cheapest = None                                  # nothing to draw
     cheapest_route, contracted_route, route_bounds, via, plan_id = None, None, None, None, None
+    priced = network                                     # whose ₱/ton the hover cards show
     if cheapest is not None:
-        cheapest_route = cheapest_route_row(network, cheapest)
+        priced = plan["network"]
+        cheapest_route = cheapest_route_row(priced, cheapest)
         shown_points = path_points(network, cheapest)
         if not same_route(cheapest, comparison.contracted_only):
-            contracted_route = contracted_route_row(network, comparison.contracted_only)
+            contracted_route = contracted_route_row(priced, comparison.contracted_only)
             shown_points = shown_points + path_points(network, comparison.contracted_only)
         route_bounds = lon_lat_bounds(shown_points)
         plan_id = plan.get("plan_id")
@@ -161,7 +229,7 @@ def build_payload(network, layer, plan, mst, outline, focus=None):
         "layer": layer,
         "plan_id": plan_id,
         "hubs": hub_rows(network, cheapest.node_indices if cheapest is not None else []),
-        "corridors": corridor_rows(network, mst),
+        "corridors": corridor_rows(priced, mst),
         "cheapest_route": cheapest_route,
         "contracted_route": contracted_route,
         "via": via,
@@ -173,21 +241,23 @@ def build_payload(network, layer, plan, mst, outline, focus=None):
 
 
 # --------------------------------------------------------------
-# SECTION: The drawing library, MapLibre GL JS (SP21)
+# SECTION: The drawing libraries, MapLibre GL JS and deck.gl (D-058, D-060)
 # --------------------------------------------------------------
 # Streamlit sends a component's code in the same message as its data, and it
 # only re-uses a message the browser already has when nothing in it changed.
-# So there are two components: the 1.7 MB drawing library alone (never changes,
-# sent once, then replaced by a short reference) and our map (small).
+# So there are two components: the drawing libraries alone (3.6 MB, never
+# changes, sent once, then replaced by a short reference) and our map (small).
 UI_DIR = os.path.dirname(os.path.abspath(__file__))
 VENDOR_DIR = os.path.join(UI_DIR, "vendor")
 LIBRARY_FILE = os.path.join(VENDOR_DIR, "maplibre-gl.mjs")
 WORKER_FILE = os.path.join(VENDOR_DIR, "maplibre-gl-worker.mjs")
+MODEL_LIBRARY_FILE = os.path.join(VENDOR_DIR, "deck.gl-9.4.2.min.js")
 LIBRARY_CSS_FILE = os.path.join(VENDOR_DIR, "maplibre-gl.css")
 DRAWING_FILE = os.path.join(UI_DIR, "map3d.js")
 
 
 def read_text(path):
+    """The text of a code file that belongs to the 3D map."""
     with open(path, encoding="utf-8") as file:
         return file.read()
 
@@ -196,13 +266,18 @@ def read_text(path):
 # background. Both must be opened from an address, so the browser gives each
 # text a temporary address of its own (a "blob:" URL). Nothing is downloaded.
 # The worker's address is kept: every new map starts its workers from it.
+# deck.gl (hub models) puts itself on the page as window.deck. If only deck.gl
+# fails, the map still works and shows columns instead of models.
 LIBRARY_LOADER_JS = """
 const addressOf = (code) => URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
 
 if (!window.provisionLibrary) {
   window.provisionLibrary = { maplibre: null, css: null, failed: false };
   const libraryAddress = addressOf(LIBRARY_CODE);
-  import(libraryAddress).then((maplibre) => {
+  const modelsAddress = addressOf(MODEL_LIBRARY_CODE);
+  const modelsLoaded = import(modelsAddress)
+    .catch((error) => console.warn("3D map: no hub models", error));
+  Promise.all([import(libraryAddress), modelsLoaded]).then(([maplibre]) => {
     maplibre.setWorkerUrl(addressOf(WORKER_CODE));
     const css = new CSSStyleSheet();
     css.replaceSync(LIBRARY_CSS);
@@ -213,6 +288,7 @@ if (!window.provisionLibrary) {
     window.provisionLibrary.failed = true;
   }).finally(() => {
     URL.revokeObjectURL(libraryAddress);
+    URL.revokeObjectURL(modelsAddress);
     window.dispatchEvent(new Event("provision-library-ready"));
   });
 }
@@ -221,9 +297,9 @@ export default function () {}
 
 
 def library_js():
-    """The loader above with the three vendored files in front, as JS strings."""
+    """The loader above with the vendored files in front, as JS strings."""
     files = [("LIBRARY_CODE", LIBRARY_FILE), ("WORKER_CODE", WORKER_FILE),
-             ("LIBRARY_CSS", LIBRARY_CSS_FILE)]
+             ("MODEL_LIBRARY_CODE", MODEL_LIBRARY_FILE), ("LIBRARY_CSS", LIBRARY_CSS_FILE)]
     strings = [f"const {name} = {json.dumps(read_text(path), ensure_ascii=False)};"
                for name, path in files]
     return "\n".join(strings) + LIBRARY_LOADER_JS
@@ -233,8 +309,8 @@ library_component = st.components.v2.component("provision_drawing_library", js=l
 
 
 def render_library():
-    """Loads MapLibre into the page (invisible). The page keeps calling this
-    after the first 3D view, even in 2D, so the library is sent only once."""
+    """Loads the drawing libraries into the page (invisible). The page keeps calling this
+    after the first 3D view, even in 2D, so they are sent only once."""
     library_component(key="map3d_library", height=1)
 
 
@@ -250,7 +326,7 @@ MAP_HTML = """
   <div class="counter" hidden>
     <div class="counter-title">Cheapest route</div>
     <div class="counter-value"></div>
-    <div class="counter-note">full-truck rate</div>
+    <div class="counter-note"></div>
     <div class="counter-stops"></div>
   </div>
   <div class="spoken" role="status"></div>

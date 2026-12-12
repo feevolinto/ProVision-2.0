@@ -4,13 +4,24 @@
 # Description: Unit tests for src/union_find.py (A2).
 # Group members: Feevol Into
 # ==============================================================
+"""Unit tests for the hand-built union-find (src/union_find.py).
+
+Checks start-up singletons, union/find, union by rank, path compression
+and the empty case.
+"""
 
 import unittest
 
 from src.union_find import UnionFind
 
 
+# --------------------------------------------------------------
+# SECTION: UnionFind behaviour
+# --------------------------------------------------------------
+# Each test builds a small UnionFind and checks parent/rank directly.
 class TestUnionFind(unittest.TestCase):
+    """find/union results plus the two speed-ups (rank, compression)."""
+
     def test_starts_as_singletons(self):
         sets = UnionFind(4)
         for i in range(4):

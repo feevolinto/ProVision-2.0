@@ -4,6 +4,12 @@
 # Description: Unit tests for src/kruskal.py (A3), run on FakeGraph and the real Graph (A7).
 # Group members: Feevol Into
 # ==============================================================
+"""Unit tests for Kruskal's MST (src/kruskal.py).
+
+Uses the CLRS textbook graph (known MST weight 37) and the 5-node demo
+graph from tests/fake_graph.py. Every test runs twice: on FakeGraph
+and on the real src.graph.Graph.
+"""
 
 import unittest
 
@@ -11,6 +17,10 @@ from src.kruskal import kruskal_mst, order_edges
 from src.graph import Graph
 from tests.fake_graph import FakeGraph, build_graph, demo_graph, full_edge_id
 
+# --------------------------------------------------------------
+# SECTION: Test data
+# --------------------------------------------------------------
+# Rows are (u, v, weight, distance_km); distances are unused here.
 # CLRS Figure 23.4 (a..i = 0..8); known MST weight 37.
 CLRS_NAMES = ["a", "b", "c", "d", "e", "f", "g", "h", "i"]
 CLRS_EDGES = [
@@ -21,7 +31,13 @@ CLRS_EDGES = [
 ]
 
 
+# --------------------------------------------------------------
+# SECTION: Kruskal tests (FakeGraph, then real Graph)
+# --------------------------------------------------------------
+# graph_class is swapped in the subclass to rerun every test.
 class TestKruskal(unittest.TestCase):
+    """MST totals, step log, tie-breaking, errors and edge_id on FakeGraph."""
+
     graph_class = FakeGraph
 
     def test_textbook_total(self):

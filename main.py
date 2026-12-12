@@ -2,16 +2,30 @@
 # Mindanao Construction Supply Network Mapping System
 # File:        main.py
 # Description: Command-line headless self-test (--selftest): builds
-#              the network, runs Kruskal, one route comparison, the
-#              trip-based cost breakdown (D-042), a via-depot route
-#              (D-041) and the cheapest-supplier finder, prints them,
-#              exits 0 or 1. Standard library + src/ + pure ui helpers.
+#              the network, runs Kruskal on the planning truck (D-052),
+#              one route comparison, the trip-based cost breakdown from
+#              the rate tables (D-050, src.planner), Recommend truck
+#              (D-053), a via-depot route (D-041) and the cheapest-
+#              supplier finder, prints them, exits 0 or 1.
+#              Standard library + src/ + pure ui helpers.
 #              The dashboard itself runs with: streamlit run streamlit_app.py
 # Group members: Feevol Into
 # ==============================================================
 #
 # Usage (from the project root):
 #   python3 main.py --selftest      headless check, exit code 0 (ok) / 1 (error)
+"""Headless self-test of the whole core, run from the command line.
+
+`python3 main.py --selftest` builds the network from data/, runs every
+algorithm once and prints the results, so the core can be checked without
+a browser or Streamlit (the verification gate runs it after every change).
+It calls the same core functions the dashboard uses: build_network and
+network.find (hash table), kruskal_mst, compare_routes and
+cheapest_supplier (Dijkstra), plan_delivery / recommend_truck (rate
+tables) and compute_kpis. Text is formatted with the pure ui/ helpers, so
+the console shows the same numbers as the page. Any failed check raises
+an error; main() turns that into exit code 1.
+"""
 
 import argparse
 import sys
@@ -19,11 +33,13 @@ import traceback
 
 from src.kruskal import kruskal_mst
 from src.network import build_network
-from src.cost_model import cost_breakdown
-from src.routing import cheapest_supplier, compare_routes, compare_routes_via, order_total
-from ui.formatters import comparison_text, km, peso, percent, tons
+from src.planner import plan_delivery, recommend_truck
+from src.routing import cheapest_supplier, compare_routes, order_total
+from ui.formatters import comparison_text, km, peso, percent, tons, trips_days_text
 from ui.logic import pick_sample_route, same_route
 
+# Order size for the sample route, the Plan panel's default plan, and the
+# node-type labels for the counts printed at the top.
 SAMPLE_TONS = 10.0
 DEFAULT_PLAN = ("Davao Main Supply", "Butuan Branch", 20.0)    # the page's defaults
 NODE_TYPE_PLURALS = [("Supplier", "Suppliers"), ("Branch", "Branches"),
@@ -33,7 +49,11 @@ NODE_TYPE_PLURALS = [("Supplier", "Suppliers"), ("Branch", "Branches"),
 # --------------------------------------------------------------
 # SECTION: Printing helpers
 # --------------------------------------------------------------
+# Print a Dijkstra path, a trip cost breakdown, the default plan and the
+# KPIs. Each helper only prints values the core already computed.
 def print_path(graph, path, indent="  "):
+    """Print each leg of a Dijkstra path as "1. A → B" with its ₱/ton
+    (the edge weight) and km."""
     indices = path.node_indices
     for leg in range(len(path.edges)):
         edge = path.edges[leg]
@@ -42,17 +62,23 @@ def print_path(graph, path, indent="  "):
 
 
 def print_breakdown(breakdown, indent="  "):
-    print(f"{indent}Trips:        {breakdown.trips}")
+    """Print a CostBreakdown from src.planner: truck, trips × days, fuel,
+    crew, maintenance, tolls & fees and the total."""
+    print(f"{indent}Truck:        {breakdown.truck_type}")
+    print(f"{indent}Trips × days: {trips_days_text(breakdown.trips, breakdown.trip_days)}")
     print(f"{indent}Fuel:         {peso(breakdown.fuel_cost)} ({breakdown.fuel_liters:,.1f} L)")
-    print(f"{indent}Driver:       {peso(breakdown.driver_cost)}")
-    print(f"{indent}Tolls & fees: {peso(breakdown.tolls_fees_cost)}")
+    print(f"{indent}Crew:         {peso(breakdown.crew_cost)} (driver "
+          f"{peso(breakdown.driver_cost)}, helpers {peso(breakdown.helper_cost)}, "
+          f"meals {peso(breakdown.meal_cost)})")
     print(f"{indent}Maintenance:  {peso(breakdown.maintenance_cost)}")
+    print(f"{indent}Tolls & fees: {peso(breakdown.tolls_fees_cost)}")
     print(f"{indent}Total:        {peso(breakdown.total_cost)} "
           f"({peso(breakdown.cost_per_ton)}/ton)")
 
 
-def print_default_plan(network, mst):
-    """The page's default plan, then the same order via the first depot."""
+def print_default_plan(network):
+    """The page's default plan priced with the planning truck (src.planner),
+    the same order via the first depot, and Recommend truck."""
     source_name, target_name, order_tons = DEFAULT_PLAN
     source = network.find(source_name)
     target = network.find(target_name)
@@ -60,23 +86,42 @@ def print_default_plan(network, mst):
         print("DEFAULT PLAN: hubs not in this data set, skipped")
         return
     config = network.config
-    comparison = compare_routes_via(network.graph, mst, source.index, None, target.index)
-    breakdown = cost_breakdown(comparison.cheapest.total_distance_km, order_tons, config)
+    rates = network.rates
+    truck_name = config.planning_truck
+    option = plan_delivery(network, config, rates, source.index, None, target.index,
+                           order_tons, truck_name)
+    breakdown = option.breakdown
+    # Check: the four cost parts must add up to the total (to the centavo).
+    if abs(breakdown.total_cost - (breakdown.fuel_cost + breakdown.crew_cost
+                                   + breakdown.maintenance_cost
+                                   + breakdown.tolls_fees_cost)) > 0.01:
+        raise RuntimeError("cost breakdown parts do not add up to the total")
     print(f"DEFAULT PLAN: {source_name} → {target_name}, {tons(order_tons)}, "
-          f"{config.truck_name}, {km(breakdown.distance_km)}")
+          f"{truck_name}, {km(breakdown.route_km)}")
     print_breakdown(breakdown)
     depots = network.indices_of_type("Depot")
     if depots:
         via = depots[0]
-        via_comparison = compare_routes_via(network.graph, mst, source.index, via, target.index)
-        via_breakdown = cost_breakdown(via_comparison.cheapest.total_distance_km, order_tons,
-                                       config)
-        print(f"  Via {network.graph.name_of(via)}: {km(via_breakdown.distance_km)}, "
-              f"{peso(via_breakdown.total_cost)}")
+        via_option = plan_delivery(network, config, rates, source.index, via, target.index,
+                                   order_tons, truck_name)
+        print(f"  Via {network.graph.name_of(via)}: {km(via_option.breakdown.route_km)}, "
+              f"{peso(via_option.breakdown.total_cost)}")
+    options = recommend_truck(network, config, rates, source.index, None, target.index,
+                              order_tons)
+    if len(options) != len(rates.truck_names()):
+        raise RuntimeError("recommend_truck did not price every truck type")
+    print(f"RECOMMEND TRUCK ({tons(order_tons)}, cheapest first)")
+    for option in options:
+        mark = "  <- recommended" if option is options[0] else ""
+        print(f"  {option.truck_type:<11} {option.breakdown.trips} trip(s), "
+              f"{peso(option.breakdown.total_cost)} ({peso(option.breakdown.cost_per_ton)}/ton)"
+              f"{mark}")
 
 
 def print_kpis(graph, mst, network):
-    """KPIs from src/metrics.py (imported lazily, D-032)."""
+    """Print the KPIs from compute_kpis (src/metrics.py). The import sits
+    inside the function (D-032) so the rest of the self-test still runs if
+    that module cannot be imported."""
     try:
         from src.metrics import compute_kpis
     except ImportError:
@@ -97,7 +142,12 @@ def print_kpis(graph, mst, network):
 # --------------------------------------------------------------
 # SECTION: Self-test
 # --------------------------------------------------------------
+# Runs the checks in order: network, MST, KPIs, default plan, one route
+# comparison and the cheapest-supplier ranking. Raises RuntimeError on the
+# first check that fails.
 def run_selftest(data_dir):
+    """Build the network from data_dir and run and print every core
+    algorithm once. Raises an exception if any check fails."""
     network = build_network(data_dir)
     graph = network.graph
     print("SELF-TEST")
@@ -109,13 +159,16 @@ def run_selftest(data_dir):
     for node_type, plural in NODE_TYPE_PLURALS:
         print(f"  {plural + ':':<15}{len(network.indices_of_type(node_type))}")
     print(f"Diesel:     {peso(network.config.diesel_price_php_per_liter)}/L")
+    print(f"Trucks:     {', '.join(network.rates.truck_names())}")
+    print(f"Planning truck: {network.truck_name} (contracted network weights, D-052)")
     print(f"Data:       {data_dir}/")
     if not connected:
         raise RuntimeError("network is not connected")
 
+    # Kruskal: a spanning tree of n hubs always has n - 1 corridors.
     print()
     mst = kruskal_mst(graph)
-    print(f"MST: {len(mst.edges)} contracted corridors, "
+    print(f"MST ({network.truck_name}): {len(mst.edges)} contracted corridors, "
           f"total {peso(mst.total_cost)}/ton, {km(mst.total_distance_km)}")
     if len(mst.edges) != graph.node_count() - 1:
         raise RuntimeError("MST does not have n - 1 edges")
@@ -123,7 +176,7 @@ def run_selftest(data_dir):
     print()
     print_kpis(graph, mst, network)
     print()
-    print_default_plan(network, mst)
+    print_default_plan(network)
 
     # Sample route: names resolved through the hash table like the pages do.
     sample = pick_sample_route(network, mst, compare_routes)
@@ -167,14 +220,17 @@ def run_selftest(data_dir):
 # --------------------------------------------------------------
 # SECTION: Command line
 # --------------------------------------------------------------
+# Read the flags, run the self-test, and turn its result into an exit code.
 def parse_arguments(argv):
+    """Read --selftest and --data-dir from argv (None = the real command
+    line). Returns the argparse namespace."""
     parser = argparse.ArgumentParser(
         description="ProVision 2.0 self-test. Run the dashboard with: "
                     "streamlit run streamlit_app.py")
     parser.add_argument("--selftest", action="store_true",
                         help="run a headless check and exit (0 = ok, 1 = error)")
     parser.add_argument("--data-dir", default="data",
-                        help="folder with nodes.csv, edges.csv, config.json")
+                        help="folder with nodes.csv, edges.csv, config.json and the rate tables")
     return parser.parse_args(argv)
 
 
@@ -187,6 +243,9 @@ def use_utf8_output():
 
 
 def main(argv=None):
+    """Entry point. Without --selftest, print how to run the app. With it,
+    run the self-test and return 0 if it passed, 1 (with the traceback)
+    if anything failed."""
     arguments = parse_arguments(argv)
     if not arguments.selftest:
         print("ProVision 2.0 dashboard: streamlit run streamlit_app.py")

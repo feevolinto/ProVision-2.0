@@ -1,37 +1,48 @@
 # ==============================================================
 # Mindanao Construction Supply Network Mapping System
 # File:        tests/test_data_loader.py
-# Description: Unit tests for src/data_loader.py (good files, bad values, missing
-#              columns, land outline D-049).
+# Description: Unit tests for src/data_loader.py (good files, bad values,
+#              missing columns, rate tables D-050, outline D-055).
 # Group members: Feevol Into
 # ==============================================================
+"""Tests for the file readers in src/data_loader.py.
+
+The real data files must load cleanly; small broken files written to a
+temporary folder must raise DataError with a message naming the file, the
+line and the problem. Covers nodes, edges, config.json, the three rate
+tables (D-050) and the Mindanao outline (D-055).
+"""
 
 import json
-import math
 import os
 import tempfile
 import unittest
 
-from src.data_loader import (CostConfig, DataError, TruckType, config_for_truck,
-                             load_config, load_edges, load_land_outline, load_nodes,
-                             load_truck_types)
+from src.data_loader import (CostConfig, CrewRate, DataError, EdgeRecord, TruckType,
+                             fee_column_name, load_config, load_corridor_fees,
+                             load_crew_rates, load_edges, load_nodes, load_outline,
+                             load_trucks)
 
+# --------------------------------------------------------------
+# SECTION: Shared test data
+# --------------------------------------------------------------
+# CSV headers, truck names and two tiny corridors reused by many tests.
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 NODE_HEADER = "name,node_type,city,province,lat,lon,materials,stock_capacity_tons\n"
+TRUCK_HEADER = "truck_type,payload_tons,km_per_liter,maintenance_php_per_km,drivers,helpers,verified\n"
+CREW_HEADER = "role,daily_rate_php,meal_allowance_php_per_day,verified\n"
+FEE_HEADER = "from_name,to_name,fee_6_wheeler,fee_10_wheeler,note,verified\n"
+TRUCK_NAMES = ["6-wheeler", "10-wheeler"]
+CORRIDORS = [EdgeRecord("A", "B", 10.0, False), EdgeRecord("B", "C", 20.0, False)]
 
 
 def good_config_dict():
-    """A valid D-042 config.json as a dict; tests break one thing at a time."""
+    """A valid config.json (D-050..D-052) as a dict; tests break one thing at a time."""
     return {
         "diesel_price_php_per_liter": 60,
-        "driver_php_per_km": 12,
-        "tolls_fees_php_per_km": 5,
-        "maintenance_php_per_km": 8,
-        "truck_types": [
-            {"name": "6-wheeler", "payload_tons": 8, "km_per_liter": 5.0},
-            {"name": "10-wheeler", "payload_tons": 15, "km_per_liter": 3.5},
-        ],
-        "default_truck": "10-wheeler",
+        "average_speed_kph": 40,
+        "driving_hours_per_day": 10,
+        "planning_truck": "10-wheeler",
         "_notes": "ignored",
     }
 
@@ -39,7 +50,11 @@ def good_config_dict():
 # --------------------------------------------------------------
 # SECTION: Helpers
 # --------------------------------------------------------------
+# Every "bad file" test writes its own small file into a temp folder.
 class TempFileMixin:
+    """Gives a test class a fresh temporary folder (removed afterwards) and
+    a write() helper for creating files in it."""
+
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
 
@@ -47,6 +62,7 @@ class TempFileMixin:
         self.temp_dir.cleanup()
 
     def write(self, file_name, text):
+        """Write `text` to `file_name` in the temp folder; return its path."""
         path = os.path.join(self.temp_dir.name, file_name)
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(text)
@@ -56,7 +72,10 @@ class TempFileMixin:
 # --------------------------------------------------------------
 # SECTION: Real data files
 # --------------------------------------------------------------
+# The files in data/ must always load and have the expected shape.
 class TestRealData(unittest.TestCase):
+    """Load every real file in data/ and check counts and key values."""
+
     def test_nodes_load_with_type_split(self):
         nodes = load_nodes(os.path.join(DATA_DIR, "nodes.csv"))
         self.assertEqual(len(nodes), 15)
@@ -77,43 +96,58 @@ class TestRealData(unittest.TestCase):
             self.assertIn(edge.to_name, names)
             self.assertGreater(edge.distance_km, 0)
 
+
     def test_config_loads(self):
         config = load_config(os.path.join(DATA_DIR, "config.json"))
         self.assertIsInstance(config, CostConfig)
         self.assertEqual(config.diesel_price_php_per_liter, 60.0)
-        self.assertEqual(config.truck_km_per_liter, 3.5)
-        self.assertEqual(config.payload_tons, 15.0)
-        self.assertEqual(config.driver_php_per_km, 12.0)
-        self.assertEqual(config.tolls_fees_php_per_km, 5.0)
-        self.assertEqual(config.maintenance_php_per_km, 8.0)
-        self.assertEqual(config.truck_name, "10-wheeler")
-        # The old single rate is now the sum of the three (D-042).
-        self.assertEqual(config.other_cost_php_per_km, 25.0)
+        self.assertEqual(config.average_speed_kph, 40.0)
+        self.assertEqual(config.driving_hours_per_day, 10.0)
+        self.assertEqual(config.planning_truck, "10-wheeler")
+        self.assertFalse(hasattr(config, "other_cost_php_per_km"))
 
-    def test_truck_types_load_in_file_order(self):
-        trucks = load_truck_types(os.path.join(DATA_DIR, "config.json"))
-        self.assertEqual([(t.name, t.payload_tons, t.km_per_liter) for t in trucks],
-                         [("6-wheeler", 8.0, 5.0), ("10-wheeler", 15.0, 3.5),
-                          ("Trailer", 25.0, 2.5)])
+    def test_trucks_load_in_file_order(self):
+        trucks = load_trucks(os.path.join(DATA_DIR, "trucks.csv"))
+        self.assertEqual([(t.truck_type, t.payload_tons, t.km_per_liter,
+                           t.maintenance_php_per_km, t.drivers, t.helpers) for t in trucks],
+                         [("6-wheeler", 8.0, 5.0, 6.0, 1, 1),
+                          ("10-wheeler", 15.0, 3.5, 9.0, 1, 2),
+                          ("Trailer", 25.0, 2.5, 14.0, 1, 2)])
         self.assertIsInstance(trucks[0], TruckType)
+        self.assertIsInstance(trucks[0].drivers, int)
+        self.assertTrue(all(not t.verified for t in trucks))
 
-    def test_config_for_truck_returns_new_config(self):
-        config = load_config(os.path.join(DATA_DIR, "config.json"))
-        trailer = TruckType(name="Trailer", payload_tons=25.0, km_per_liter=2.5)
-        new_config = config_for_truck(config, trailer)
-        self.assertIsNot(new_config, config)
-        self.assertEqual((new_config.truck_name, new_config.payload_tons,
-                          new_config.truck_km_per_liter), ("Trailer", 25.0, 2.5))
-        self.assertEqual(new_config.driver_php_per_km, config.driver_php_per_km)
-        self.assertEqual(new_config.diesel_price_php_per_liter,
-                         config.diesel_price_php_per_liter)
-        self.assertEqual(config.truck_name, "10-wheeler")   # original unchanged
+    def test_crew_rates_load(self):
+        crew = load_crew_rates(os.path.join(DATA_DIR, "crew_rates.csv"))
+        self.assertEqual([(c.role, c.daily_rate_php, c.meal_allowance_php_per_day) for c in crew],
+                         [("Driver", 1000.0, 300.0), ("Helper", 700.0, 300.0)])
+        self.assertIsInstance(crew[0], CrewRate)
+
+    def test_corridor_fees_cover_all_22_corridors(self):
+        trucks = [t.truck_type for t in load_trucks(os.path.join(DATA_DIR, "trucks.csv"))]
+        edges = load_edges(os.path.join(DATA_DIR, "edges.csv"))
+        fees = load_corridor_fees(os.path.join(DATA_DIR, "corridor_fees.csv"), trucks, edges)
+        self.assertEqual(len(fees), 22)
+        for row in fees:
+            self.assertEqual(row.fees, [("6-wheeler", 100.0), ("10-wheeler", 150.0),
+                                        ("Trailer", 250.0)])
+            self.assertEqual(row.note, "estimate")
+            self.assertFalse(row.verified)
+
+    def test_fee_column_name(self):
+        self.assertEqual(fee_column_name("6-wheeler"), "fee_6_wheeler")
+        self.assertEqual(fee_column_name("10-wheeler"), "fee_10_wheeler")
+        self.assertEqual(fee_column_name("Trailer"), "fee_trailer")
+        self.assertEqual(fee_column_name("Big Box-Truck"), "fee_big_box_truck")
 
 
 # --------------------------------------------------------------
-# SECTION: Bad files
+# SECTION: Bad node / edge files
 # --------------------------------------------------------------
+# Each broken file must be rejected with a clear, located message.
 class TestBadFiles(TempFileMixin, unittest.TestCase):
+    """Broken nodes.csv / edges.csv files raise DataError naming file and line."""
+
     def test_bad_number_reports_file_and_line(self):
         path = self.write("nodes.csv", NODE_HEADER
                           + "A,Supplier,X,Y,7.0,125.0,cement,100\n"
@@ -152,62 +186,58 @@ class TestBadFiles(TempFileMixin, unittest.TestCase):
         with self.assertRaises(DataError):
             load_nodes(os.path.join(self.temp_dir.name, "nope.csv"))
 
+
+
+# --------------------------------------------------------------
+# SECTION: config.json (D-050..D-052)
+# --------------------------------------------------------------
+# Start from good_config_dict() and break one key at a time.
+class TestConfig(TempFileMixin, unittest.TestCase):
+    """load_config accepts a good file and rejects missing, bad or old keys."""
+
     def write_config(self, data):
+        """Write `data` as config.json in the temp folder; return its path."""
         return self.write("config.json", json.dumps(data))
 
-    def test_config_good_file_and_notes_ignored(self):
+    def test_good_file_and_notes_ignored(self):
         config = load_config(self.write_config(good_config_dict()))
-        self.assertEqual(config.other_cost_php_per_km, 25.0)
-        self.assertEqual(config.truck_name, "10-wheeler")
+        self.assertEqual(config, CostConfig(60.0, 40.0, 10.0, "10-wheeler"))
 
-    def test_config_missing_key(self):
-        data = good_config_dict()
-        del data["tolls_fees_php_per_km"]
-        with self.assertRaises(DataError) as context:
-            load_config(self.write_config(data))
-        self.assertIn("tolls_fees_php_per_km", str(context.exception))
-
-    def test_old_config_with_single_other_rate_is_rejected(self):
-        old = {"diesel_price_php_per_liter": 60, "truck_km_per_liter": 3.5,
-               "other_cost_php_per_km": 25, "payload_tons": 15}
-        with self.assertRaises(DataError) as context:
-            load_config(self.write_config(old))
-        self.assertIn("other_cost_php_per_km", str(context.exception))
-
-    def test_config_non_number(self):
-        data = good_config_dict()
-        data["diesel_price_php_per_liter"] = "sixty"
-        with self.assertRaises(DataError):
-            load_config(self.write_config(data))
-
-    def test_config_each_rate_must_be_positive(self):
-        for key in ("driver_php_per_km", "tolls_fees_php_per_km", "maintenance_php_per_km"):
+    def test_missing_key(self):
+        for key in ("diesel_price_php_per_liter", "average_speed_kph",
+                    "driving_hours_per_day", "planning_truck"):
             data = good_config_dict()
-            data[key] = 0
+            del data[key]
             with self.assertRaises(DataError) as context:
                 load_config(self.write_config(data))
             self.assertIn(key, str(context.exception))
 
-    def test_truck_types_errors(self):
-        empty = good_config_dict()
-        empty["truck_types"] = []
-        duplicate = good_config_dict()
-        duplicate["truck_types"].append({"name": "6-wheeler", "payload_tons": 9,
-                                         "km_per_liter": 4})
-        non_positive = good_config_dict()
-        non_positive["truck_types"][0]["payload_tons"] = 0
-        unknown_default = good_config_dict()
-        unknown_default["default_truck"] = "Jeepney"
-        missing_key = good_config_dict()
-        del missing_key["truck_types"][1]["km_per_liter"]
-        for data in (empty, duplicate, non_positive, unknown_default, missing_key):
-            path = self.write_config(data)
-            with self.assertRaises(DataError):
-                load_truck_types(path)
-            with self.assertRaises(DataError):
-                load_config(path)
+    def test_old_d042_config_is_rejected_with_a_hint(self):
+        old = {"diesel_price_php_per_liter": 60, "driver_php_per_km": 12,
+               "tolls_fees_php_per_km": 5, "maintenance_php_per_km": 8,
+               "truck_types": [], "default_truck": "10-wheeler"}
+        with self.assertRaises(DataError) as context:
+            load_config(self.write_config(old))
+        self.assertIn("average_speed_kph", str(context.exception))
+        self.assertIn("trucks.csv", str(context.exception))
 
-    def test_config_invalid_json(self):
+    def test_non_number_and_non_positive(self):
+        for key, value in (("diesel_price_php_per_liter", "sixty"),
+                           ("average_speed_kph", 0), ("driving_hours_per_day", -1),
+                           ("average_speed_kph", True)):
+            data = good_config_dict()
+            data[key] = value
+            with self.assertRaises(DataError) as context:
+                load_config(self.write_config(data))
+            self.assertIn(key, str(context.exception))
+
+    def test_planning_truck_must_be_text(self):
+        data = good_config_dict()
+        data["planning_truck"] = "   "
+        with self.assertRaises(DataError):
+            load_config(self.write_config(data))
+
+    def test_invalid_json(self):
         path = self.write("config.json", '{"diesel_price_php_per_liter": 60,\n oops}')
         with self.assertRaises(DataError) as context:
             load_config(path)
@@ -215,154 +245,173 @@ class TestBadFiles(TempFileMixin, unittest.TestCase):
 
 
 # --------------------------------------------------------------
-# SECTION: Land outline (D-049)
+# SECTION: trucks.csv and crew_rates.csv (D-050)
 # --------------------------------------------------------------
-OUTLINE_PATH = os.path.join(DATA_DIR, "mindanao_outline.geojson")
-KM_PER_DEGREE = 111.2
-SMALL_SQUARE = [[125, 7], [126, 7], [126, 8], [125, 8], [125, 7]]      # [lon, lat]
-BIG_SQUARE = [[121, 5], [124, 5], [124, 8], [121, 8], [121, 5]]
-HOLE = [[122, 6], [123, 6], [123, 7], [122, 6]]
+# Value rules for truck specs and crew pay.
+class TestTrucksAndCrew(TempFileMixin, unittest.TestCase):
+    """load_trucks / load_crew_rates reject bad numbers, duplicates and
+    missing roles."""
 
+    def trucks_with(self, row):
+        """Write a trucks.csv holding one good 6-wheeler plus `row`; return its path."""
+        return self.write("trucks.csv", TRUCK_HEADER + "6-wheeler,8,5.0,6.00,1,1,false\n" + row)
 
-def is_inside(ring, lat, lon):
-    """Ray casting: a point is inside if a line going east from it crosses
-    the ring an odd number of times."""
-    inside = False
-    for (lat_a, lon_a), (lat_b, lon_b) in zip(ring, ring[1:]):
-        if (lat_a > lat) != (lat_b > lat):
-            crossing_lon = lon_a + (lat - lat_a) / (lat_b - lat_a) * (lon_b - lon_a)
-            if lon < crossing_lon:
-                inside = not inside
-    return inside
+    def test_bad_truck_values(self):
+        bad_rows = {
+            "payload_tons": "X,0,3.5,9,1,2,false\n",
+            "km_per_liter": "X,15,-1,9,1,2,false\n",
+            "maintenance_php_per_km": "X,15,3.5,0,1,2,false\n",
+            "drivers": "X,15,3.5,9,1.5,2,false\n",        # not whole
+            "helpers": "X,15,3.5,9,1,-1,false\n",
+        }
+        for column, row in bad_rows.items():
+            with self.assertRaises(DataError, msg=column) as context:
+                load_trucks(self.trucks_with(row))
+            self.assertIn(column, str(context.exception))
+            self.assertIn("trucks.csv line 3", str(context.exception))
 
+    def test_zero_drivers_rejected_and_zero_helpers_allowed(self):
+        with self.assertRaises(DataError):
+            load_trucks(self.trucks_with("X,15,3.5,9,0,2,false\n"))
+        trucks = load_trucks(self.trucks_with("X,15,3.5,9,1,0,false\n"))
+        self.assertEqual(trucks[1].helpers, 0)
 
-def km_to_ring(ring, lat, lon):
-    """Shortest distance from a point to the ring's edge, on a flat local map
-    centred on the point (accurate enough over a few km)."""
-    lon_scale = KM_PER_DEGREE * math.cos(math.radians(lat))
-    best = float("inf")
-    for (lat_a, lon_a), (lat_b, lon_b) in zip(ring, ring[1:]):
-        ax, ay = (lon_a - lon) * lon_scale, (lat_a - lat) * KM_PER_DEGREE
-        bx, by = (lon_b - lon) * lon_scale, (lat_b - lat) * KM_PER_DEGREE
-        dx, dy = bx - ax, by - ay
-        length_squared = dx * dx + dy * dy
-        along = 0.0
-        if length_squared > 0:
-            along = max(0.0, min(1.0, -(ax * dx + ay * dy) / length_squared))
-        best = min(best, math.hypot(ax + along * dx, ay + along * dy))
-    return best
+    def test_whole_number_written_as_decimal_is_fine(self):
+        trucks = load_trucks(self.trucks_with("X,15,3.5,9,1.0,2.0,true\n"))
+        self.assertEqual((trucks[1].drivers, trucks[1].helpers), (1, 2))
+        self.assertTrue(trucks[1].verified)
 
-
-class TestRealLandOutline(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.rings = load_land_outline(OUTLINE_PATH)
-
-    def test_rings_are_closed_lat_lon_points(self):
-        self.assertGreater(len(self.rings), 1)
-        for ring in self.rings:
-            self.assertGreaterEqual(len(ring), 4)
-            self.assertEqual(ring[0], ring[-1])
-            for lat, lon in ring:
-                self.assertTrue(5 <= lat <= 10.6 and 121 <= lon <= 127, (lat, lon))
-        json.dumps(self.rings)   # plain lists: can go straight to the browser
-
-    def test_mainland_comes_first(self):
-        lats = [point[0] for point in self.rings[0]]
-        lons = [point[1] for point in self.rings[0]]
-        self.assertLessEqual(min(lats), 5.7)
-        self.assertGreaterEqual(max(lats), 9.7)
-        self.assertLessEqual(min(lons), 122.1)
-        self.assertGreaterEqual(max(lons), 126.4)
-
-    def test_nearby_islands_in_visayas_out(self):
-        def on_land(lat, lon):
-            return any(is_inside(ring, lat, lon) for ring in self.rings)
-        for name, lat, lon in (("Samal", 7.05, 125.73), ("Basilan", 6.55, 122.05),
-                               ("Camiguin", 9.17, 124.72), ("Siargao", 9.87, 126.05),
-                               ("Dinagat", 10.15, 125.60)):
-            self.assertTrue(on_land(lat, lon), name)
-        for name, lat, lon in (("Bohol", 9.85, 124.15), ("Leyte", 10.90, 124.85),
-                               ("Negros", 9.60, 122.90), ("Siquijor", 9.20, 123.58)):
-            self.assertFalse(on_land(lat, lon), name)
-
-    def test_every_hub_is_on_land_or_within_5_km(self):
-        for node in load_nodes(os.path.join(DATA_DIR, "nodes.csv")):
-            if not any(is_inside(ring, node.lat, node.lon) for ring in self.rings):
-                gap = min(km_to_ring(ring, node.lat, node.lon) for ring in self.rings)
-                self.assertLessEqual(gap, 5.0, f"{node.name} is {gap:.1f} km off the coast")
-
-    def test_file_is_small_and_records_its_source(self):
-        self.assertLess(os.path.getsize(OUTLINE_PATH), 200_000)
-        with open(OUTLINE_PATH, encoding="utf-8") as handle:
-            features = json.load(handle)["features"]
-        for feature in features:
-            self.assertEqual(feature["properties"]["source"], "Natural Earth")
-            self.assertEqual(feature["properties"]["licence"], "public domain")
-            self.assertIn("scale", feature["properties"])
-
-
-class TestLandOutlineFiles(TempFileMixin, unittest.TestCase):
-    def write_outline(self, *geometries):
-        features = [{"type": "Feature", "properties": {},
-                     "geometry": {"type": kind, "coordinates": coordinates}}
-                    for kind, coordinates in geometries]
-        return self.write("outline.geojson",
-                          json.dumps({"type": "FeatureCollection", "features": features}))
-
-    def assert_data_error(self, path):
+    def test_duplicate_and_empty_trucks(self):
         with self.assertRaises(DataError) as context:
-            load_land_outline(path)
-        self.assertIn("outline.geojson", str(context.exception))
+            load_trucks(self.trucks_with("6-WHEELER,9,4,9,1,1,false\n"))
+        self.assertIn("duplicate", str(context.exception))
+        with self.assertRaises(DataError):
+            load_trucks(self.write("trucks.csv", TRUCK_HEADER))
+
+    def test_missing_truck_column(self):
+        path = self.write("trucks.csv", "truck_type,payload_tons,km_per_liter,drivers,helpers,"
+                                        "verified\nX,1,1,1,1,false\n")
+        with self.assertRaises(DataError) as context:
+            load_trucks(path)
+        self.assertIn("maintenance_php_per_km", str(context.exception))
+
+    def test_bad_crew_rates(self):
+        cases = [
+            (CREW_HEADER + "Driver,0,300,false\nHelper,700,300,false\n", "daily_rate_php"),
+            (CREW_HEADER + "Driver,1000,-5,false\nHelper,700,300,false\n",
+             "meal_allowance_php_per_day"),
+            (CREW_HEADER + "Driver,1000,300,false\n", "Helper"),
+            (CREW_HEADER + "Driver,1000,300,false\nHelper,700,300,false\n"
+             "driver,900,300,false\n", "duplicate"),
+        ]
+        for text, expected in cases:
+            with self.assertRaises(DataError) as context:
+                load_crew_rates(self.write("crew_rates.csv", text))
+            self.assertIn(expected, str(context.exception))
+
+    def test_meal_allowance_may_be_zero(self):
+        crew = load_crew_rates(self.write("crew_rates.csv", CREW_HEADER
+                                          + "Driver,1000,0,false\nHelper,700,0,false\n"))
+        self.assertEqual(crew[0].meal_allowance_php_per_day, 0.0)
+
+
+# --------------------------------------------------------------
+# SECTION: corridor_fees.csv (D-050)
+# --------------------------------------------------------------
+# Fee rows must cover every corridor and every truck, in either direction.
+class TestCorridorFees(TempFileMixin, unittest.TestCase):
+    """load_corridor_fees against the two-corridor CORRIDORS list."""
+
+    def load(self, text, trucks=None):
+        """Write `text` as corridor_fees.csv and load it for `trucks`
+        (default TRUCK_NAMES) and CORRIDORS."""
+        return load_corridor_fees(self.write("corridor_fees.csv", text),
+                                  trucks or TRUCK_NAMES, CORRIDORS)
+
+    def test_good_file_either_direction_and_zero_fee(self):
+        fees = self.load(FEE_HEADER + "A,B,100,150,estimate,false\n"
+                                      "C,B,0,0,,true\n")      # reversed, fee 0, empty note
+        self.assertEqual(fees[1].fees, [("6-wheeler", 0.0), ("10-wheeler", 0.0)])
+        self.assertEqual(fees[1].note, "")
+        self.assertTrue(fees[1].verified)
+
+    def test_missing_fee_column_names_the_truck(self):
+        with self.assertRaises(DataError) as context:
+            self.load(FEE_HEADER + "A,B,100,150,estimate,false\nB,C,1,2,x,false\n",
+                      trucks=TRUCK_NAMES + ["Trailer"])
+        self.assertIn("Trailer", str(context.exception))
+        self.assertIn("fee_trailer", str(context.exception))
+
+    def test_missing_corridor_names_the_corridor(self):
+        with self.assertRaises(DataError) as context:
+            self.load(FEE_HEADER + "A,B,100,150,estimate,false\n")
+        self.assertIn("'B' - 'C'", str(context.exception))
+
+    def test_negative_fee_unknown_and_duplicate_corridor(self):
+        cases = [
+            (FEE_HEADER + "A,B,-1,150,e,false\nB,C,1,1,e,false\n", "fee_6_wheeler"),
+            (FEE_HEADER + "A,B,1,1,e,false\nB,C,1,1,e,false\nA,C,1,1,e,false\n",
+             "not in edges.csv"),
+            (FEE_HEADER + "A,B,1,1,e,false\nB,C,1,1,e,false\nB,A,1,1,e,false\n", "duplicate"),
+            (FEE_HEADER + "A,B,,1,e,false\nB,C,1,1,e,false\n", "empty"),
+        ]
+        for text, expected in cases:
+            with self.assertRaises(DataError) as context:
+                self.load(text)
+            self.assertIn(expected, str(context.exception))
+            self.assertIn("corridor_fees.csv line", str(context.exception))
+
+    def test_missing_note_column(self):
+        with self.assertRaises(DataError) as context:
+            self.load("from_name,to_name,fee_6_wheeler,fee_10_wheeler,verified\n")
+        self.assertIn("note", str(context.exception))
+
+
+# --------------------------------------------------------------
+# SECTION: mindanao_outline.json (D-055)
+# --------------------------------------------------------------
+# The outline is optional; when present it must be well-formed rings.
+class TestLoadOutline(TempFileMixin, unittest.TestCase):
+    """load_outline: missing file -> [], good rings -> (lat, lon) tuples,
+    malformed rings -> DataError."""
 
     def test_missing_file_gives_empty_list(self):
-        self.assertEqual(load_land_outline(os.path.join(self.temp_dir.name, "nope")), [])
+        self.assertEqual(load_outline(os.path.join(self.temp_dir.name, "nope.json")), [])
 
-    def test_polygon_is_converted_to_lat_lon(self):
-        rings = load_land_outline(self.write_outline(("Polygon", [SMALL_SQUARE])))
-        self.assertEqual(rings, [[[7.0, 125.0], [7.0, 126.0], [8.0, 126.0],
-                                  [8.0, 125.0], [7.0, 125.0]]])
+    def test_rings_are_lat_lon_tuples(self):
+        path = self.write("outline.json", json.dumps(
+            {"source": "x", "rings": [[[7, 125], [7, 126], [8, 126], [7, 125]]]}))
+        self.assertEqual(load_outline(path), [[(7.0, 125.0), (7.0, 126.0), (8.0, 126.0),
+                                               (7.0, 125.0)]])
 
-    def test_multipolygon_loads_largest_first(self):
-        rings = load_land_outline(self.write_outline(
-            ("MultiPolygon", [[SMALL_SQUARE], [BIG_SQUARE]])))
-        self.assertEqual([ring[0] for ring in rings], [[5.0, 121.0], [7.0, 125.0]])
+    def test_bad_file(self):
+        for text in ("{oops", json.dumps({"source": "x"}),
+                     json.dumps({"rings": [[[7, 125], [7, 126]]]}),
+                     json.dumps({"rings": [[[7], [7, 126], [8, 126], [7]]]}),
+                     json.dumps({"rings": 5}), json.dumps([])):
+            with self.assertRaises(DataError) as context:
+                load_outline(self.write("outline.json", text))
+            self.assertIn("outline.json", str(context.exception))
 
-    def test_largest_first_across_features(self):
-        rings = load_land_outline(self.write_outline(
-            ("Polygon", [SMALL_SQUARE]), ("Polygon", [BIG_SQUARE])))
-        self.assertEqual(rings[0][0], [5.0, 121.0])
-
-    def test_holes_are_ignored(self):
-        for geometry in (("Polygon", [BIG_SQUARE, HOLE]),
-                         ("MultiPolygon", [[BIG_SQUARE, HOLE]])):
-            rings = load_land_outline(self.write_outline(geometry))
-            self.assertEqual(len(rings), 1)
-            self.assertEqual(rings[0][0], [5.0, 121.0])
-
-    def test_invalid_json_names_file_and_line(self):
-        path = self.write("outline.geojson", '{"type": "FeatureCollection",\n oops}')
+    def test_invalid_json_names_the_line(self):
         with self.assertRaises(DataError) as context:
-            load_land_outline(path)
-        self.assertIn("outline.geojson line 2", str(context.exception))
+            load_outline(self.write("outline.json", '{"source": "x",\n oops}'))
+        self.assertIn("outline.json line 2", str(context.exception))
 
-    def test_wrong_top_level_or_features(self):
-        for text in ("[]", '{"type": "Polygon"}', '{"type": "FeatureCollection"}',
-                     '{"type": "FeatureCollection", "features": [5]}'):
-            self.assert_data_error(self.write("outline.geojson", text))
+    def test_point_that_is_not_numbers_names_the_ring(self):
+        for bad_point in (["seven", 126], [None, 126]):
+            path = self.write("outline.json", json.dumps(
+                {"rings": [[[7, 125], bad_point, [8, 126], [7, 125]]]}))
+            with self.assertRaises(DataError) as context:
+                load_outline(path)
+            self.assertIn("outline.json: ring 1", str(context.exception))
 
-    def test_wrong_geometry(self):
-        for geometry in (("LineString", SMALL_SQUARE), ("Polygon", None),
-                         ("Polygon", []), ("MultiPolygon", [[]])):
-            self.assert_data_error(self.write_outline(geometry))
-
-    def test_bad_rings(self):
-        too_short = [[125, 7], [126, 7], [125, 7]]
-        not_closed = SMALL_SQUARE[:-1]
-        not_a_number = [[125, 7], [126, "7"], [126, 8], [125, 7]]
-        swapped = [[7, 125], [7, 126], [8, 126], [7, 125]]
-        for ring in (too_short, not_closed, not_a_number, swapped):
-            self.assert_data_error(self.write_outline(("Polygon", [ring])))
+    def test_ring_that_is_not_closed_is_rejected(self):
+        path = self.write("outline.json", json.dumps(
+            {"rings": [[[7, 125], [7, 126], [8, 126], [8, 125]]]}))
+        with self.assertRaises(DataError) as context:
+            load_outline(path)
+        self.assertIn("not closed", str(context.exception))
 
 
 if __name__ == "__main__":
