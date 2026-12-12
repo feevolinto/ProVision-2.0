@@ -23,3 +23,6 @@ Thumbs.db
 # Secrets (none expected, but never commit them)
 .env
 *.pem
+
+# Streamlit secrets (never commit)
+.streamlit/secrets.toml

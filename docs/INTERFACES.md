@@ -34,10 +34,19 @@ class CostConfig:
 def load_nodes(path: str) -> list[NodeRecord]
 def load_edges(path: str) -> list[EdgeRecord]
 def load_config(path: str) -> CostConfig
+
+class CorridorShape:                                                       # changed in D-030
+    from_name: str                                                         # changed in D-030
+    to_name: str                                                           # changed in D-030
+    coordinates: list[tuple[float, float]]   # (lat, lon) points along the road, endpoints included  # changed in D-030
+    source_km: float | None                  # road km reported by OSRM, for comparison only         # changed in D-030
+def load_corridor_shapes(path: str) -> list[CorridorShape]   # missing file -> [] (app draws straight lines)  # changed in D-030
 ```
 File formats:
 - `data/nodes.csv` header: `name,node_type,city,province,lat,lon,materials,stock_capacity_tons`
-- `data/edges.csv` header: `from_name,to_name,distance_km,verified`  (`verified` is `true`/`false`; `from_name`/`to_name` must equal a `name` (facility name) in `nodes.csv`, not the city)
+- `data/edges.csv` header: `from_name,to_name,distance_km,verified` plus optional `via`  (`verified` is `true`/`false`; `from_name`/`to_name` must equal a `name` (facility name) in `nodes.csv`, not the city)
+- `edges.csv` optional column `via` = `"lat,lon;lat,lon"` waypoints, used **only** by `tools/fetch_road_geometry.py` to force the intended road; empty or absent = none; ignored by the app's costs  # changed in D-030
+- `data/corridor_shapes.geojson`: GeoJSON FeatureCollection, one LineString per corridor, properties `from_name`, `to_name`, `source_km`. GeoJSON stores `[lon, lat]`; `load_corridor_shapes` converts to `(lat, lon)`. Written only by `tools/fetch_road_geometry.py`  # changed in D-030
 - `data/config.json` keys: the four `CostConfig` fields, plus optional `"_notes"` (ignored)
 
 ## §2 `src/cost_model.py` (dev-core)
@@ -71,6 +80,7 @@ class Edge:
     u: int; v: int                     # node indices, u < v
     weight: float                      # ₱/ton
     distance_km: float
+    edge_id: int                       # position in edge_list(); preserved by copy() and subgraph_from_edges()  # changed in D-030
 
 class Graph:                           # undirected, weighted, adjacency lists indexed by node index
     def add_node(self, name: str) -> int                         # returns new index (0, 1, 2, ...)
@@ -99,13 +109,20 @@ class Network:
     nodes: list[NodeRecord]            # nodes[i] is graph node i
     edges: list[EdgeRecord]
     config: CostConfig
+    shapes: list[list[tuple[float, float]] | None]   # indexed by edge_id; None = no real shape (list, no dict)  # changed in D-030
     def find(self, name: str) -> NodeInfo | None                 # goes through lookup; accepts facility or city name  # changed in D-024
     def indices_of_type(self, node_type: str) -> list[int]
     def reweighted(self, config: CostConfig) -> "Network"         # NEW Network: same nodes/lookup, copied graph with
                                                                  # weights from cost_model; self is unchanged  # changed in D-018
+                                                                 # shapes carried over unchanged  # changed in D-030
+    def shape_of(self, edge: Edge) -> list[tuple[float, float]]  # (lat, lon) real road shape if loaded, otherwise the  # changed in D-030
+                                                                 # two endpoint coordinates (straight-line fallback)  # changed in D-030
 
 def build_network(data_dir: str = "data") -> Network             # raises DataError if unknown node in edges or graph not connected
+                                                                 # also loads data/corridor_shapes.geojson via load_corridor_shapes;  # changed in D-030
+                                                                 # missing file or unmatched corridor -> straight-line fallback  # changed in D-030
 ```
+Note (D-030): a shape is matched to its edge by `from_name`/`to_name` (either direction); if the stored coordinates run B→A for edge A–B, `shape_of` returns them in the edge's u→v order. Shapes never affect weights.
 Note (D-024, no signature change): `lookup.size()`, `keys()` and `bucket_lengths()` count facility **and** city keys (34 on real data). Code that needs the 15 nodes must use `network.nodes` / `graph.node_count()`, never `lookup.keys()`. To show where a typed name lives, call `lookup.locate(query)` with the typed text, not `info.record.name`. `edges.csv` still references facility names only (§1).
 
 ## §5a `src/serializers.py` (dev-core) — added in D-018
@@ -113,6 +130,10 @@ Converts results to JSON-ready plain data (dicts/lists allowed here; this file i
 ```python
 def node_to_json(info: NodeInfo) -> dict          # name, type, city, province, lat, lon, materials, stock_capacity_tons, index
 def edge_to_json(graph: Graph, edge: Edge) -> dict  # from, to, weight_php_per_ton, distance_km
+                                                    # + "edge_id" (int) and "shape" (list of [lat, lon]; straight line if none)  # changed in D-030
+                                                    # "shape" needs the Network: signature becomes  # changed in D-030
+                                                    # edge_to_json(graph, edge, network: Network | None = None); network_to_json passes it;  # changed in D-030
+                                                    # without a network (Graph has no coordinates), "shape" = []  # changed in D-030
 def network_to_json(network: Network) -> dict     # {"nodes": [...], "edges": [...], "config": {...}}
 def mst_to_json(graph: Graph, mst: MSTResult) -> dict
 def path_to_json(graph: Graph, path: PathResult) -> dict
@@ -192,25 +213,79 @@ def cheapest_supplier(graph: Graph, destination: int, supplier_indices: list[int
 def order_total(path: PathResult, tons: float) -> float
 ```
 
-## §11 GUI (dev-gui)
-```python
-# main.py
-#   python main.py            -> launches GUI
-#   python main.py --selftest -> headless check, prints summary, exit code 0/1
-# src/canvas_view.py
-class CanvasView:
-    def __init__(self, canvas, network)
-    def draw_network(self) -> None
-    def highlight_mst(self, mst: MSTResult) -> None
-    def highlight_path(self, path: PathResult, style: str = "route") -> None   # "route" | "contracted"
-    def show_kruskal_step(self, step_index: int, mst: MSTResult) -> None
-    def clear_highlights(self) -> None
-    def node_at(self, x: int, y: int) -> int | None
-# src/gui.py
-def run_app(data_dir: str = "data") -> None
-# src/gui_fixtures.py
-def build_fake_network() -> object    # same attributes as Network, small hard-coded data, no dependency on dev-core
+## §11 UI — Streamlit dashboard (dev-ui)  # changed in D-028 (replaces the Tkinter GUI section; D-029, D-033, D-034, D-036, D-037)
+Old Tkinter contracts (`CanvasView`, `run_app`, `build_fake_network`) are removed; see tag `tkinter-final`.  # changed in D-028
+
+**Structure**  # changed in D-028
+```
+main.py                     CLI only: python3 main.py --selftest -> headless check, exit code 0/1 (no GUI launch)
+streamlit_app.py            entry point: st.set_page_config(page_title="ProVision 2.0", layout="wide"),
+                            branding header, st.navigation([...st.Page...]).run()
+app_pages/overview.py       Overview
+app_pages/network_map.py    Network Map
+app_pages/contracted.py     Contracted Network (MST)
+app_pages/route_planner.py  Route Planner (+ Cheapest supplier tab)
+app_pages/node_lookup.py    Node Lookup (+ hash table view)
+app_pages/settings.py       Settings
+ui/state.py                 cached base network, current network/config, MST, selections
+ui/map_view.py              folium map builders
+ui/theme.py                 colours, node styles, legend HTML, branding header
+ui/formatters.py            peso(), km(), percent(), tons() — pure
+tests/test_ui_logic.py      unit tests for pure ui/ helpers
+tests/test_app_pages.py     every page runs under streamlit.testing.v1.AppTest with no exception
 ```
 
+**`ui/state.py`**  # changed in D-028
+```python
+def get_base_network() -> Network                 # @st.cache_resource, build_network("data")
+def get_cost_config() -> CostConfig               # st.session_state, defaults from the base network
+def set_cost_config(config: CostConfig) -> None
+def get_network() -> Network                      # base.reweighted(current config), cached per config values
+def get_mst() -> MSTResult                        # kruskal_mst on get_network().graph, cached per config values
+def get_selected_node() -> str | None             # last clicked/searched node name  # changed in D-033
+def set_selected_node(name: str | None) -> None   # changed in D-033
+def set_route_prefill(source: str | None, destination: str | None) -> None   # changed in D-033
+```
+
+**`ui/map_view.py`**  # changed in D-029
+```python
+def build_base_map(network, tiles: str = "CartoDB positron") -> folium.Map   # centre ~ (7.6, 124.9), zoom 7, fit bounds
+def add_corridors(fmap, network, edges, style: str) -> None   # style: "all" | "dimmed" | "mst" | "kruskal_current_ok" | "kruskal_current_rejected"  # changed in D-036
+def add_nodes(fmap, network, selected: str | None = None) -> None
+def add_route(fmap, network, path, style: str) -> None        # "route" = AntPath orange; "contracted" = dashed steel blue
+def add_legend(fmap) -> None
+```
+Every corridor is drawn with `network.shape_of(edge)` (D-030). Node tooltip = the exact node name (used to resolve clicks through `network.find`, D-033). Corridor tooltip: `"<A> – <B> · <km> km · ₱<cost>/ton"`.
+
+**Map styles**  # changed in D-029, D-034
+| Element | Style |
+|---|---|
+| Supplier | marker, steel blue, Font Awesome `industry` |
+| Branch | marker, green, `store` |
+| Depot | marker, orange, `warehouse` |
+| Project site | marker, red, `helmet-safety` (fall back to `flag` if missing) |
+| Corridor (all) | grey #9AA5B1, weight 3 |
+| Contracted (MST) | steel blue #1F4E79, weight 6 |
+| Cheapest route | safety orange #F28C28, weight 7, animated AntPath |
+| Contracted-only route | steel blue, dashed, weight 5 |
+| Selected node | larger marker + popup open |
+
+**UI rules (D-035):** the UI never computes paths, spanning trees or hashes; it calls `build_network`, `network.find`, `network.reweighted`, `kruskal_mst`, `compare_routes`, `cheapest_supplier`, `order_total`, `compute_kpis` and draws the results. Every typed, selected or clicked node name goes through `network.find()`. Allowed imports: streamlit, folium, folium.plugins, streamlit_folium, branca, pandas, json, math, src.*, ui.*. No network calls from Python.
+
 ## §12 Fake graph for parallel work (dev-algorithms)
-`tests/fake_graph.py` provides `FakeGraph` and `FakeEdge` with exactly the `Graph`/`Edge` methods algorithms use: `node_count`, `neighbors`, `edge_list`, `name_of`, `is_connected`, `subgraph_from_edges`. Once `src/graph.py` exists, the same tests also run against the real `Graph`.
+`tests/fake_graph.py` provides `FakeGraph` and `FakeEdge` with exactly the `Graph`/`Edge` methods algorithms use: `node_count`, `neighbors`, `edge_list`, `name_of`, `is_connected`, `subgraph_from_edges`. Once `src/graph.py` exists, the same tests also run against the real `Graph`. `FakeEdge` also gets `edge_id` (task R4).  # changed in D-030
+
+## §13 `src/metrics.py` (dev-algorithms) — new  # changed in D-032
+```python
+class NetworkKpis:                     # changed in D-032
+    node_count: int
+    corridor_count: int
+    all_corridors_cost: float      # sum of every corridor's ₱/ton
+    contracted_cost: float         # MST total
+    savings: float                 # all - contracted
+    savings_percent: float
+    average_cost_per_ton: float    # mean corridor weight
+    contracted_km: float
+def compute_kpis(graph: Graph, mst: MSTResult) -> NetworkKpis   # changed in D-032
+```
+Standard library only, no dict/set (D-035). The "current diesel price" KPI is read by the UI from `network.config`, not from `NetworkKpis`. `savings_percent` = savings ÷ all_corridors_cost × 100.

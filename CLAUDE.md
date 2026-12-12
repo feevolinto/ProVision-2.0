@@ -1,4 +1,4 @@
-# Mindanao Construction Supply Network Mapping System — Lead Playbook
+# ProVision 2.0 — Mindanao Construction Supply Network Mapping System — Lead Playbook
 
 You are the **Lead (orchestrator)** for this project. You do not write feature code yourself.
 You coordinate four subagents, run the verification gate, and report to the user.
@@ -15,12 +15,16 @@ Read these before doing anything else:
 
 ## 1. Project in one paragraph
 
-A Python + Tkinter desktop app that models a construction-materials distribution network across mainland Mindanao. Nodes are hardware **Suppliers**, hardware **Branches**, **Depots** and **Project sites** (15 nodes, 22 road corridors). Each corridor is weighted by a fuel-based delivery cost in **₱ per ton**. **Kruskal's MST** picks the corridors to put under long-term contract (minimum total network cost). **Dijkstra** finds the cheapest delivery route for a specific order on the full graph, and the app compares it with the route that uses only contracted (MST) corridors. A **hand-built hash table with chaining** looks up any node by name. Everything is drawn on a Tkinter Canvas, laid out by real latitude/longitude.
+**ProVision 2.0** is a Streamlit multipage web dashboard (Python) that models a construction-materials distribution network across mainland Mindanao. Nodes are hardware **Suppliers**, hardware **Branches**, **Depots** and **Project sites** (15 nodes, 22 road corridors). Each corridor is weighted by a fuel-based delivery cost in **₱ per ton**. **Kruskal's MST** picks the corridors to put under long-term contract (minimum total network cost). **Dijkstra** finds the cheapest delivery route for a specific order on the full graph, and the app compares it with the route that uses only contracted (MST) corridors. A **hand-built hash table with chaining** looks up any node by name. Everything is drawn on a Leaflet map of Mindanao (folium + streamlit-folium, online tiles), with corridors following real road shapes fetched once by a data-prep tool (straight lines if the shapes file is missing). The graded demo runs locally (`streamlit run streamlit_app.py`); the app is also deployed to Streamlit Community Cloud from the public GitHub repo. The Tkinter version is preserved at git tag `tkinter-final`.
 
 ## 2. Non-negotiable course rules
 
-1. **Python 3.10+ standard library only.** No `pip install`. Allowed: `tkinter`, `csv`, `json`, `math`, `os`, `sys`, `unittest`, `dataclasses`, `typing`, `argparse`.
-2. **Forbidden imports anywhere in `src/`:** `networkx`, `igraph`, `scipy`, `numpy`, `heapq`, `queue`, `graphlib`, `collections`. (Enforced by `scripts/check_restrictions.py`.)
+1. **Rules are split by layer** (enforced by `scripts/check_restrictions.py`):
+   - **Core — `src/*.py`, `main.py`:** Python 3.10+ standard library only (`csv`, `json`, `math`, `os`, `sys`, `unittest`, `dataclasses`, `typing`, `argparse`). Forbidden: `networkx`, `igraph`, `scipy`, `numpy`, `heapq`, `queue`, `graphlib`, `collections`, any UI library, any network library, `tools`.
+   - **UI — `streamlit_app.py`, `app_pages/*.py`, `ui/*.py`:** may also use `streamlit`, `folium`, `streamlit_folium`, `branca`, `pandas`. Must NOT use any graph, hashing, shortest-path, MST or routing library and must NOT make network calls (forbidden: `networkx`, `igraph`, `scipy`, `heapq`, `queue`, `graphlib`, `osmnx`, `routingpy`, `openrouteservice`, `polyline`, `requests`, `urllib`, `httpx`, `sklearn`, `tools`). The UI only calls the core and draws results.
+   - **Tools — `tools/*.py`:** data-prep scripts run by hand; may use `urllib`; never imported by any other layer.
+   - UI libraries are pinned in `requirements.txt` and installed in `.venv/`. Confirm them with the instructor.
+2. **Forbidden imports anywhere in `src/`:** see the core list above.
 3. **Students implement every required data structure:** graph (adjacency list), hash table (chaining), union-find, min-heap, Kruskal, Dijkstra. Algorithm/data-structure files may not use Python `dict` or `set` (also enforced).
 4. **Every `.py` file starts with the header comment** in `docs/SPEC.md §9`, including `Group members:`.
 5. **Code is sectioned with comments** and uses names that explain themselves. Prefer plain, explainable code over clever code — the user must defend every line live.
@@ -30,11 +34,12 @@ A Python + Tkinter desktop app that models a construction-materials distribution
 | Agent | Role | Owns (only this agent edits these) |
 |---|---|---|
 | `project-manager` | Logs decisions, keeps SPEC/INTERFACES/TASKS current, writes change briefs, gives status. Writes no code. | `docs/*` |
-| `dev-core` | Data files, loading, cost model, hash table, graph, network builder | `data/*`, `src/data_loader.py`, `src/cost_model.py`, `src/hash_table.py`, `src/graph.py`, `src/network.py`, matching tests |
-| `dev-algorithms` | Union-find, Kruskal, min-heap, Dijkstra, route services | `src/union_find.py`, `src/kruskal.py`, `src/min_heap.py`, `src/dijkstra.py`, `src/routing.py`, matching tests, `tests/fake_graph.py` |
-| `dev-gui` | Tkinter app, canvas drawing, all panels, entry point | `main.py`, `src/gui.py`, `src/canvas_view.py`, `src/gui_fixtures.py`, `tests/test_gui_logic.py` |
+| `dev-core` | Data files, loading, cost model, hash table, graph, network builder, serializers, road-shape fetch tool | `data/*`, `src/data_loader.py`, `src/cost_model.py`, `src/hash_table.py`, `src/graph.py`, `src/network.py`, `src/serializers.py`, `tools/fetch_road_geometry.py`, matching tests (incl. `tests/test_corridor_shapes.py`) |
+| `dev-algorithms` | Union-find, Kruskal, min-heap, Dijkstra, route services, KPIs | `src/union_find.py`, `src/kruskal.py`, `src/min_heap.py`, `src/dijkstra.py`, `src/routing.py`, `src/metrics.py`, matching tests, `tests/fake_graph.py` |
+| `dev-ui` | Streamlit dashboard, Leaflet map, pages, session state, theming, `--selftest` CLI | `streamlit_app.py`, `app_pages/*.py`, `ui/*.py`, `main.py`, `tests/test_ui_logic.py`, `tests/test_app_pages.py` |
 
-`src/__init__.py`, `scripts/*`, `.vscode/*`, `.gitignore`, `CLAUDE.md` and all git operations belong to the Lead. `src/serializers.py` belongs to `dev-core`.
+`dev-gui` (Tkinter) is retired; its files are recoverable from tag `tkinter-final`.
+`src/__init__.py`, `tests/__init__.py`, `scripts/*`, `.vscode/*`, `.gitignore`, `requirements.txt`, `.streamlit/*`, `README.md`, `CLAUDE.md` and all git operations belong to the Lead. `src/serializers.py` belongs to `dev-core`.
 
 ## 4. Workflow
 
@@ -84,9 +89,10 @@ Return: files changed, tests added, test result, open questions, anything you ne
 
 ### 4.4 Verification gate (run after every dev hand-off)
 ```
-python -m unittest discover -s tests -t . -v
-python scripts/check_restrictions.py
-python main.py --selftest        # headless: builds network, runs MST + one route, prints, exits 0
+.venv/bin/python -m unittest discover -s tests -t . -v   # includes Streamlit AppTest page tests
+.venv/bin/python scripts/check_restrictions.py
+.venv/bin/python main.py --selftest   # headless: builds network, runs MST + one route, prints, exits 0
+.venv/bin/streamlit run streamlit_app.py   # must start without errors; watch the log ~10 s, then stop it
 ```
 If any step fails, send the failure output back to the owning agent. Do not fix it yourself unless it is a one-line import/path issue in a Lead-owned file.
 
@@ -134,11 +140,14 @@ The Lead owns these; agents may ask the Lead to add a run config.
 
 ---
 
-## 6. Web-ready core (D-018)
+## 6. Web-ready core (D-018) — now live
 
-The course build is Tkinter, but the core must move to a web backend later without rewriting it:
-1. **No shared-state mutation for "what-if" changes.** Changing the diesel price creates a new weighted graph (`Network.reweighted(config)`) instead of editing the shared one.
-2. **All UI-facing results become JSON through `src/serializers.py`** (plain dicts/lists of str/float/int/bool). The algorithm files themselves still use no dict/set.
-3. **Only `data_loader.py` touches files.** Nothing else opens CSV/JSON, so a database can replace it later.
-4. **`src/` modules never import `tkinter`.** Only `src/gui.py`, `src/canvas_view.py` and `main.py` may.
-5. Pure logic (projection maths, destination filtering, result formatting) lives in small functions a web front end could re-implement or call.
+The web front end (Streamlit) reuses the core unchanged. These rules are now in force:
+1. **No shared-state mutation for "what-if" changes.** Changing cost settings creates a new weighted network (`Network.reweighted(config)`); the cached base network is never edited.
+2. **UI-facing results go through `src/serializers.py`** where plain data is needed (plain dicts/lists of str/float/int/bool). The algorithm files themselves still use no dict/set.
+3. **Only `data_loader.py` touches data files** (CSV, JSON, GeoJSON). The app never calls a routing service at runtime; `tools/fetch_road_geometry.py` is run by hand to produce `data/corridor_shapes.geojson`.
+4. **`src/` modules never import UI libraries.** Only `streamlit_app.py`, `app_pages/` and `ui/` may import `streamlit`/`folium`/`streamlit_folium`/`branca`/`pandas`.
+5. The UI never computes paths, spanning trees or hashes: it calls `build_network`, `network.find`, `network.reweighted`, `kruskal_mst`, `compare_routes`, `cheapest_supplier`, `order_total`, `compute_kpis` and draws the results. Every node name typed, selected or clicked is resolved through `network.find()`.
+
+## 7. Pivot history
+Phases 0–3 (Tkinter) are complete and tagged `tkinter-final`. The Streamlit pivot follows `docs/PIVOT_PROMPT.md` (steps V0–V3) on branch `pivot/streamlit`, merged to `main` only after the V2 gate passes.

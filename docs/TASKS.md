@@ -32,6 +32,8 @@ Owner: `project-manager`. Status: `todo` · `doing` · `done` · `blocked`. Dev 
 | A6 | `src/routing.py` | `tests/test_routing.py`: contracted ≥ cheapest; cheapest_supplier order; order_total | done |
 
 ### dev-gui
+**Retired (D-037).** dev-gui and all G-tasks (G1–G11) are retired by the ProVision 2.0 pivot; their files are deleted on `pivot/streamlit` by UI1 and remain recoverable from tag `tkinter-final`. Statuses below are historical.
+
 | ID | Task | Acceptance | Status |
 |---|---|---|---|
 | G1 | `src/gui_fixtures.py` fake network (≈6 nodes, 8 edges) | GUI runs without dev-core code | done |
@@ -63,8 +65,54 @@ Code gate passed: 166 tests OK, `check_restrictions` OK, `python3 main.py --self
 | G8 | dev-gui | Kruskal step-through (D-015a, D-026): Step / Play / Reset | done |
 | G9 | dev-gui | Hash bucket view (D-015c). (Order quantity/order total is core per SPEC §6.3 — built in G4 + A6 `order_total`). Start after C10 + C11: view must show capacity 67 and all 34 keys (facility + city) on real data; use `lookup.bucket_lengths()`/`keys()`, never `network.nodes` for the counts | done |
 | G10 | dev-gui | Diesel price recompute end-to-end via `network.reweighted()` (D-014b, D-018). Wiring already in place from G7; verify end-to-end | done |
-| P1 | project-manager | `docs/DEMO_SCRIPT.md`: 5-min walkthrough + per-file "explain this" notes + instructor Q&A + before-demo checklist | done |
+| P1 | project-manager | `docs/DEMO_SCRIPT.md`: 5-min walkthrough + per-file "explain this" notes + instructor Q&A + before-demo checklist | done (Tkinter flow; rewritten in P2) |
 | L2 | lead | Final gate; list `verified=false` edges for the user | todo |
+
+Note: G8–G11 rows above are retired with dev-gui (D-037); see the Pivot section.
+
+## Pivot — ProVision 2.0 (Streamlit + Leaflet, D-028 to D-037)
+Branch `pivot/streamlit`; Tkinter version at tag `tkinter-final`. Source plan: `docs/PIVOT_PROMPT.md`.
+**ID note:** the plan's dev-ui tasks U1–U9 are renamed **UI1–UI9** here so they do not clash with the "Needs the user" IDs U1–U12.
+
+### Lead setup
+| ID | Owner | Task | Status |
+|---|---|---|---|
+| V0.1 | lead | Clean status, tag `tkinter-final`, branch `pivot/streamlit` | done |
+| V0.2 | project-manager | Log D-028..D-037; update SPEC/INTERFACES/TASKS; change brief | done |
+| V0.3 | lead | CLAUDE.md §1/§2/§3/§4.4/§6; agents (delete `dev-gui.md`, create `dev-ui.md`, extend `dev-core.md`/`dev-algorithms.md`); layered `scripts/check_restrictions.py` (SPEC §14); `requirements.txt` (venv, pinned `==`); `.streamlit/config.toml`; `.gitignore` `.streamlit/secrets.toml`; `.vscode/launch.json` "Run ProVision (Streamlit)"; commit `chore(pivot): ...`; STOP for user "go" | todo |
+
+### dev-core
+| ID | Task | Acceptance | Status |
+|---|---|---|---|
+| R1 | `tools/fetch_road_geometry.py` (D-030): per `edges.csv` row (honour optional `via`), OSRM demo `route/v1/driving/...?overview=simplified&geometries=geojson`, 1 request/s, custom generic User-Agent; write `data/corridor_shapes.geojson` (LineString per corridor, `from_name`, `to_name`, `source_km`). Print review table: corridor, our km, OSRM km, diff %, **WARN** if the shape passes within 3 km of another node or km differ > 10% | Runs end to end; file committed by Lead; review table (all WARN lines) in the hand-off report | todo |
+| R2 | `CorridorShape`, `load_corridor_shapes`, optional `via` column in `load_edges`, `Edge.edge_id`, `Network.shapes` + `shape_of`, `build_network` loads shapes, `reweighted` keeps them, `edge_to_json` `edge_id` + `shape` (INTERFACES §1, §4, §5, §5a) | `tests/test_corridor_shapes.py`: loads file; missing file → `[]`; `shape_of` straight-line fallback; shape endpoints within 1 km of node coordinates; existing tests still pass; `edges.csv` without `via` still loads | todo |
+
+### dev-algorithms
+| ID | Task | Acceptance | Status |
+|---|---|---|---|
+| R3 | `src/metrics.py` per INTERFACES §13 (D-032) | `tests/test_metrics.py`: hand-computed example; savings ≥ 0; real data matches `--selftest` MST total | todo |
+| R4 | Confirm `edge_id` survives `copy()`/`subgraph_from_edges()` in every algorithm result (`MSTResult.edges`, `KruskalStep.edge`, `PathResult.edges`, both `RouteComparison` paths); add `edge_id` to `FakeEdge` | Existing tests + one new test per result type | todo (after R2's `Edge.edge_id`) |
+
+### dev-ui (replaces dev-gui, D-037)
+| ID | Task | Acceptance | Status |
+|---|---|---|---|
+| UI1 | Delete `src/gui.py`, `src/canvas_view.py`, `src/gui_fixtures.py`, `tests/test_gui_logic.py`; `main.py` CLI-only `--selftest` | Self-test passes; no `tkinter` anywhere | todo |
+| UI2 | `ui/theme.py`, `ui/formatters.py`, branding header ("ProVision 2.0" + subtitle) on every page, footer with course title and the user's name (D-034) | `tests/test_ui_logic.py` covers formatters/colours | todo (course title: U12) |
+| UI3 | `ui/state.py` + `ui/map_view.py` (INTERFACES §11) | Map renders all 15 nodes and 22 corridors; straight-line fallback until R2 lands | todo |
+| UI4 | **Overview**: 8 KPI cards from `compute_kpis` + diesel, small contracted-network map, "what this app does" text (D-032) | Numbers match `--selftest` | todo (needs R3) |
+| UI5 | **Network Map**: full map, type filter, click → `network.find` details + "Route from here"/"Route to here" → `set_route_prefill` + `st.switch_page` (D-033) | Click opens correct details | todo |
+| UI6 | **Contracted Network**: MST map, sorted corridor table, totals, **Kruskal slider** + Play over `mst.steps` with caption and running total (D-036) | Slider end state equals full MST | todo |
+| UI7 | **Route Planner**: tab 1 cheapest route (supplier, delivery type, filtered destination, tons) + metrics, hop table, contracted-only callout, both routes on map; tab 2 **Cheapest supplier** ranked table + map | Prefill from UI5 works | todo |
+| UI8 | **Node Lookup**: free-text search, result card (type, location, materials, capacity, bucket index, chain position); hash table view (chain-length bar chart, load factor, non-empty buckets with chains) | Case/space-insensitive match ("  davao MAIN supply "); collisions visible | todo |
+| UI9 | **Settings**: diesel, km/L, other ₱/km, payload → Recompute (`set_cost_config`); before/after contracted cost; Reset to file values; tiles choice | Changing diesel changes Overview KPIs and routes | todo |
+
+### Gate, docs and deploy
+| ID | Owner | Task | Status |
+|---|---|---|---|
+| V2 | lead | Gate: `python3 -m unittest discover -s tests -t . -v` (incl. AppTest), `python3 scripts/check_restrictions.py`, `python3 main.py --selftest`, `streamlit run streamlit_app.py` starts clean (10 s log check); user click-through checklist; merge to `main`, tag `provision-2.0-beta`; report every R1 WARN line | todo |
+| V3a | lead | `README.md`: what ProVision 2.0 is, screenshots placeholder, run locally, run tests, deploy steps, course credits; add Cloud URL when the user sends it | todo |
+| P2 | project-manager | Rewrite `docs/DEMO_SCRIPT.md` for the Streamlit flow (Overview → Network Map click → Contracted slider → Route Planner + comparison → Cheapest supplier → Node Lookup + bucket view → Settings diesel change) + per-file notes for new files | todo (after V2) |
+| V3b | user | Deploy to Streamlit Community Cloud (see U10) | todo |
 
 ## Needs the user
 | ID | Item | Status |
@@ -76,3 +124,8 @@ Code gate passed: 166 tests OK, `check_restrictions` OK, `python3 main.py --self
 | U5 | Should city names (e.g. "Davao") also work as lookup keys, or only facility names? — yes (D-024; tasks C11, G11) | done |
 | U6 | Should `cost_per_ton` allow `other_cost_php_per_km = 0` (currently rejected as non-positive)? — no, stays rejected (D-025) | done |
 | U7 | Approve D-021: change hash base from 31 to 37 (capacity stays 31, resize never picks capacity = base)? — yes (D-022; task C10) | done |
+| U8 | Confirm with the instructor that the UI may use `streamlit`, `folium`, `streamlit-folium`, `branca`, `pandas` (D-035). If refused, fall back to tag `tkinter-final` | todo |
+| U9 | Review the R1 WARN lines (shape passes near another hub, or km differs > 10%); add `via` waypoints in `edges.csv` or fix distances (ties in with U2) | todo (after R1) |
+| U10 | Deploy to Streamlit Community Cloud (share.streamlit.io → GitHub sign-in → Create app → this repo, branch `main`, `streamlit_app.py`) and send the URL to the Lead (D-031) | todo (after V2) |
+| U11 | Confirm the GitHub repo `feevolinto/ProVision-2.0` is public (or may be made public) — D-031 assumes a public repo; D-019 originally said private | todo |
+| U12 | Give the exact course title (code + name) for the UI footer (task UI2) | todo |
