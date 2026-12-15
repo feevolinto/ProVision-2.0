@@ -1,0 +1,234 @@
+{
+  "id": 11,
+  "title": "Project site delivery",
+  "duration": 20,
+  "captions": [
+    {
+      "start": 0.43,
+      "end": 2.992,
+      "text": "Now let's deliver to a construction site."
+    },
+    {
+      "start": 2.992,
+      "end": 7.145,
+      "text": "Keep Davao as the supplier and select Valencia Depot."
+    },
+    {
+      "start": 8.08,
+      "end": 11.055,
+      "text": "Choose Project site, then Surigao Project Site."
+    },
+    {
+      "start": 11.055,
+      "end": 12.67,
+      "text": "Generate the plan."
+    },
+    {
+      "start": 14.08,
+      "end": 16.755,
+      "text": "ProVision routes the truck to the depot first,"
+    },
+    {
+      "start": 16.755,
+      "end": 18.295,
+      "text": "then on to the site."
+    }
+  ],
+  "words": [
+    {
+      "word": "Now",
+      "start": 0.43,
+      "end": 0.655
+    },
+    {
+      "word": "let's",
+      "start": 0.655,
+      "end": 0.93
+    },
+    {
+      "word": "deliver",
+      "start": 0.93,
+      "end": 1.405
+    },
+    {
+      "word": "to",
+      "start": 1.405,
+      "end": 1.518
+    },
+    {
+      "word": "a",
+      "start": 1.518,
+      "end": 1.58
+    },
+    {
+      "word": "construction",
+      "start": 1.58,
+      "end": 2.242
+    },
+    {
+      "word": "site",
+      "start": 2.242,
+      "end": 2.855
+    },
+    {
+      "word": "Keep",
+      "start": 2.992,
+      "end": 3.28
+    },
+    {
+      "word": "Davao",
+      "start": 3.28,
+      "end": 3.942
+    },
+    {
+      "word": "as",
+      "start": 3.942,
+      "end": 4.105
+    },
+    {
+      "word": "the",
+      "start": 4.105,
+      "end": 4.243
+    },
+    {
+      "word": "supplier",
+      "start": 4.243,
+      "end": 4.905
+    },
+    {
+      "word": "and",
+      "start": 4.905,
+      "end": 5.043
+    },
+    {
+      "word": "select",
+      "start": 5.043,
+      "end": 5.48
+    },
+    {
+      "word": "Valencia",
+      "start": 5.48,
+      "end": 6.093
+    },
+    {
+      "word": "Depot",
+      "start": 6.093,
+      "end": 6.955
+    },
+    {
+      "word": "Choose",
+      "start": 8.08,
+      "end": 8.355
+    },
+    {
+      "word": "Project",
+      "start": 8.355,
+      "end": 8.83
+    },
+    {
+      "word": "site",
+      "start": 8.83,
+      "end": 9.13
+    },
+    {
+      "word": "then",
+      "start": 9.205,
+      "end": 9.418
+    },
+    {
+      "word": "Surigao",
+      "start": 9.418,
+      "end": 9.855
+    },
+    {
+      "word": "Project",
+      "start": 9.855,
+      "end": 10.367
+    },
+    {
+      "word": "Site",
+      "start": 10.367,
+      "end": 10.905
+    },
+    {
+      "word": "Generate",
+      "start": 11.055,
+      "end": 11.58
+    },
+    {
+      "word": "the",
+      "start": 11.58,
+      "end": 11.692
+    },
+    {
+      "word": "plan",
+      "start": 11.692,
+      "end": 12.48
+    },
+    {
+      "word": "ProVision",
+      "start": 14.08,
+      "end": 14.643
+    },
+    {
+      "word": "routes",
+      "start": 14.643,
+      "end": 14.955
+    },
+    {
+      "word": "the",
+      "start": 14.955,
+      "end": 15.068
+    },
+    {
+      "word": "truck",
+      "start": 15.068,
+      "end": 15.355
+    },
+    {
+      "word": "to",
+      "start": 15.355,
+      "end": 15.443
+    },
+    {
+      "word": "the",
+      "start": 15.443,
+      "end": 15.53
+    },
+    {
+      "word": "depot",
+      "start": 15.53,
+      "end": 15.955
+    },
+    {
+      "word": "first",
+      "start": 15.955,
+      "end": 16.63
+    },
+    {
+      "word": "then",
+      "start": 16.755,
+      "end": 16.98
+    },
+    {
+      "word": "on",
+      "start": 16.98,
+      "end": 17.23
+    },
+    {
+      "word": "to",
+      "start": 17.23,
+      "end": 17.318
+    },
+    {
+      "word": "the",
+      "start": 17.318,
+      "end": 17.455
+    },
+    {
+      "word": "site",
+      "start": 17.455,
+      "end": 18.105
+    }
+  ]
+}

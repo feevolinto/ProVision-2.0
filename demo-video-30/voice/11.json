@@ -1,0 +1,248 @@
+{
+  "id": 11,
+  "title": "Project site delivery",
+  "anchors": [
+    [
+      0.0,
+      0.18
+    ],
+    [
+      8.0,
+      6.39
+    ],
+    [
+      14.0,
+      10.825
+    ]
+  ],
+  "duration": 14.9,
+  "captions": [
+    {
+      "start": 0.26,
+      "end": 2.572,
+      "text": "Now let's deliver to a construction site."
+    },
+    {
+      "start": 2.572,
+      "end": 6.3,
+      "text": "Keep Davao as the supplier and select Valencia Depot."
+    },
+    {
+      "start": 6.47,
+      "end": 9.32,
+      "text": "Choose Project site, then Surigao Project Site."
+    },
+    {
+      "start": 9.32,
+      "end": 10.735,
+      "text": "Generate the plan."
+    },
+    {
+      "start": 10.905,
+      "end": 13.405,
+      "text": "ProVision routes the truck to the depot first,"
+    },
+    {
+      "start": 13.405,
+      "end": 14.745,
+      "text": "then on to the site."
+    }
+  ],
+  "words": [
+    {
+      "word": "Now",
+      "start": 0.26,
+      "end": 0.485
+    },
+    {
+      "word": "let's",
+      "start": 0.485,
+      "end": 0.76
+    },
+    {
+      "word": "deliver",
+      "start": 0.76,
+      "end": 1.135
+    },
+    {
+      "word": "to",
+      "start": 1.135,
+      "end": 1.222
+    },
+    {
+      "word": "a",
+      "start": 1.222,
+      "end": 1.285
+    },
+    {
+      "word": "construction",
+      "start": 1.285,
+      "end": 1.885
+    },
+    {
+      "word": "site",
+      "start": 1.885,
+      "end": 2.435
+    },
+    {
+      "word": "Keep",
+      "start": 2.572,
+      "end": 2.835
+    },
+    {
+      "word": "Davao",
+      "start": 2.835,
+      "end": 3.422
+    },
+    {
+      "word": "as",
+      "start": 3.422,
+      "end": 3.572
+    },
+    {
+      "word": "the",
+      "start": 3.572,
+      "end": 3.66
+    },
+    {
+      "word": "supplier",
+      "start": 3.66,
+      "end": 4.322
+    },
+    {
+      "word": "and",
+      "start": 4.322,
+      "end": 4.46
+    },
+    {
+      "word": "select",
+      "start": 4.46,
+      "end": 4.885
+    },
+    {
+      "word": "Valencia",
+      "start": 4.885,
+      "end": 5.41
+    },
+    {
+      "word": "Depot",
+      "start": 5.41,
+      "end": 6.11
+    },
+    {
+      "word": "Choose",
+      "start": 6.47,
+      "end": 6.745
+    },
+    {
+      "word": "Project",
+      "start": 6.745,
+      "end": 7.22
+    },
+    {
+      "word": "site",
+      "start": 7.22,
+      "end": 7.52
+    },
+    {
+      "word": "then",
+      "start": 7.595,
+      "end": 7.795
+    },
+    {
+      "word": "Surigao",
+      "start": 7.795,
+      "end": 8.195
+    },
+    {
+      "word": "Project",
+      "start": 8.195,
+      "end": 8.67
+    },
+    {
+      "word": "Site",
+      "start": 8.67,
+      "end": 9.17
+    },
+    {
+      "word": "Generate",
+      "start": 9.32,
+      "end": 9.783
+    },
+    {
+      "word": "the",
+      "start": 9.783,
+      "end": 9.87
+    },
+    {
+      "word": "plan",
+      "start": 9.87,
+      "end": 10.545
+    },
+    {
+      "word": "ProVision",
+      "start": 10.905,
+      "end": 11.492
+    },
+    {
+      "word": "routes",
+      "start": 11.492,
+      "end": 11.768
+    },
+    {
+      "word": "the",
+      "start": 11.768,
+      "end": 11.855
+    },
+    {
+      "word": "truck",
+      "start": 11.855,
+      "end": 12.13
+    },
+    {
+      "word": "to",
+      "start": 12.13,
+      "end": 12.217
+    },
+    {
+      "word": "the",
+      "start": 12.217,
+      "end": 12.305
+    },
+    {
+      "word": "depot",
+      "start": 12.305,
+      "end": 12.692
+    },
+    {
+      "word": "first",
+      "start": 12.692,
+      "end": 13.305
+    },
+    {
+      "word": "then",
+      "start": 13.405,
+      "end": 13.555
+    },
+    {
+      "word": "on",
+      "start": 13.555,
+      "end": 13.78
+    },
+    {
+      "word": "to",
+      "start": 13.78,
+      "end": 13.867
+    },
+    {
+      "word": "the",
+      "start": 13.867,
+      "end": 13.967
+    },
+    {
+      "word": "site",
+      "start": 13.967,
+      "end": 14.555
+    }
+  ]
+}

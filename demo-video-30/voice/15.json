@@ -1,0 +1,154 @@
+{
+  "id": 15,
+  "title": "Closing",
+  "anchors": [
+    [
+      0.0,
+      0.18
+    ],
+    [
+      6.0,
+      5.289999999999999
+    ]
+  ],
+  "duration": 17.733333333333334,
+  "captions": [
+    {
+      "start": 0.26,
+      "end": 2.61,
+      "text": "From one delivery to an entire network,"
+    },
+    {
+      "start": 2.61,
+      "end": 5.2,
+      "text": "ProVision puts data structures to work."
+    },
+    {
+      "start": 5.37,
+      "end": 7.432,
+      "text": "ProVision 2.0."
+    },
+    {
+      "start": 7.432,
+      "end": 10.56,
+      "text": "Mindanao Construction Supply Network Mapping System."
+    }
+  ],
+  "words": [
+    {
+      "word": "From",
+      "start": 0.26,
+      "end": 0.472
+    },
+    {
+      "word": "one",
+      "start": 0.472,
+      "end": 0.71
+    },
+    {
+      "word": "delivery",
+      "start": 0.71,
+      "end": 1.223
+    },
+    {
+      "word": "to",
+      "start": 1.223,
+      "end": 1.323
+    },
+    {
+      "word": "an",
+      "start": 1.323,
+      "end": 1.398
+    },
+    {
+      "word": "entire",
+      "start": 1.398,
+      "end": 1.885
+    },
+    {
+      "word": "network",
+      "start": 1.885,
+      "end": 2.51
+    },
+    {
+      "word": "ProVision",
+      "start": 2.61,
+      "end": 3.185
+    },
+    {
+      "word": "puts",
+      "start": 3.185,
+      "end": 3.447
+    },
+    {
+      "word": "data",
+      "start": 3.447,
+      "end": 3.785
+    },
+    {
+      "word": "structures",
+      "start": 3.785,
+      "end": 4.31
+    },
+    {
+      "word": "to",
+      "start": 4.31,
+      "end": 4.435
+    },
+    {
+      "word": "work",
+      "start": 4.435,
+      "end": 5.01
+    },
+    {
+      "word": "ProVision",
+      "start": 5.37,
+      "end": 5.92
+    },
+    {
+      "word": "two",
+      "start": 5.92,
+      "end": 6.307
+    },
+    {
+      "word": "point",
+      "start": 6.307,
+      "end": 6.595
+    },
+    {
+      "word": "zero",
+      "start": 6.595,
+      "end": 7.245
+    },
+    {
+      "word": "Mindanao",
+      "start": 7.432,
+      "end": 7.92
+    },
+    {
+      "word": "Construction",
+      "start": 7.92,
+      "end": 8.595
+    },
+    {
+      "word": "Supply",
+      "start": 8.595,
+      "end": 8.97
+    },
+    {
+      "word": "Network",
+      "start": 8.97,
+      "end": 9.345
+    },
+    {
+      "word": "Mapping",
+      "start": 9.345,
+      "end": 9.72
+    },
+    {
+      "word": "System",
+      "start": 9.72,
+      "end": 10.37
+    }
+  ]
+}

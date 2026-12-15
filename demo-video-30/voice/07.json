@@ -1,0 +1,551 @@
+{
+  "id": 7,
+  "title": "Dijkstra and the minimum heap",
+  "anchors": [
+    [
+      0.0,
+      0.18
+    ],
+    [
+      8.0,
+      4.8
+    ],
+    [
+      15.0,
+      10.785
+    ],
+    [
+      24.0,
+      18.295
+    ],
+    [
+      32.0,
+      25.28
+    ]
+  ],
+  "duration": 32.333333333333336,
+  "captions": [
+    {
+      "start": 0.26,
+      "end": 2.285,
+      "text": "Watch the route draw across the map."
+    },
+    {
+      "start": 2.285,
+      "end": 4.25,
+      "text": "We can use Replay to see it again."
+    },
+    {
+      "start": 4.88,
+      "end": 6.967,
+      "text": "How did ProVision choose this path?"
+    },
+    {
+      "start": 6.967,
+      "end": 9.255,
+      "text": "Dijkstra's algorithm starts at Davao,"
+    },
+    {
+      "start": 9.255,
+      "end": 10.695,
+      "text": "with a cost of zero."
+    },
+    {
+      "start": 10.865,
+      "end": 12.74,
+      "text": "It checks neighboring hubs."
+    },
+    {
+      "start": 12.74,
+      "end": 15.215,
+      "text": "Whenever it finds a cheaper way to reach one,"
+    },
+    {
+      "start": 15.215,
+      "end": 18.205,
+      "text": "it updates the cost and remembers the previous hub."
+    },
+    {
+      "start": 18.375,
+      "end": 21.938,
+      "text": "A custom minimum heap keeps the lowest cost at the top."
+    },
+    {
+      "start": 21.938,
+      "end": 25.19,
+      "text": "This tells the algorithm which entry to examine next."
+    },
+    {
+      "start": 25.36,
+      "end": 28.36,
+      "text": "Following those previous hubs back gives us our route."
+    },
+    {
+      "start": 28.36,
+      "end": 30.498,
+      "text": "From Davao through Tagum to Butuan,"
+    },
+    {
+      "start": 30.498,
+      "end": 32.15,
+      "text": "300 kilometers."
+    }
+  ],
+  "words": [
+    {
+      "word": "Watch",
+      "start": 0.26,
+      "end": 0.56
+    },
+    {
+      "word": "the",
+      "start": 0.56,
+      "end": 0.685
+    },
+    {
+      "word": "route",
+      "start": 0.685,
+      "end": 0.96
+    },
+    {
+      "word": "draw",
+      "start": 0.96,
+      "end": 1.235
+    },
+    {
+      "word": "across",
+      "start": 1.235,
+      "end": 1.585
+    },
+    {
+      "word": "the",
+      "start": 1.585,
+      "end": 1.685
+    },
+    {
+      "word": "map",
+      "start": 1.685,
+      "end": 2.185
+    },
+    {
+      "word": "We",
+      "start": 2.285,
+      "end": 2.397
+    },
+    {
+      "word": "can",
+      "start": 2.397,
+      "end": 2.51
+    },
+    {
+      "word": "use",
+      "start": 2.51,
+      "end": 2.735
+    },
+    {
+      "word": "Replay",
+      "start": 2.735,
+      "end": 3.123
+    },
+    {
+      "word": "to",
+      "start": 3.123,
+      "end": 3.21
+    },
+    {
+      "word": "see",
+      "start": 3.21,
+      "end": 3.397
+    },
+    {
+      "word": "it",
+      "start": 3.397,
+      "end": 3.472
+    },
+    {
+      "word": "again",
+      "start": 3.472,
+      "end": 4.06
+    },
+    {
+      "word": "How",
+      "start": 4.88,
+      "end": 5.018
+    },
+    {
+      "word": "did",
+      "start": 5.018,
+      "end": 5.155
+    },
+    {
+      "word": "ProVision",
+      "start": 5.155,
+      "end": 5.717
+    },
+    {
+      "word": "choose",
+      "start": 5.717,
+      "end": 6.018
+    },
+    {
+      "word": "this",
+      "start": 6.018,
+      "end": 6.18
+    },
+    {
+      "word": "path",
+      "start": 6.18,
+      "end": 6.805
+    },
+    {
+      "word": "Dijkstra's",
+      "start": 6.967,
+      "end": 7.567
+    },
+    {
+      "word": "algorithm",
+      "start": 7.567,
+      "end": 8.155
+    },
+    {
+      "word": "starts",
+      "start": 8.155,
+      "end": 8.467
+    },
+    {
+      "word": "at",
+      "start": 8.467,
+      "end": 8.555
+    },
+    {
+      "word": "Davao",
+      "start": 8.555,
+      "end": 9.155
+    },
+    {
+      "word": "with",
+      "start": 9.255,
+      "end": 9.393
+    },
+    {
+      "word": "a",
+      "start": 9.393,
+      "end": 9.455
+    },
+    {
+      "word": "cost",
+      "start": 9.455,
+      "end": 9.768
+    },
+    {
+      "word": "of",
+      "start": 9.768,
+      "end": 9.855
+    },
+    {
+      "word": "zero",
+      "start": 9.855,
+      "end": 10.505
+    },
+    {
+      "word": "It",
+      "start": 10.865,
+      "end": 11.053
+    },
+    {
+      "word": "checks",
+      "start": 11.053,
+      "end": 11.453
+    },
+    {
+      "word": "neighboring",
+      "start": 11.453,
+      "end": 11.94
+    },
+    {
+      "word": "hubs",
+      "start": 11.94,
+      "end": 12.615
+    },
+    {
+      "word": "Whenever",
+      "start": 12.74,
+      "end": 13.14
+    },
+    {
+      "word": "it",
+      "start": 13.14,
+      "end": 13.24
+    },
+    {
+      "word": "finds",
+      "start": 13.24,
+      "end": 13.527
+    },
+    {
+      "word": "a",
+      "start": 13.527,
+      "end": 13.64
+    },
+    {
+      "word": "cheaper",
+      "start": 13.64,
+      "end": 14.04
+    },
+    {
+      "word": "way",
+      "start": 14.04,
+      "end": 14.24
+    },
+    {
+      "word": "to",
+      "start": 14.24,
+      "end": 14.365
+    },
+    {
+      "word": "reach",
+      "start": 14.365,
+      "end": 14.615
+    },
+    {
+      "word": "one",
+      "start": 14.615,
+      "end": 15.115
+    },
+    {
+      "word": "it",
+      "start": 15.215,
+      "end": 15.315
+    },
+    {
+      "word": "updates",
+      "start": 15.315,
+      "end": 15.765
+    },
+    {
+      "word": "the",
+      "start": 15.765,
+      "end": 15.865
+    },
+    {
+      "word": "cost",
+      "start": 15.865,
+      "end": 16.378
+    },
+    {
+      "word": "and",
+      "start": 16.378,
+      "end": 16.503
+    },
+    {
+      "word": "remembers",
+      "start": 16.503,
+      "end": 16.953
+    },
+    {
+      "word": "the",
+      "start": 16.953,
+      "end": 17.04
+    },
+    {
+      "word": "previous",
+      "start": 17.04,
+      "end": 17.49
+    },
+    {
+      "word": "hub",
+      "start": 17.49,
+      "end": 18.015
+    },
+    {
+      "word": "A",
+      "start": 18.375,
+      "end": 18.45
+    },
+    {
+      "word": "custom",
+      "start": 18.45,
+      "end": 18.875
+    },
+    {
+      "word": "minimum",
+      "start": 18.875,
+      "end": 19.25
+    },
+    {
+      "word": "heap",
+      "start": 19.25,
+      "end": 19.725
+    },
+    {
+      "word": "keeps",
+      "start": 19.725,
+      "end": 20.05
+    },
+    {
+      "word": "the",
+      "start": 20.05,
+      "end": 20.175
+    },
+    {
+      "word": "lowest",
+      "start": 20.175,
+      "end": 20.6
+    },
+    {
+      "word": "cost",
+      "start": 20.6,
+      "end": 20.938
+    },
+    {
+      "word": "at",
+      "start": 20.938,
+      "end": 21.012
+    },
+    {
+      "word": "the",
+      "start": 21.012,
+      "end": 21.1
+    },
+    {
+      "word": "top",
+      "start": 21.1,
+      "end": 21.8
+    },
+    {
+      "word": "This",
+      "start": 21.938,
+      "end": 22.175
+    },
+    {
+      "word": "tells",
+      "start": 22.175,
+      "end": 22.462
+    },
+    {
+      "word": "the",
+      "start": 22.462,
+      "end": 22.613
+    },
+    {
+      "word": "algorithm",
+      "start": 22.613,
+      "end": 23.225
+    },
+    {
+      "word": "which",
+      "start": 23.225,
+      "end": 23.438
+    },
+    {
+      "word": "entry",
+      "start": 23.438,
+      "end": 23.775
+    },
+    {
+      "word": "to",
+      "start": 23.775,
+      "end": 23.925
+    },
+    {
+      "word": "examine",
+      "start": 23.925,
+      "end": 24.375
+    },
+    {
+      "word": "next",
+      "start": 24.375,
+      "end": 25.0
+    },
+    {
+      "word": "Following",
+      "start": 25.36,
+      "end": 25.76
+    },
+    {
+      "word": "those",
+      "start": 25.76,
+      "end": 25.985
+    },
+    {
+      "word": "previous",
+      "start": 25.985,
+      "end": 26.41
+    },
+    {
+      "word": "hubs",
+      "start": 26.41,
+      "end": 26.76
+    },
+    {
+      "word": "back",
+      "start": 26.76,
+      "end": 27.085
+    },
+    {
+      "word": "gives",
+      "start": 27.085,
+      "end": 27.297
+    },
+    {
+      "word": "us",
+      "start": 27.297,
+      "end": 27.422
+    },
+    {
+      "word": "our",
+      "start": 27.422,
+      "end": 27.585
+    },
+    {
+      "word": "route",
+      "start": 27.585,
+      "end": 28.235
+    },
+    {
+      "word": "From",
+      "start": 28.36,
+      "end": 28.535
+    },
+    {
+      "word": "Davao",
+      "start": 28.535,
+      "end": 28.985
+    },
+    {
+      "word": "through",
+      "start": 28.985,
+      "end": 29.198
+    },
+    {
+      "word": "Tagum",
+      "start": 29.198,
+      "end": 29.585
+    },
+    {
+      "word": "to",
+      "start": 29.585,
+      "end": 29.672
+    },
+    {
+      "word": "Butuan",
+      "start": 29.672,
+      "end": 30.385
+    },
+    {
+      "word": "three",
+      "start": 30.498,
+      "end": 30.76
+    },
+    {
+      "word": "hundred",
+      "start": 30.76,
+      "end": 31.035
+    },
+    {
+      "word": "kilometers",
+      "start": 31.035,
+      "end": 31.96
+    }
+  ]
+}

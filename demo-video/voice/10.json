@@ -1,0 +1,504 @@
+{
+  "id": 10,
+  "title": "Change the rates",
+  "duration": 45,
+  "captions": [
+    {
+      "start": 0.43,
+      "end": 3.295,
+      "text": "Let's return to our original 10-wheeler."
+    },
+    {
+      "start": 4.08,
+      "end": 7.567,
+      "text": "Under Trucks, we can edit capacity and maintenance."
+    },
+    {
+      "start": 7.567,
+      "end": 11.595,
+      "text": "Correct any invalid value to enable Generate plan."
+    },
+    {
+      "start": 12.08,
+      "end": 14.98,
+      "text": "Crew pay covers wages and allowances."
+    },
+    {
+      "start": 14.98,
+      "end": 17.645,
+      "text": "Maintenance compares rates per kilometer."
+    },
+    {
+      "start": 18.08,
+      "end": 20.255,
+      "text": "Now open Tolls and fees."
+    },
+    {
+      "start": 20.255,
+      "end": 23.03,
+      "text": "Filter for Tagum and raise the 10-wheeler fee"
+    },
+    {
+      "start": 23.03,
+      "end": 25.045,
+      "text": "on the corridor to Butuan."
+    },
+    {
+      "start": 26.08,
+      "end": 27.567,
+      "text": "Generate the plan again."
+    },
+    {
+      "start": 27.567,
+      "end": 29.095,
+      "text": "Watch what happens."
+    },
+    {
+      "start": 31.905,
+      "end": 35.955,
+      "text": "The truck now goes through Valencia and Cagayan de Oro."
+    },
+    {
+      "start": 35.955,
+      "end": 38.992,
+      "text": "It travels 465 kilometers"
+    },
+    {
+      "start": 38.992,
+      "end": 41.52,
+      "text": "to avoid that expensive corridor."
+    },
+    {
+      "start": 41.7,
+      "end": 44.69,
+      "text": "Reset tables restores the starting rates."
+    }
+  ],
+  "words": [
+    {
+      "word": "Let's",
+      "start": 0.43,
+      "end": 0.68
+    },
+    {
+      "word": "return",
+      "start": 0.68,
+      "end": 1.255
+    },
+    {
+      "word": "to",
+      "start": 1.255,
+      "end": 1.405
+    },
+    {
+      "word": "our",
+      "start": 1.405,
+      "end": 1.605
+    },
+    {
+      "word": "original",
+      "start": 1.605,
+      "end": 2.118
+    },
+    {
+      "word": "ten-wheeler",
+      "start": 2.118,
+      "end": 3.105
+    },
+    {
+      "word": "Under",
+      "start": 4.08,
+      "end": 4.343
+    },
+    {
+      "word": "Trucks",
+      "start": 4.343,
+      "end": 4.93
+    },
+    {
+      "word": "we",
+      "start": 5.005,
+      "end": 5.155
+    },
+    {
+      "word": "can",
+      "start": 5.155,
+      "end": 5.343
+    },
+    {
+      "word": "edit",
+      "start": 5.343,
+      "end": 5.655
+    },
+    {
+      "word": "capacity",
+      "start": 5.655,
+      "end": 6.355
+    },
+    {
+      "word": "and",
+      "start": 6.355,
+      "end": 6.48
+    },
+    {
+      "word": "maintenance",
+      "start": 6.48,
+      "end": 7.43
+    },
+    {
+      "word": "Correct",
+      "start": 7.567,
+      "end": 7.992
+    },
+    {
+      "word": "any",
+      "start": 7.992,
+      "end": 8.367
+    },
+    {
+      "word": "invalid",
+      "start": 8.367,
+      "end": 8.967
+    },
+    {
+      "word": "value",
+      "start": 8.967,
+      "end": 9.455
+    },
+    {
+      "word": "to",
+      "start": 9.455,
+      "end": 9.605
+    },
+    {
+      "word": "enable",
+      "start": 9.605,
+      "end": 10.092
+    },
+    {
+      "word": "Generate",
+      "start": 10.092,
+      "end": 10.617
+    },
+    {
+      "word": "plan",
+      "start": 10.617,
+      "end": 11.405
+    },
+    {
+      "word": "Crew",
+      "start": 12.08,
+      "end": 12.318
+    },
+    {
+      "word": "pay",
+      "start": 12.318,
+      "end": 12.718
+    },
+    {
+      "word": "covers",
+      "start": 12.718,
+      "end": 13.143
+    },
+    {
+      "word": "wages",
+      "start": 13.143,
+      "end": 13.655
+    },
+    {
+      "word": "and",
+      "start": 13.655,
+      "end": 13.78
+    },
+    {
+      "word": "allowances",
+      "start": 13.78,
+      "end": 14.83
+    },
+    {
+      "word": "Maintenance",
+      "start": 14.98,
+      "end": 15.53
+    },
+    {
+      "word": "compares",
+      "start": 15.53,
+      "end": 16.017
+    },
+    {
+      "word": "rates",
+      "start": 16.017,
+      "end": 16.38
+    },
+    {
+      "word": "per",
+      "start": 16.38,
+      "end": 16.53
+    },
+    {
+      "word": "kilometer",
+      "start": 16.53,
+      "end": 17.455
+    },
+    {
+      "word": "Now",
+      "start": 18.08,
+      "end": 18.342
+    },
+    {
+      "word": "open",
+      "start": 18.342,
+      "end": 18.692
+    },
+    {
+      "word": "Tolls",
+      "start": 18.692,
+      "end": 19.142
+    },
+    {
+      "word": "and",
+      "start": 19.142,
+      "end": 19.28
+    },
+    {
+      "word": "fees",
+      "start": 19.28,
+      "end": 20.105
+    },
+    {
+      "word": "Filter",
+      "start": 20.255,
+      "end": 20.68
+    },
+    {
+      "word": "for",
+      "start": 20.68,
+      "end": 20.842
+    },
+    {
+      "word": "Tagum",
+      "start": 20.842,
+      "end": 21.405
+    },
+    {
+      "word": "and",
+      "start": 21.405,
+      "end": 21.542
+    },
+    {
+      "word": "raise",
+      "start": 21.542,
+      "end": 21.93
+    },
+    {
+      "word": "the",
+      "start": 21.93,
+      "end": 22.067
+    },
+    {
+      "word": "ten-wheeler",
+      "start": 22.067,
+      "end": 22.68
+    },
+    {
+      "word": "fee",
+      "start": 22.68,
+      "end": 23.03
+    },
+    {
+      "word": "on",
+      "start": 23.03,
+      "end": 23.142
+    },
+    {
+      "word": "the",
+      "start": 23.142,
+      "end": 23.242
+    },
+    {
+      "word": "corridor",
+      "start": 23.242,
+      "end": 23.73
+    },
+    {
+      "word": "to",
+      "start": 23.73,
+      "end": 23.855
+    },
+    {
+      "word": "Butuan",
+      "start": 23.855,
+      "end": 24.855
+    },
+    {
+      "word": "Generate",
+      "start": 26.08,
+      "end": 26.492
+    },
+    {
+      "word": "the",
+      "start": 26.492,
+      "end": 26.58
+    },
+    {
+      "word": "plan",
+      "start": 26.58,
+      "end": 26.905
+    },
+    {
+      "word": "again",
+      "start": 26.905,
+      "end": 27.43
+    },
+    {
+      "word": "Watch",
+      "start": 27.567,
+      "end": 27.88
+    },
+    {
+      "word": "what",
+      "start": 27.88,
+      "end": 28.055
+    },
+    {
+      "word": "happens",
+      "start": 28.055,
+      "end": 28.905
+    },
+    {
+      "word": "The",
+      "start": 31.905,
+      "end": 32.017
+    },
+    {
+      "word": "truck",
+      "start": 32.017,
+      "end": 32.305
+    },
+    {
+      "word": "now",
+      "start": 32.305,
+      "end": 32.617
+    },
+    {
+      "word": "goes",
+      "start": 32.617,
+      "end": 32.98
+    },
+    {
+      "word": "through",
+      "start": 32.98,
+      "end": 33.18
+    },
+    {
+      "word": "Valencia",
+      "start": 33.18,
+      "end": 34.117
+    },
+    {
+      "word": "and",
+      "start": 34.117,
+      "end": 34.267
+    },
+    {
+      "word": "Cagayan",
+      "start": 34.267,
+      "end": 34.88
+    },
+    {
+      "word": "de Oro",
+      "start": 34.88,
+      "end": 35.805
+    },
+    {
+      "word": "It",
+      "start": 35.955,
+      "end": 36.105
+    },
+    {
+      "word": "travels",
+      "start": 36.105,
+      "end": 36.605
+    },
+    {
+      "word": "four",
+      "start": 36.605,
+      "end": 36.943
+    },
+    {
+      "word": "hundred",
+      "start": 36.943,
+      "end": 37.38
+    },
+    {
+      "word": "and",
+      "start": 37.38,
+      "end": 37.53
+    },
+    {
+      "word": "sixty-five",
+      "start": 37.53,
+      "end": 38.23
+    },
+    {
+      "word": "kilometers",
+      "start": 38.23,
+      "end": 38.992
+    },
+    {
+      "word": "to",
+      "start": 38.992,
+      "end": 39.155
+    },
+    {
+      "word": "avoid",
+      "start": 39.155,
+      "end": 39.58
+    },
+    {
+      "word": "that",
+      "start": 39.58,
+      "end": 39.805
+    },
+    {
+      "word": "expensive",
+      "start": 39.805,
+      "end": 40.468
+    },
+    {
+      "word": "corridor",
+      "start": 40.468,
+      "end": 41.33
+    },
+    {
+      "word": "Reset",
+      "start": 41.7,
+      "end": 42.088
+    },
+    {
+      "word": "tables",
+      "start": 42.088,
+      "end": 42.725
+    },
+    {
+      "word": "restores",
+      "start": 42.725,
+      "end": 43.263
+    },
+    {
+      "word": "the",
+      "start": 43.263,
+      "end": 43.35
+    },
+    {
+      "word": "starting",
+      "start": 43.35,
+      "end": 43.8
+    },
+    {
+      "word": "rates",
+      "start": 43.8,
+      "end": 44.5
+    }
+  ]
+}

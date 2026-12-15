@@ -1,0 +1,454 @@
+{
+  "id": 13,
+  "title": "Hash table",
+  "duration": 35,
+  "captions": [
+    {
+      "start": 0.43,
+      "end": 3.417,
+      "text": "Remember our search for Davao Main Supply?"
+    },
+    {
+      "start": 3.417,
+      "end": 6.845,
+      "text": "Open Under the hood to see the hash table behind it."
+    },
+    {
+      "start": 8.08,
+      "end": 10.293,
+      "text": "A hash function converts each name"
+    },
+    {
+      "start": 10.293,
+      "end": 11.895,
+      "text": "into a bucket number."
+    },
+    {
+      "start": 13.08,
+      "end": 16.367,
+      "text": "Davao Main Supply and General Santos Supply Yard"
+    },
+    {
+      "start": 16.367,
+      "end": 18.267,
+      "text": "both land in bucket 8."
+    },
+    {
+      "start": 18.267,
+      "end": 19.745,
+      "text": "That's a collision."
+    },
+    {
+      "start": 21.08,
+      "end": 23.992,
+      "text": "ProVision handles it through separate chaining."
+    },
+    {
+      "start": 23.992,
+      "end": 26.867,
+      "text": "A linked list connects the entries in that bucket,"
+    },
+    {
+      "start": 26.867,
+      "end": 30.27,
+      "text": "so we can check each name until we find a match."
+    },
+    {
+      "start": 31.08,
+      "end": 34.095,
+      "text": "The chart shows how many keys each bucket holds."
+    }
+  ],
+  "words": [
+    {
+      "word": "Remember",
+      "start": 0.43,
+      "end": 0.843
+    },
+    {
+      "word": "our",
+      "start": 0.843,
+      "end": 1.005
+    },
+    {
+      "word": "search",
+      "start": 1.005,
+      "end": 1.355
+    },
+    {
+      "word": "for",
+      "start": 1.355,
+      "end": 1.567
+    },
+    {
+      "word": "Davao",
+      "start": 1.567,
+      "end": 2.093
+    },
+    {
+      "word": "Main",
+      "start": 2.093,
+      "end": 2.43
+    },
+    {
+      "word": "Supply",
+      "start": 2.43,
+      "end": 3.23
+    },
+    {
+      "word": "Open",
+      "start": 3.417,
+      "end": 3.805
+    },
+    {
+      "word": "Under",
+      "start": 3.805,
+      "end": 4.018
+    },
+    {
+      "word": "the",
+      "start": 4.018,
+      "end": 4.117
+    },
+    {
+      "word": "hood",
+      "start": 4.117,
+      "end": 4.455
+    },
+    {
+      "word": "to",
+      "start": 4.455,
+      "end": 4.58
+    },
+    {
+      "word": "see",
+      "start": 4.58,
+      "end": 4.78
+    },
+    {
+      "word": "the",
+      "start": 4.78,
+      "end": 4.893
+    },
+    {
+      "word": "hash",
+      "start": 4.893,
+      "end": 5.292
+    },
+    {
+      "word": "table",
+      "start": 5.292,
+      "end": 5.705
+    },
+    {
+      "word": "behind",
+      "start": 5.705,
+      "end": 6.18
+    },
+    {
+      "word": "it",
+      "start": 6.18,
+      "end": 6.655
+    },
+    {
+      "word": "A",
+      "start": 8.08,
+      "end": 8.155
+    },
+    {
+      "word": "hash",
+      "start": 8.155,
+      "end": 8.505
+    },
+    {
+      "word": "function",
+      "start": 8.505,
+      "end": 9.018
+    },
+    {
+      "word": "converts",
+      "start": 9.018,
+      "end": 9.617
+    },
+    {
+      "word": "each",
+      "start": 9.617,
+      "end": 9.905
+    },
+    {
+      "word": "name",
+      "start": 9.905,
+      "end": 10.293
+    },
+    {
+      "word": "into",
+      "start": 10.293,
+      "end": 10.53
+    },
+    {
+      "word": "a",
+      "start": 10.53,
+      "end": 10.63
+    },
+    {
+      "word": "bucket",
+      "start": 10.63,
+      "end": 11.005
+    },
+    {
+      "word": "number",
+      "start": 11.005,
+      "end": 11.705
+    },
+    {
+      "word": "Davao",
+      "start": 13.08,
+      "end": 13.492
+    },
+    {
+      "word": "Main",
+      "start": 13.492,
+      "end": 13.83
+    },
+    {
+      "word": "Supply",
+      "start": 13.83,
+      "end": 14.405
+    },
+    {
+      "word": "and",
+      "start": 14.405,
+      "end": 14.53
+    },
+    {
+      "word": "General Santos",
+      "start": 14.53,
+      "end": 15.405
+    },
+    {
+      "word": "Supply",
+      "start": 15.405,
+      "end": 16.03
+    },
+    {
+      "word": "Yard",
+      "start": 16.03,
+      "end": 16.367
+    },
+    {
+      "word": "both",
+      "start": 16.367,
+      "end": 16.718
+    },
+    {
+      "word": "land",
+      "start": 16.718,
+      "end": 17.067
+    },
+    {
+      "word": "in",
+      "start": 17.067,
+      "end": 17.205
+    },
+    {
+      "word": "bucket",
+      "start": 17.205,
+      "end": 17.53
+    },
+    {
+      "word": "eight",
+      "start": 17.53,
+      "end": 18.13
+    },
+    {
+      "word": "That's",
+      "start": 18.267,
+      "end": 18.567
+    },
+    {
+      "word": "a",
+      "start": 18.567,
+      "end": 18.655
+    },
+    {
+      "word": "collision",
+      "start": 18.655,
+      "end": 19.555
+    },
+    {
+      "word": "ProVision",
+      "start": 21.08,
+      "end": 21.642
+    },
+    {
+      "word": "handles",
+      "start": 21.642,
+      "end": 22.13
+    },
+    {
+      "word": "it",
+      "start": 22.13,
+      "end": 22.293
+    },
+    {
+      "word": "through",
+      "start": 22.293,
+      "end": 22.555
+    },
+    {
+      "word": "separate",
+      "start": 22.555,
+      "end": 23.017
+    },
+    {
+      "word": "chaining",
+      "start": 23.017,
+      "end": 23.855
+    },
+    {
+      "word": "A",
+      "start": 23.992,
+      "end": 24.105
+    },
+    {
+      "word": "linked",
+      "start": 24.105,
+      "end": 24.405
+    },
+    {
+      "word": "list",
+      "start": 24.405,
+      "end": 24.68
+    },
+    {
+      "word": "connects",
+      "start": 24.68,
+      "end": 25.08
+    },
+    {
+      "word": "the",
+      "start": 25.08,
+      "end": 25.242
+    },
+    {
+      "word": "entries",
+      "start": 25.242,
+      "end": 25.78
+    },
+    {
+      "word": "in",
+      "start": 25.78,
+      "end": 25.88
+    },
+    {
+      "word": "that",
+      "start": 25.88,
+      "end": 26.13
+    },
+    {
+      "word": "bucket",
+      "start": 26.13,
+      "end": 26.755
+    },
+    {
+      "word": "so",
+      "start": 26.867,
+      "end": 27.055
+    },
+    {
+      "word": "we",
+      "start": 27.055,
+      "end": 27.205
+    },
+    {
+      "word": "can",
+      "start": 27.205,
+      "end": 27.43
+    },
+    {
+      "word": "check",
+      "start": 27.43,
+      "end": 27.792
+    },
+    {
+      "word": "each",
+      "start": 27.792,
+      "end": 28.117
+    },
+    {
+      "word": "name",
+      "start": 28.117,
+      "end": 28.517
+    },
+    {
+      "word": "until",
+      "start": 28.517,
+      "end": 28.805
+    },
+    {
+      "word": "we",
+      "start": 28.805,
+      "end": 28.968
+    },
+    {
+      "word": "find",
+      "start": 28.968,
+      "end": 29.267
+    },
+    {
+      "word": "a",
+      "start": 29.267,
+      "end": 29.355
+    },
+    {
+      "word": "match",
+      "start": 29.355,
+      "end": 30.08
+    },
+    {
+      "word": "The",
+      "start": 31.08,
+      "end": 31.155
+    },
+    {
+      "word": "chart",
+      "start": 31.155,
+      "end": 31.455
+    },
+    {
+      "word": "shows",
+      "start": 31.455,
+      "end": 31.73
+    },
+    {
+      "word": "how",
+      "start": 31.73,
+      "end": 31.905
+    },
+    {
+      "word": "many",
+      "start": 31.905,
+      "end": 32.142
+    },
+    {
+      "word": "keys",
+      "start": 32.142,
+      "end": 32.542
+    },
+    {
+      "word": "each",
+      "start": 32.542,
+      "end": 32.805
+    },
+    {
+      "word": "bucket",
+      "start": 32.805,
+      "end": 33.155
+    },
+    {
+      "word": "holds",
+      "start": 33.155,
+      "end": 33.905
+    }
+  ]
+}

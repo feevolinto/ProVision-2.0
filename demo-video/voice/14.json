@@ -1,0 +1,334 @@
+{
+  "id": 14,
+  "title": "Data and exports",
+  "duration": 26,
+  "captions": [
+    {
+      "start": 0.34,
+      "end": 3.203,
+      "text": "Under Data files, inspect the facilities,"
+    },
+    {
+      "start": 3.203,
+      "end": 6.28,
+      "text": "corridors, and rates behind the calculations."
+    },
+    {
+      "start": 6.46,
+      "end": 9.26,
+      "text": "Python and Streamlit power the dashboard."
+    },
+    {
+      "start": 9.26,
+      "end": 11.635,
+      "text": "Folium draws the 2D map."
+    },
+    {
+      "start": 11.635,
+      "end": 15.325,
+      "text": "MapLibre and deck.gl render the 3D view."
+    },
+    {
+      "start": 15.505,
+      "end": 18.405,
+      "text": "Download the delivery plan, contracted network,"
+    },
+    {
+      "start": 18.405,
+      "end": 21.295,
+      "text": "and rate tables as CSV files."
+    },
+    {
+      "start": 21.475,
+      "end": 24.99,
+      "text": "Clear route removes the result and keeps our inputs."
+    }
+  ],
+  "words": [
+    {
+      "word": "Under",
+      "start": 0.34,
+      "end": 0.59
+    },
+    {
+      "word": "Data",
+      "start": 0.59,
+      "end": 0.927
+    },
+    {
+      "word": "files",
+      "start": 0.927,
+      "end": 1.69
+    },
+    {
+      "word": "inspect",
+      "start": 1.79,
+      "end": 2.29
+    },
+    {
+      "word": "the",
+      "start": 2.29,
+      "end": 2.39
+    },
+    {
+      "word": "facilities",
+      "start": 2.39,
+      "end": 3.115
+    },
+    {
+      "word": "corridors",
+      "start": 3.203,
+      "end": 3.815
+    },
+    {
+      "word": "and",
+      "start": 3.853,
+      "end": 3.978
+    },
+    {
+      "word": "rates",
+      "start": 3.978,
+      "end": 4.365
+    },
+    {
+      "word": "behind",
+      "start": 4.365,
+      "end": 4.753
+    },
+    {
+      "word": "the",
+      "start": 4.753,
+      "end": 4.84
+    },
+    {
+      "word": "calculations",
+      "start": 4.84,
+      "end": 6.09
+    },
+    {
+      "word": "Python",
+      "start": 6.46,
+      "end": 7.01
+    },
+    {
+      "word": "and",
+      "start": 7.01,
+      "end": 7.147
+    },
+    {
+      "word": "Streamlit",
+      "start": 7.147,
+      "end": 7.723
+    },
+    {
+      "word": "power",
+      "start": 7.723,
+      "end": 8.072
+    },
+    {
+      "word": "the",
+      "start": 8.072,
+      "end": 8.16
+    },
+    {
+      "word": "dashboard",
+      "start": 8.16,
+      "end": 9.11
+    },
+    {
+      "word": "Folium",
+      "start": 9.26,
+      "end": 9.785
+    },
+    {
+      "word": "draws",
+      "start": 9.785,
+      "end": 10.16
+    },
+    {
+      "word": "the",
+      "start": 10.16,
+      "end": 10.297
+    },
+    {
+      "word": "two",
+      "start": 10.297,
+      "end": 10.572
+    },
+    {
+      "word": "D",
+      "start": 10.572,
+      "end": 10.81
+    },
+    {
+      "word": "map",
+      "start": 10.81,
+      "end": 11.46
+    },
+    {
+      "word": "MapLibre",
+      "start": 11.635,
+      "end": 12.41
+    },
+    {
+      "word": "and",
+      "start": 12.41,
+      "end": 12.547
+    },
+    {
+      "word": "deck",
+      "start": 12.547,
+      "end": 12.797
+    },
+    {
+      "word": "G",
+      "start": 12.797,
+      "end": 13.11
+    },
+    {
+      "word": "L",
+      "start": 13.11,
+      "end": 13.473
+    },
+    {
+      "word": "render",
+      "start": 13.473,
+      "end": 13.76
+    },
+    {
+      "word": "the",
+      "start": 13.76,
+      "end": 13.91
+    },
+    {
+      "word": "three",
+      "start": 13.91,
+      "end": 14.21
+    },
+    {
+      "word": "D",
+      "start": 14.21,
+      "end": 14.447
+    },
+    {
+      "word": "view",
+      "start": 14.447,
+      "end": 15.135
+    },
+    {
+      "word": "Download",
+      "start": 15.505,
+      "end": 15.992
+    },
+    {
+      "word": "the",
+      "start": 15.992,
+      "end": 16.08
+    },
+    {
+      "word": "delivery",
+      "start": 16.08,
+      "end": 16.48
+    },
+    {
+      "word": "plan",
+      "start": 16.48,
+      "end": 17.03
+    },
+    {
+      "word": "contracted",
+      "start": 17.13,
+      "end": 17.755
+    },
+    {
+      "word": "network",
+      "start": 17.755,
+      "end": 18.355
+    },
+    {
+      "word": "and",
+      "start": 18.405,
+      "end": 18.53
+    },
+    {
+      "word": "rate",
+      "start": 18.53,
+      "end": 18.817
+    },
+    {
+      "word": "tables",
+      "start": 18.817,
+      "end": 19.367
+    },
+    {
+      "word": "as",
+      "start": 19.367,
+      "end": 19.53
+    },
+    {
+      "word": "C",
+      "start": 19.53,
+      "end": 19.818
+    },
+    {
+      "word": "S",
+      "start": 19.818,
+      "end": 20.055
+    },
+    {
+      "word": "V",
+      "start": 20.055,
+      "end": 20.242
+    },
+    {
+      "word": "files",
+      "start": 20.242,
+      "end": 21.105
+    },
+    {
+      "word": "Clear",
+      "start": 21.475,
+      "end": 21.812
+    },
+    {
+      "word": "route",
+      "start": 21.812,
+      "end": 22.15
+    },
+    {
+      "word": "removes",
+      "start": 22.15,
+      "end": 22.625
+    },
+    {
+      "word": "the",
+      "start": 22.625,
+      "end": 22.725
+    },
+    {
+      "word": "result",
+      "start": 22.725,
+      "end": 23.337
+    },
+    {
+      "word": "and",
+      "start": 23.337,
+      "end": 23.475
+    },
+    {
+      "word": "keeps",
+      "start": 23.475,
+      "end": 23.738
+    },
+    {
+      "word": "our",
+      "start": 23.738,
+      "end": 23.9
+    },
+    {
+      "word": "inputs",
+      "start": 23.9,
+      "end": 24.8
+    }
+  ]
+}

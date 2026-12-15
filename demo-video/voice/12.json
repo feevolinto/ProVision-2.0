@@ -1,0 +1,564 @@
+{
+  "id": 12,
+  "title": "Kruskal and union-find",
+  "duration": 45,
+  "captions": [
+    {
+      "start": 0.43,
+      "end": 2.78,
+      "text": "What if we need to connect every facility"
+    },
+    {
+      "start": 2.78,
+      "end": 4.945,
+      "text": "at the lowest combined cost?"
+    },
+    {
+      "start": 6.08,
+      "end": 9.845,
+      "text": "Switch to Contracted network and open Network plan."
+    },
+    {
+      "start": 11.08,
+      "end": 13.543,
+      "text": "Press Play to watch Kruskal's algorithm"
+    },
+    {
+      "start": 13.543,
+      "end": 17.095,
+      "text": "consider the corridors from lowest to highest weight."
+    },
+    {
+      "start": 18.08,
+      "end": 21.517,
+      "text": "A structure called union-find tracks connected groups."
+    },
+    {
+      "start": 21.517,
+      "end": 23.77,
+      "text": "Each hub starts in its own group."
+    },
+    {
+      "start": 25.08,
+      "end": 28.205,
+      "text": "When a corridor links two groups, we merge them."
+    },
+    {
+      "start": 28.205,
+      "end": 31.13,
+      "text": "If both ends already belong to the same group,"
+    },
+    {
+      "start": 31.13,
+      "end": 34.495,
+      "text": "the corridor would form a cycle, so we skip it."
+    },
+    {
+      "start": 35.805,
+      "end": 39.17,
+      "text": "Press Stop and move the slider to review each step."
+    },
+    {
+      "start": 39.35,
+      "end": 41.4,
+      "text": "The final minimum spanning tree"
+    },
+    {
+      "start": 41.4,
+      "end": 44.69,
+      "text": "connects fifteen hubs with fourteen corridors."
+    }
+  ],
+  "words": [
+    {
+      "word": "What",
+      "start": 0.43,
+      "end": 0.58
+    },
+    {
+      "word": "if",
+      "start": 0.58,
+      "end": 0.73
+    },
+    {
+      "word": "we",
+      "start": 0.73,
+      "end": 0.88
+    },
+    {
+      "word": "need",
+      "start": 0.88,
+      "end": 1.08
+    },
+    {
+      "word": "to",
+      "start": 1.08,
+      "end": 1.205
+    },
+    {
+      "word": "connect",
+      "start": 1.205,
+      "end": 1.805
+    },
+    {
+      "word": "every",
+      "start": 1.805,
+      "end": 2.155
+    },
+    {
+      "word": "facility",
+      "start": 2.155,
+      "end": 2.78
+    },
+    {
+      "word": "at",
+      "start": 2.78,
+      "end": 2.88
+    },
+    {
+      "word": "the",
+      "start": 2.88,
+      "end": 3.018
+    },
+    {
+      "word": "lowest",
+      "start": 3.018,
+      "end": 3.455
+    },
+    {
+      "word": "combined",
+      "start": 3.455,
+      "end": 3.993
+    },
+    {
+      "word": "cost",
+      "start": 3.993,
+      "end": 4.755
+    },
+    {
+      "word": "Switch",
+      "start": 6.08,
+      "end": 6.405
+    },
+    {
+      "word": "to",
+      "start": 6.405,
+      "end": 6.53
+    },
+    {
+      "word": "Contracted",
+      "start": 6.53,
+      "end": 7.18
+    },
+    {
+      "word": "network",
+      "start": 7.18,
+      "end": 7.955
+    },
+    {
+      "word": "and",
+      "start": 7.955,
+      "end": 8.143
+    },
+    {
+      "word": "open",
+      "start": 8.143,
+      "end": 8.505
+    },
+    {
+      "word": "Network",
+      "start": 8.505,
+      "end": 8.905
+    },
+    {
+      "word": "plan",
+      "start": 8.905,
+      "end": 9.655
+    },
+    {
+      "word": "Press",
+      "start": 11.08,
+      "end": 11.355
+    },
+    {
+      "word": "Play",
+      "start": 11.355,
+      "end": 11.655
+    },
+    {
+      "word": "to",
+      "start": 11.655,
+      "end": 11.793
+    },
+    {
+      "word": "watch",
+      "start": 11.793,
+      "end": 12.13
+    },
+    {
+      "word": "Kruskal's",
+      "start": 12.13,
+      "end": 12.643
+    },
+    {
+      "word": "algorithm",
+      "start": 12.643,
+      "end": 13.543
+    },
+    {
+      "word": "consider",
+      "start": 13.543,
+      "end": 13.955
+    },
+    {
+      "word": "the",
+      "start": 13.955,
+      "end": 14.093
+    },
+    {
+      "word": "corridors",
+      "start": 14.093,
+      "end": 14.655
+    },
+    {
+      "word": "from",
+      "start": 14.655,
+      "end": 14.867
+    },
+    {
+      "word": "lowest",
+      "start": 14.867,
+      "end": 15.605
+    },
+    {
+      "word": "to",
+      "start": 15.605,
+      "end": 15.768
+    },
+    {
+      "word": "highest",
+      "start": 15.768,
+      "end": 16.218
+    },
+    {
+      "word": "weight",
+      "start": 16.218,
+      "end": 16.905
+    },
+    {
+      "word": "A",
+      "start": 18.08,
+      "end": 18.155
+    },
+    {
+      "word": "structure",
+      "start": 18.155,
+      "end": 18.655
+    },
+    {
+      "word": "called",
+      "start": 18.655,
+      "end": 18.992
+    },
+    {
+      "word": "union-find",
+      "start": 18.992,
+      "end": 19.742
+    },
+    {
+      "word": "tracks",
+      "start": 19.742,
+      "end": 20.155
+    },
+    {
+      "word": "connected",
+      "start": 20.155,
+      "end": 20.655
+    },
+    {
+      "word": "groups",
+      "start": 20.655,
+      "end": 21.38
+    },
+    {
+      "word": "Each",
+      "start": 21.517,
+      "end": 21.805
+    },
+    {
+      "word": "hub",
+      "start": 21.805,
+      "end": 22.08
+    },
+    {
+      "word": "starts",
+      "start": 22.08,
+      "end": 22.442
+    },
+    {
+      "word": "in",
+      "start": 22.442,
+      "end": 22.517
+    },
+    {
+      "word": "its",
+      "start": 22.517,
+      "end": 22.68
+    },
+    {
+      "word": "own",
+      "start": 22.68,
+      "end": 22.93
+    },
+    {
+      "word": "group",
+      "start": 22.93,
+      "end": 23.58
+    },
+    {
+      "word": "When",
+      "start": 25.08,
+      "end": 25.192
+    },
+    {
+      "word": "a",
+      "start": 25.192,
+      "end": 25.293
+    },
+    {
+      "word": "corridor",
+      "start": 25.293,
+      "end": 25.805
+    },
+    {
+      "word": "links",
+      "start": 25.805,
+      "end": 26.143
+    },
+    {
+      "word": "two",
+      "start": 26.143,
+      "end": 26.393
+    },
+    {
+      "word": "groups",
+      "start": 26.393,
+      "end": 26.83
+    },
+    {
+      "word": "we",
+      "start": 26.88,
+      "end": 27.043
+    },
+    {
+      "word": "merge",
+      "start": 27.043,
+      "end": 27.43
+    },
+    {
+      "word": "them",
+      "start": 27.43,
+      "end": 28.08
+    },
+    {
+      "word": "If",
+      "start": 28.205,
+      "end": 28.418
+    },
+    {
+      "word": "both",
+      "start": 28.418,
+      "end": 28.793
+    },
+    {
+      "word": "ends",
+      "start": 28.793,
+      "end": 29.117
+    },
+    {
+      "word": "already",
+      "start": 29.117,
+      "end": 29.505
+    },
+    {
+      "word": "belong",
+      "start": 29.505,
+      "end": 29.955
+    },
+    {
+      "word": "to",
+      "start": 29.955,
+      "end": 30.043
+    },
+    {
+      "word": "the",
+      "start": 30.043,
+      "end": 30.168
+    },
+    {
+      "word": "same",
+      "start": 30.168,
+      "end": 30.505
+    },
+    {
+      "word": "group",
+      "start": 30.505,
+      "end": 31.03
+    },
+    {
+      "word": "the",
+      "start": 31.13,
+      "end": 31.267
+    },
+    {
+      "word": "corridor",
+      "start": 31.267,
+      "end": 31.78
+    },
+    {
+      "word": "would",
+      "start": 31.78,
+      "end": 31.968
+    },
+    {
+      "word": "form",
+      "start": 31.968,
+      "end": 32.242
+    },
+    {
+      "word": "a",
+      "start": 32.242,
+      "end": 32.355
+    },
+    {
+      "word": "cycle",
+      "start": 32.355,
+      "end": 33.005
+    },
+    {
+      "word": "so",
+      "start": 33.117,
+      "end": 33.305
+    },
+    {
+      "word": "we",
+      "start": 33.305,
+      "end": 33.468
+    },
+    {
+      "word": "skip",
+      "start": 33.468,
+      "end": 33.83
+    },
+    {
+      "word": "it",
+      "start": 33.83,
+      "end": 34.305
+    },
+    {
+      "word": "Press",
+      "start": 35.805,
+      "end": 36.03
+    },
+    {
+      "word": "Stop",
+      "start": 36.03,
+      "end": 36.592
+    },
+    {
+      "word": "and",
+      "start": 36.592,
+      "end": 36.73
+    },
+    {
+      "word": "move",
+      "start": 36.73,
+      "end": 36.992
+    },
+    {
+      "word": "the",
+      "start": 36.992,
+      "end": 37.117
+    },
+    {
+      "word": "slider",
+      "start": 37.117,
+      "end": 37.58
+    },
+    {
+      "word": "to",
+      "start": 37.58,
+      "end": 37.705
+    },
+    {
+      "word": "review",
+      "start": 37.705,
+      "end": 38.092
+    },
+    {
+      "word": "each",
+      "start": 38.092,
+      "end": 38.342
+    },
+    {
+      "word": "step",
+      "start": 38.342,
+      "end": 38.98
+    },
+    {
+      "word": "The",
+      "start": 39.35,
+      "end": 39.462
+    },
+    {
+      "word": "final",
+      "start": 39.462,
+      "end": 39.85
+    },
+    {
+      "word": "minimum",
+      "start": 39.85,
+      "end": 40.237
+    },
+    {
+      "word": "spanning",
+      "start": 40.237,
+      "end": 40.712
+    },
+    {
+      "word": "tree",
+      "start": 40.712,
+      "end": 41.4
+    },
+    {
+      "word": "connects",
+      "start": 41.4,
+      "end": 41.862
+    },
+    {
+      "word": "fifteen",
+      "start": 41.862,
+      "end": 42.388
+    },
+    {
+      "word": "hubs",
+      "start": 42.388,
+      "end": 42.812
+    },
+    {
+      "word": "with",
+      "start": 42.812,
+      "end": 42.987
+    },
+    {
+      "word": "fourteen",
+      "start": 42.987,
+      "end": 43.538
+    },
+    {
+      "word": "corridors",
+      "start": 43.538,
+      "end": 44.5
+    }
+  ]
+}

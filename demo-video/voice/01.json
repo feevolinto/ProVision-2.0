@@ -1,0 +1,174 @@
+{
+  "id": 1,
+  "title": "Opening",
+  "duration": 20,
+  "captions": [
+    {
+      "start": 0.43,
+      "end": 3.97,
+      "text": "Fifteen hubs. Twenty-two corridors. One question."
+    },
+    {
+      "start": 5.08,
+      "end": 7.118,
+      "text": "What's the most cost-effective way"
+    },
+    {
+      "start": 7.118,
+      "end": 10.295,
+      "text": "to move construction materials across Mindanao?"
+    },
+    {
+      "start": 11.08,
+      "end": 13.818,
+      "text": "Introducing ProVision 2.0,"
+    },
+    {
+      "start": 13.818,
+      "end": 16.87,
+      "text": "a construction supply network mapping system."
+    }
+  ],
+  "words": [
+    {
+      "word": "Fifteen",
+      "start": 0.43,
+      "end": 0.893
+    },
+    {
+      "word": "hubs",
+      "start": 0.893,
+      "end": 1.355
+    },
+    {
+      "word": "Twenty-two",
+      "start": 1.43,
+      "end": 1.942
+    },
+    {
+      "word": "corridors",
+      "start": 1.942,
+      "end": 2.555
+    },
+    {
+      "word": "One",
+      "start": 2.618,
+      "end": 2.88
+    },
+    {
+      "word": "question",
+      "start": 2.88,
+      "end": 3.78
+    },
+    {
+      "word": "What's",
+      "start": 5.08,
+      "end": 5.318
+    },
+    {
+      "word": "the",
+      "start": 5.318,
+      "end": 5.405
+    },
+    {
+      "word": "most",
+      "start": 5.405,
+      "end": 5.693
+    },
+    {
+      "word": "cost-effective",
+      "start": 5.693,
+      "end": 6.505
+    },
+    {
+      "word": "way",
+      "start": 6.505,
+      "end": 7.118
+    },
+    {
+      "word": "to",
+      "start": 7.118,
+      "end": 7.255
+    },
+    {
+      "word": "move",
+      "start": 7.255,
+      "end": 7.555
+    },
+    {
+      "word": "construction",
+      "start": 7.555,
+      "end": 8.117
+    },
+    {
+      "word": "materials",
+      "start": 8.117,
+      "end": 8.73
+    },
+    {
+      "word": "across",
+      "start": 8.73,
+      "end": 9.205
+    },
+    {
+      "word": "Mindanao",
+      "start": 9.205,
+      "end": 10.105
+    },
+    {
+      "word": "Introducing",
+      "start": 11.08,
+      "end": 11.705
+    },
+    {
+      "word": "ProVision",
+      "start": 11.705,
+      "end": 12.305
+    },
+    {
+      "word": "two",
+      "start": 12.305,
+      "end": 12.617
+    },
+    {
+      "word": "point",
+      "start": 12.617,
+      "end": 12.943
+    },
+    {
+      "word": "zero",
+      "start": 12.943,
+      "end": 13.63
+    },
+    {
+      "word": "a",
+      "start": 13.818,
+      "end": 13.93
+    },
+    {
+      "word": "construction",
+      "start": 13.93,
+      "end": 14.605
+    },
+    {
+      "word": "supply",
+      "start": 14.605,
+      "end": 15.055
+    },
+    {
+      "word": "network",
+      "start": 15.055,
+      "end": 15.455
+    },
+    {
+      "word": "mapping",
+      "start": 15.455,
+      "end": 15.867
+    },
+    {
+      "word": "system",
+      "start": 15.867,
+      "end": 16.68
+    }
+  ]
+}

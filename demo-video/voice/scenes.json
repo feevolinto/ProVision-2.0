@@ -1,0 +1,5592 @@
+[
+  {
+    "id": 1,
+    "title": "Opening",
+    "duration": 20,
+    "captions": [
+      {
+        "start": 0.43,
+        "end": 3.97,
+        "text": "Fifteen hubs. Twenty-two corridors. One question."
+      },
+      {
+        "start": 5.08,
+        "end": 7.118,
+        "text": "What's the most cost-effective way"
+      },
+      {
+        "start": 7.118,
+        "end": 10.295,
+        "text": "to move construction materials across Mindanao?"
+      },
+      {
+        "start": 11.08,
+        "end": 13.818,
+        "text": "Introducing ProVision 2.0,"
+      },
+      {
+        "start": 13.818,
+        "end": 16.87,
+        "text": "a construction supply network mapping system."
+      }
+    ],
+    "words": [
+      {
+        "word": "Fifteen",
+        "start": 0.43,
+        "end": 0.893
+      },
+      {
+        "word": "hubs",
+        "start": 0.893,
+        "end": 1.355
+      },
+      {
+        "word": "Twenty-two",
+        "start": 1.43,
+        "end": 1.942
+      },
+      {
+        "word": "corridors",
+        "start": 1.942,
+        "end": 2.555
+      },
+      {
+        "word": "One",
+        "start": 2.618,
+        "end": 2.88
+      },
+      {
+        "word": "question",
+        "start": 2.88,
+        "end": 3.78
+      },
+      {
+        "word": "What's",
+        "start": 5.08,
+        "end": 5.318
+      },
+      {
+        "word": "the",
+        "start": 5.318,
+        "end": 5.405
+      },
+      {
+        "word": "most",
+        "start": 5.405,
+        "end": 5.693
+      },
+      {
+        "word": "cost-effective",
+        "start": 5.693,
+        "end": 6.505
+      },
+      {
+        "word": "way",
+        "start": 6.505,
+        "end": 7.118
+      },
+      {
+        "word": "to",
+        "start": 7.118,
+        "end": 7.255
+      },
+      {
+        "word": "move",
+        "start": 7.255,
+        "end": 7.555
+      },
+      {
+        "word": "construction",
+        "start": 7.555,
+        "end": 8.117
+      },
+      {
+        "word": "materials",
+        "start": 8.117,
+        "end": 8.73
+      },
+      {
+        "word": "across",
+        "start": 8.73,
+        "end": 9.205
+      },
+      {
+        "word": "Mindanao",
+        "start": 9.205,
+        "end": 10.105
+      },
+      {
+        "word": "Introducing",
+        "start": 11.08,
+        "end": 11.705
+      },
+      {
+        "word": "ProVision",
+        "start": 11.705,
+        "end": 12.305
+      },
+      {
+        "word": "two",
+        "start": 12.305,
+        "end": 12.617
+      },
+      {
+        "word": "point",
+        "start": 12.617,
+        "end": 12.943
+      },
+      {
+        "word": "zero",
+        "start": 12.943,
+        "end": 13.63
+      },
+      {
+        "word": "a",
+        "start": 13.818,
+        "end": 13.93
+      },
+      {
+        "word": "construction",
+        "start": 13.93,
+        "end": 14.605
+      },
+      {
+        "word": "supply",
+        "start": 14.605,
+        "end": 15.055
+      },
+      {
+        "word": "network",
+        "start": 15.055,
+        "end": 15.455
+      },
+      {
+        "word": "mapping",
+        "start": 15.455,
+        "end": 15.867
+      },
+      {
+        "word": "system",
+        "start": 15.867,
+        "end": 16.68
+      }
+    ],
+    "start": 0
+  },
+  {
+    "id": 2,
+    "title": "The problem",
+    "duration": 25,
+    "captions": [
+      {
+        "start": 0.43,
+        "end": 2.318,
+        "text": "Imagine you're dispatching a truck"
+      },
+      {
+        "start": 2.318,
+        "end": 4.77,
+        "text": "to restock a branch in Butuan."
+      },
+      {
+        "start": 6.08,
+        "end": 9.42,
+        "text": "The nearest supplier might seem like the obvious choice."
+      },
+      {
+        "start": 11.08,
+        "end": 13.617,
+        "text": "But what happens when the truck needs two trips,"
+      },
+      {
+        "start": 13.617,
+        "end": 15.995,
+        "text": "or a road fee suddenly goes up?"
+      },
+      {
+        "start": 18.08,
+        "end": 20.13,
+        "text": "Let's use ProVision to choose a route,"
+      },
+      {
+        "start": 20.13,
+        "end": 23.47,
+        "text": "compare trucks, and see what changes the cost."
+      }
+    ],
+    "words": [
+      {
+        "word": "Imagine",
+        "start": 0.43,
+        "end": 0.955
+      },
+      {
+        "word": "you're",
+        "start": 0.955,
+        "end": 1.08
+      },
+      {
+        "word": "dispatching",
+        "start": 1.08,
+        "end": 1.642
+      },
+      {
+        "word": "a",
+        "start": 1.642,
+        "end": 1.742
+      },
+      {
+        "word": "truck",
+        "start": 1.742,
+        "end": 2.318
+      },
+      {
+        "word": "to",
+        "start": 2.318,
+        "end": 2.43
+      },
+      {
+        "word": "restock",
+        "start": 2.43,
+        "end": 2.893
+      },
+      {
+        "word": "a",
+        "start": 2.893,
+        "end": 2.993
+      },
+      {
+        "word": "branch",
+        "start": 2.993,
+        "end": 3.43
+      },
+      {
+        "word": "in",
+        "start": 3.43,
+        "end": 3.58
+      },
+      {
+        "word": "Butuan",
+        "start": 3.58,
+        "end": 4.58
+      },
+      {
+        "word": "The",
+        "start": 6.08,
+        "end": 6.18
+      },
+      {
+        "word": "nearest",
+        "start": 6.18,
+        "end": 6.53
+      },
+      {
+        "word": "supplier",
+        "start": 6.53,
+        "end": 7.08
+      },
+      {
+        "word": "might",
+        "start": 7.08,
+        "end": 7.318
+      },
+      {
+        "word": "seem",
+        "start": 7.318,
+        "end": 7.63
+      },
+      {
+        "word": "like",
+        "start": 7.63,
+        "end": 7.843
+      },
+      {
+        "word": "the",
+        "start": 7.843,
+        "end": 7.993
+      },
+      {
+        "word": "obvious",
+        "start": 7.993,
+        "end": 8.492
+      },
+      {
+        "word": "choice",
+        "start": 8.492,
+        "end": 9.23
+      },
+      {
+        "word": "But",
+        "start": 11.08,
+        "end": 11.205
+      },
+      {
+        "word": "what",
+        "start": 11.205,
+        "end": 11.38
+      },
+      {
+        "word": "happens",
+        "start": 11.38,
+        "end": 11.793
+      },
+      {
+        "word": "when",
+        "start": 11.793,
+        "end": 11.918
+      },
+      {
+        "word": "the",
+        "start": 11.918,
+        "end": 12.005
+      },
+      {
+        "word": "truck",
+        "start": 12.005,
+        "end": 12.28
+      },
+      {
+        "word": "needs",
+        "start": 12.28,
+        "end": 12.568
+      },
+      {
+        "word": "two",
+        "start": 12.568,
+        "end": 12.793
+      },
+      {
+        "word": "trips",
+        "start": 12.793,
+        "end": 13.48
+      },
+      {
+        "word": "or",
+        "start": 13.617,
+        "end": 13.755
+      },
+      {
+        "word": "a",
+        "start": 13.755,
+        "end": 13.867
+      },
+      {
+        "word": "road",
+        "start": 13.867,
+        "end": 14.242
+      },
+      {
+        "word": "fee",
+        "start": 14.242,
+        "end": 14.53
+      },
+      {
+        "word": "suddenly",
+        "start": 14.53,
+        "end": 14.93
+      },
+      {
+        "word": "goes",
+        "start": 14.93,
+        "end": 15.28
+      },
+      {
+        "word": "up",
+        "start": 15.28,
+        "end": 15.805
+      },
+      {
+        "word": "Let's",
+        "start": 18.08,
+        "end": 18.305
+      },
+      {
+        "word": "use",
+        "start": 18.305,
+        "end": 18.555
+      },
+      {
+        "word": "ProVision",
+        "start": 18.555,
+        "end": 19.08
+      },
+      {
+        "word": "to",
+        "start": 19.08,
+        "end": 19.217
+      },
+      {
+        "word": "choose",
+        "start": 19.217,
+        "end": 19.53
+      },
+      {
+        "word": "a",
+        "start": 19.53,
+        "end": 19.655
+      },
+      {
+        "word": "route",
+        "start": 19.655,
+        "end": 20.055
+      },
+      {
+        "word": "compare",
+        "start": 20.13,
+        "end": 20.517
+      },
+      {
+        "word": "trucks",
+        "start": 20.517,
+        "end": 21.23
+      },
+      {
+        "word": "and",
+        "start": 21.33,
+        "end": 21.48
+      },
+      {
+        "word": "see",
+        "start": 21.48,
+        "end": 21.705
+      },
+      {
+        "word": "what",
+        "start": 21.705,
+        "end": 21.942
+      },
+      {
+        "word": "changes",
+        "start": 21.942,
+        "end": 22.38
+      },
+      {
+        "word": "the",
+        "start": 22.38,
+        "end": 22.492
+      },
+      {
+        "word": "cost",
+        "start": 22.492,
+        "end": 23.28
+      }
+    ],
+    "start": 20
+  },
+  {
+    "id": 3,
+    "title": "The network",
+    "duration": 30,
+    "captions": [
+      {
+        "start": 0.43,
+        "end": 2.905,
+        "text": "Our network covers mainland Mindanao."
+      },
+      {
+        "start": 2.905,
+        "end": 5.867,
+        "text": "It connects three suppliers, five branches,"
+      },
+      {
+        "start": 5.867,
+        "end": 8.645,
+        "text": "three depots, and four project sites."
+      },
+      {
+        "start": 9.66,
+        "end": 12.56,
+        "text": "These fifteen facilities form the vertices"
+      },
+      {
+        "start": 12.56,
+        "end": 15.2,
+        "text": "of a weighted, undirected graph."
+      },
+      {
+        "start": 15.38,
+        "end": 17.73,
+        "text": "Each road corridor is an edge."
+      },
+      {
+        "start": 17.73,
+        "end": 19.805,
+        "text": "We can travel in either direction,"
+      },
+      {
+        "start": 19.805,
+        "end": 23.42,
+        "text": "and its weight represents the estimated cost per ton."
+      },
+      {
+        "start": 23.6,
+        "end": 27.288,
+        "text": "An adjacency list stores each hub's direct connections,"
+      },
+      {
+        "start": 27.288,
+        "end": 29.69,
+        "text": "so we can quickly find its neighbors."
+      }
+    ],
+    "words": [
+      {
+        "word": "Our",
+        "start": 0.43,
+        "end": 0.555
+      },
+      {
+        "word": "network",
+        "start": 0.555,
+        "end": 0.955
+      },
+      {
+        "word": "covers",
+        "start": 0.955,
+        "end": 1.343
+      },
+      {
+        "word": "mainland",
+        "start": 1.343,
+        "end": 1.93
+      },
+      {
+        "word": "Mindanao",
+        "start": 1.93,
+        "end": 2.78
+      },
+      {
+        "word": "It",
+        "start": 2.905,
+        "end": 3.055
+      },
+      {
+        "word": "connects",
+        "start": 3.055,
+        "end": 3.468
+      },
+      {
+        "word": "three",
+        "start": 3.468,
+        "end": 3.705
+      },
+      {
+        "word": "suppliers",
+        "start": 3.705,
+        "end": 4.48
+      },
+      {
+        "word": "five",
+        "start": 4.567,
+        "end": 4.93
+      },
+      {
+        "word": "branches",
+        "start": 4.93,
+        "end": 5.755
+      },
+      {
+        "word": "three",
+        "start": 5.867,
+        "end": 6.168
+      },
+      {
+        "word": "depots",
+        "start": 6.168,
+        "end": 6.755
+      },
+      {
+        "word": "and",
+        "start": 6.793,
+        "end": 6.93
+      },
+      {
+        "word": "four",
+        "start": 6.93,
+        "end": 7.23
+      },
+      {
+        "word": "project",
+        "start": 7.23,
+        "end": 7.742
+      },
+      {
+        "word": "sites",
+        "start": 7.742,
+        "end": 8.455
+      },
+      {
+        "word": "These",
+        "start": 9.66,
+        "end": 9.973
+      },
+      {
+        "word": "fifteen",
+        "start": 9.973,
+        "end": 10.51
+      },
+      {
+        "word": "facilities",
+        "start": 10.51,
+        "end": 11.435
+      },
+      {
+        "word": "form",
+        "start": 11.435,
+        "end": 11.773
+      },
+      {
+        "word": "the",
+        "start": 11.773,
+        "end": 11.873
+      },
+      {
+        "word": "vertices",
+        "start": 11.873,
+        "end": 12.56
+      },
+      {
+        "word": "of",
+        "start": 12.56,
+        "end": 12.66
+      },
+      {
+        "word": "a",
+        "start": 12.66,
+        "end": 12.785
+      },
+      {
+        "word": "weighted",
+        "start": 12.785,
+        "end": 13.435
+      },
+      {
+        "word": "undirected",
+        "start": 13.572,
+        "end": 14.235
+      },
+      {
+        "word": "graph",
+        "start": 14.235,
+        "end": 15.01
+      },
+      {
+        "word": "Each",
+        "start": 15.38,
+        "end": 15.667
+      },
+      {
+        "word": "road",
+        "start": 15.667,
+        "end": 16.017
+      },
+      {
+        "word": "corridor",
+        "start": 16.017,
+        "end": 16.543
+      },
+      {
+        "word": "is",
+        "start": 16.543,
+        "end": 16.705
+      },
+      {
+        "word": "an",
+        "start": 16.705,
+        "end": 16.855
+      },
+      {
+        "word": "edge",
+        "start": 16.855,
+        "end": 17.58
+      },
+      {
+        "word": "We",
+        "start": 17.73,
+        "end": 17.855
+      },
+      {
+        "word": "can",
+        "start": 17.855,
+        "end": 18.005
+      },
+      {
+        "word": "travel",
+        "start": 18.005,
+        "end": 18.455
+      },
+      {
+        "word": "in",
+        "start": 18.455,
+        "end": 18.605
+      },
+      {
+        "word": "either",
+        "start": 18.605,
+        "end": 18.905
+      },
+      {
+        "word": "direction",
+        "start": 18.905,
+        "end": 19.705
+      },
+      {
+        "word": "and",
+        "start": 19.805,
+        "end": 19.918
+      },
+      {
+        "word": "its",
+        "start": 19.918,
+        "end": 20.117
+      },
+      {
+        "word": "weight",
+        "start": 20.117,
+        "end": 20.43
+      },
+      {
+        "word": "represents",
+        "start": 20.43,
+        "end": 20.98
+      },
+      {
+        "word": "the",
+        "start": 20.98,
+        "end": 21.18
+      },
+      {
+        "word": "estimated",
+        "start": 21.18,
+        "end": 21.843
+      },
+      {
+        "word": "cost",
+        "start": 21.843,
+        "end": 22.255
+      },
+      {
+        "word": "per",
+        "start": 22.255,
+        "end": 22.468
+      },
+      {
+        "word": "ton",
+        "start": 22.468,
+        "end": 23.23
+      },
+      {
+        "word": "An",
+        "start": 23.6,
+        "end": 23.7
+      },
+      {
+        "word": "adjacency",
+        "start": 23.7,
+        "end": 24.425
+      },
+      {
+        "word": "list",
+        "start": 24.425,
+        "end": 24.713
+      },
+      {
+        "word": "stores",
+        "start": 24.713,
+        "end": 25.163
+      },
+      {
+        "word": "each",
+        "start": 25.163,
+        "end": 25.45
+      },
+      {
+        "word": "hub's",
+        "start": 25.45,
+        "end": 25.8
+      },
+      {
+        "word": "direct",
+        "start": 25.8,
+        "end": 26.225
+      },
+      {
+        "word": "connections",
+        "start": 26.225,
+        "end": 27.15
+      },
+      {
+        "word": "so",
+        "start": 27.288,
+        "end": 27.475
+      },
+      {
+        "word": "we",
+        "start": 27.475,
+        "end": 27.625
+      },
+      {
+        "word": "can",
+        "start": 27.625,
+        "end": 27.8
+      },
+      {
+        "word": "quickly",
+        "start": 27.8,
+        "end": 28.188
+      },
+      {
+        "word": "find",
+        "start": 28.188,
+        "end": 28.488
+      },
+      {
+        "word": "its",
+        "start": 28.488,
+        "end": 28.65
+      },
+      {
+        "word": "neighbors",
+        "start": 28.65,
+        "end": 29.5
+      }
+    ],
+    "start": 45
+  },
+  {
+    "id": 4,
+    "title": "Explore the map",
+    "duration": 40,
+    "captions": [
+      {
+        "start": 0.43,
+        "end": 2.13,
+        "text": "Let's start with Find a hub."
+      },
+      {
+        "start": 2.13,
+        "end": 4.945,
+        "text": "We can search by facility name or city."
+      },
+      {
+        "start": 8.08,
+        "end": 10.62,
+        "text": "Select a result to locate it on the map."
+      },
+      {
+        "start": 14.08,
+        "end": 16.43,
+        "text": "Click a hub to inspect its location,"
+      },
+      {
+        "start": 16.43,
+        "end": 18.92,
+        "text": "materials, and stock capacity."
+      },
+      {
+        "start": 20.08,
+        "end": 23.617,
+        "text": "The planner uses the hub's role to fill in the form."
+      },
+      {
+        "start": 23.617,
+        "end": 26.117,
+        "text": "A supplier becomes our starting point,"
+      },
+      {
+        "start": 26.117,
+        "end": 28.18,
+        "text": "a depot becomes a stop,"
+      },
+      {
+        "start": 28.18,
+        "end": 31.87,
+        "text": "and a branch or project site becomes our destination."
+      },
+      {
+        "start": 33.08,
+        "end": 36.005,
+        "text": "The layers let us switch between all corridors,"
+      },
+      {
+        "start": 36.005,
+        "end": 39.67,
+        "text": "the contracted network, and our route once we plan it."
+      }
+    ],
+    "words": [
+      {
+        "word": "Let's",
+        "start": 0.43,
+        "end": 0.618
+      },
+      {
+        "word": "start",
+        "start": 0.618,
+        "end": 0.893
+      },
+      {
+        "word": "with",
+        "start": 0.893,
+        "end": 1.055
+      },
+      {
+        "word": "Find",
+        "start": 1.055,
+        "end": 1.317
+      },
+      {
+        "word": "a",
+        "start": 1.317,
+        "end": 1.38
+      },
+      {
+        "word": "hub",
+        "start": 1.38,
+        "end": 2.005
+      },
+      {
+        "word": "We",
+        "start": 2.13,
+        "end": 2.255
+      },
+      {
+        "word": "can",
+        "start": 2.255,
+        "end": 2.443
+      },
+      {
+        "word": "search",
+        "start": 2.443,
+        "end": 2.78
+      },
+      {
+        "word": "by",
+        "start": 2.78,
+        "end": 2.955
+      },
+      {
+        "word": "facility",
+        "start": 2.955,
+        "end": 3.505
+      },
+      {
+        "word": "name",
+        "start": 3.505,
+        "end": 3.855
+      },
+      {
+        "word": "or",
+        "start": 3.855,
+        "end": 4.03
+      },
+      {
+        "word": "city",
+        "start": 4.03,
+        "end": 4.755
+      },
+      {
+        "word": "Select",
+        "start": 8.08,
+        "end": 8.455
+      },
+      {
+        "word": "a",
+        "start": 8.455,
+        "end": 8.53
+      },
+      {
+        "word": "result",
+        "start": 8.53,
+        "end": 8.98
+      },
+      {
+        "word": "to",
+        "start": 8.98,
+        "end": 9.105
+      },
+      {
+        "word": "locate",
+        "start": 9.105,
+        "end": 9.518
+      },
+      {
+        "word": "it",
+        "start": 9.518,
+        "end": 9.592
+      },
+      {
+        "word": "on",
+        "start": 9.592,
+        "end": 9.693
+      },
+      {
+        "word": "the",
+        "start": 9.693,
+        "end": 9.78
+      },
+      {
+        "word": "map",
+        "start": 9.78,
+        "end": 10.43
+      },
+      {
+        "word": "Click",
+        "start": 14.08,
+        "end": 14.268
+      },
+      {
+        "word": "a",
+        "start": 14.268,
+        "end": 14.368
+      },
+      {
+        "word": "hub",
+        "start": 14.368,
+        "end": 14.68
+      },
+      {
+        "word": "to",
+        "start": 14.68,
+        "end": 14.805
+      },
+      {
+        "word": "inspect",
+        "start": 14.805,
+        "end": 15.268
+      },
+      {
+        "word": "its",
+        "start": 15.268,
+        "end": 15.43
+      },
+      {
+        "word": "location",
+        "start": 15.43,
+        "end": 16.33
+      },
+      {
+        "word": "materials",
+        "start": 16.43,
+        "end": 17.18
+      },
+      {
+        "word": "and",
+        "start": 17.23,
+        "end": 17.367
+      },
+      {
+        "word": "stock",
+        "start": 17.367,
+        "end": 17.705
+      },
+      {
+        "word": "capacity",
+        "start": 17.705,
+        "end": 18.73
+      },
+      {
+        "word": "The",
+        "start": 20.08,
+        "end": 20.192
+      },
+      {
+        "word": "planner",
+        "start": 20.192,
+        "end": 20.668
+      },
+      {
+        "word": "uses",
+        "start": 20.668,
+        "end": 21.105
+      },
+      {
+        "word": "the",
+        "start": 21.105,
+        "end": 21.242
+      },
+      {
+        "word": "hub's",
+        "start": 21.242,
+        "end": 21.617
+      },
+      {
+        "word": "role",
+        "start": 21.617,
+        "end": 21.98
+      },
+      {
+        "word": "to",
+        "start": 21.98,
+        "end": 22.117
+      },
+      {
+        "word": "fill",
+        "start": 22.117,
+        "end": 22.393
+      },
+      {
+        "word": "in",
+        "start": 22.393,
+        "end": 22.492
+      },
+      {
+        "word": "the",
+        "start": 22.492,
+        "end": 22.605
+      },
+      {
+        "word": "form",
+        "start": 22.605,
+        "end": 23.48
+      },
+      {
+        "word": "A",
+        "start": 23.617,
+        "end": 23.742
+      },
+      {
+        "word": "supplier",
+        "start": 23.742,
+        "end": 24.355
+      },
+      {
+        "word": "becomes",
+        "start": 24.355,
+        "end": 24.742
+      },
+      {
+        "word": "our",
+        "start": 24.742,
+        "end": 24.918
+      },
+      {
+        "word": "starting",
+        "start": 24.918,
+        "end": 25.418
+      },
+      {
+        "word": "point",
+        "start": 25.418,
+        "end": 26.005
+      },
+      {
+        "word": "a",
+        "start": 26.117,
+        "end": 26.255
+      },
+      {
+        "word": "depot",
+        "start": 26.255,
+        "end": 26.83
+      },
+      {
+        "word": "becomes",
+        "start": 26.83,
+        "end": 27.242
+      },
+      {
+        "word": "a",
+        "start": 27.242,
+        "end": 27.343
+      },
+      {
+        "word": "stop",
+        "start": 27.343,
+        "end": 28.08
+      },
+      {
+        "word": "and",
+        "start": 28.18,
+        "end": 28.293
+      },
+      {
+        "word": "a",
+        "start": 28.293,
+        "end": 28.367
+      },
+      {
+        "word": "branch",
+        "start": 28.367,
+        "end": 28.88
+      },
+      {
+        "word": "or",
+        "start": 28.88,
+        "end": 29.043
+      },
+      {
+        "word": "project",
+        "start": 29.043,
+        "end": 29.593
+      },
+      {
+        "word": "site",
+        "start": 29.593,
+        "end": 29.905
+      },
+      {
+        "word": "becomes",
+        "start": 29.905,
+        "end": 30.38
+      },
+      {
+        "word": "our",
+        "start": 30.38,
+        "end": 30.58
+      },
+      {
+        "word": "destination",
+        "start": 30.58,
+        "end": 31.68
+      },
+      {
+        "word": "The",
+        "start": 33.08,
+        "end": 33.217
+      },
+      {
+        "word": "layers",
+        "start": 33.217,
+        "end": 33.705
+      },
+      {
+        "word": "let",
+        "start": 33.705,
+        "end": 33.842
+      },
+      {
+        "word": "us",
+        "start": 33.842,
+        "end": 33.967
+      },
+      {
+        "word": "switch",
+        "start": 33.967,
+        "end": 34.33
+      },
+      {
+        "word": "between",
+        "start": 34.33,
+        "end": 34.717
+      },
+      {
+        "word": "all",
+        "start": 34.717,
+        "end": 34.992
+      },
+      {
+        "word": "corridors",
+        "start": 34.992,
+        "end": 35.905
+      },
+      {
+        "word": "the",
+        "start": 36.005,
+        "end": 36.105
+      },
+      {
+        "word": "contracted",
+        "start": 36.105,
+        "end": 36.755
+      },
+      {
+        "word": "network",
+        "start": 36.755,
+        "end": 37.48
+      },
+      {
+        "word": "and",
+        "start": 37.58,
+        "end": 37.692
+      },
+      {
+        "word": "our",
+        "start": 37.692,
+        "end": 37.867
+      },
+      {
+        "word": "route",
+        "start": 37.867,
+        "end": 38.18
+      },
+      {
+        "word": "once",
+        "start": 38.18,
+        "end": 38.455
+      },
+      {
+        "word": "we",
+        "start": 38.455,
+        "end": 38.617
+      },
+      {
+        "word": "plan",
+        "start": 38.617,
+        "end": 39.005
+      },
+      {
+        "word": "it",
+        "start": 39.005,
+        "end": 39.48
+      }
+    ],
+    "start": 75
+  },
+  {
+    "id": 5,
+    "title": "The 3D map",
+    "duration": 30,
+    "captions": [
+      {
+        "start": 0.43,
+        "end": 2.22,
+        "text": "Switch on 3D view."
+      },
+      {
+        "start": 4.08,
+        "end": 6.555,
+        "text": "The map now shows a distinct building model"
+      },
+      {
+        "start": 6.555,
+        "end": 8.47,
+        "text": "for each type of facility."
+      },
+      {
+        "start": 10.08,
+        "end": 12.03,
+        "text": "Drag to explore the network."
+      },
+      {
+        "start": 12.03,
+        "end": 14.545,
+        "text": "Zoom in for a closer look at a hub."
+      },
+      {
+        "start": 17.08,
+        "end": 20.092,
+        "text": "To inspect a location without the camera drifting,"
+      },
+      {
+        "start": 20.092,
+        "end": 21.97,
+        "text": "select Pause motion."
+      },
+      {
+        "start": 24.08,
+        "end": 27.47,
+        "text": "Reset view brings the network back into frame."
+      }
+    ],
+    "words": [
+      {
+        "word": "Switch",
+        "start": 0.43,
+        "end": 0.705
+      },
+      {
+        "word": "on",
+        "start": 0.705,
+        "end": 0.93
+      },
+      {
+        "word": "three",
+        "start": 0.93,
+        "end": 1.255
+      },
+      {
+        "word": "D",
+        "start": 1.255,
+        "end": 1.455
+      },
+      {
+        "word": "view",
+        "start": 1.455,
+        "end": 2.03
+      },
+      {
+        "word": "The",
+        "start": 4.08,
+        "end": 4.155
+      },
+      {
+        "word": "map",
+        "start": 4.155,
+        "end": 4.43
+      },
+      {
+        "word": "now",
+        "start": 4.43,
+        "end": 4.768
+      },
+      {
+        "word": "shows",
+        "start": 4.768,
+        "end": 5.18
+      },
+      {
+        "word": "a",
+        "start": 5.18,
+        "end": 5.255
+      },
+      {
+        "word": "distinct",
+        "start": 5.255,
+        "end": 5.793
+      },
+      {
+        "word": "building",
+        "start": 5.793,
+        "end": 6.18
+      },
+      {
+        "word": "model",
+        "start": 6.18,
+        "end": 6.555
+      },
+      {
+        "word": "for",
+        "start": 6.555,
+        "end": 6.717
+      },
+      {
+        "word": "each",
+        "start": 6.717,
+        "end": 6.98
+      },
+      {
+        "word": "type",
+        "start": 6.98,
+        "end": 7.242
+      },
+      {
+        "word": "of",
+        "start": 7.242,
+        "end": 7.33
+      },
+      {
+        "word": "facility",
+        "start": 7.33,
+        "end": 8.28
+      },
+      {
+        "word": "Drag",
+        "start": 10.08,
+        "end": 10.43
+      },
+      {
+        "word": "to",
+        "start": 10.43,
+        "end": 10.58
+      },
+      {
+        "word": "explore",
+        "start": 10.58,
+        "end": 11.043
+      },
+      {
+        "word": "the",
+        "start": 11.043,
+        "end": 11.13
+      },
+      {
+        "word": "network",
+        "start": 11.13,
+        "end": 11.88
+      },
+      {
+        "word": "Zoom",
+        "start": 12.03,
+        "end": 12.355
+      },
+      {
+        "word": "in",
+        "start": 12.355,
+        "end": 12.555
+      },
+      {
+        "word": "for",
+        "start": 12.555,
+        "end": 12.668
+      },
+      {
+        "word": "a",
+        "start": 12.668,
+        "end": 12.768
+      },
+      {
+        "word": "closer",
+        "start": 12.768,
+        "end": 13.28
+      },
+      {
+        "word": "look",
+        "start": 13.28,
+        "end": 13.505
+      },
+      {
+        "word": "at",
+        "start": 13.505,
+        "end": 13.593
+      },
+      {
+        "word": "a",
+        "start": 13.593,
+        "end": 13.692
+      },
+      {
+        "word": "hub",
+        "start": 13.692,
+        "end": 14.355
+      },
+      {
+        "word": "To",
+        "start": 17.08,
+        "end": 17.205
+      },
+      {
+        "word": "inspect",
+        "start": 17.205,
+        "end": 17.668
+      },
+      {
+        "word": "a",
+        "start": 17.668,
+        "end": 17.73
+      },
+      {
+        "word": "location",
+        "start": 17.73,
+        "end": 18.38
+      },
+      {
+        "word": "without",
+        "start": 18.38,
+        "end": 18.692
+      },
+      {
+        "word": "the",
+        "start": 18.692,
+        "end": 18.793
+      },
+      {
+        "word": "camera",
+        "start": 18.793,
+        "end": 19.255
+      },
+      {
+        "word": "drifting",
+        "start": 19.255,
+        "end": 19.955
+      },
+      {
+        "word": "select",
+        "start": 20.092,
+        "end": 20.543
+      },
+      {
+        "word": "Pause",
+        "start": 20.543,
+        "end": 20.955
+      },
+      {
+        "word": "motion",
+        "start": 20.955,
+        "end": 21.78
+      },
+      {
+        "word": "Reset",
+        "start": 24.08,
+        "end": 24.492
+      },
+      {
+        "word": "view",
+        "start": 24.492,
+        "end": 25.042
+      },
+      {
+        "word": "brings",
+        "start": 25.042,
+        "end": 25.417
+      },
+      {
+        "word": "the",
+        "start": 25.417,
+        "end": 25.505
+      },
+      {
+        "word": "network",
+        "start": 25.505,
+        "end": 25.905
+      },
+      {
+        "word": "back",
+        "start": 25.905,
+        "end": 26.192
+      },
+      {
+        "word": "into",
+        "start": 26.192,
+        "end": 26.455
+      },
+      {
+        "word": "frame",
+        "start": 26.455,
+        "end": 27.28
+      }
+    ],
+    "start": 115
+  },
+  {
+    "id": 6,
+    "title": "Plan a delivery",
+    "duration": 35,
+    "captions": [
+      {
+        "start": 0.43,
+        "end": 1.667,
+        "text": "Here's our order."
+      },
+      {
+        "start": 1.667,
+        "end": 4.945,
+        "text": "Butuan Branch needs 20 tons of materials."
+      },
+      {
+        "start": 6.08,
+        "end": 8.818,
+        "text": "Under From, choose Davao Main Supply."
+      },
+      {
+        "start": 8.818,
+        "end": 11.62,
+        "text": "Leave the optional depot empty for now."
+      },
+      {
+        "start": 13.08,
+        "end": 16.345,
+        "text": "Under To, select Branch, then Butuan Branch."
+      },
+      {
+        "start": 16.355,
+        "end": 18.595,
+        "text": "Set the load to 20 tons."
+      },
+      {
+        "start": 20.08,
+        "end": 23.195,
+        "text": "Choose the 10-wheeler and check the diesel price."
+      },
+      {
+        "start": 25.08,
+        "end": 28.168,
+        "text": "The distances and rates here are sample estimates,"
+      },
+      {
+        "start": 28.168,
+        "end": 30.595,
+        "text": "so use the results for planning."
+      },
+      {
+        "start": 32.08,
+        "end": 33.72,
+        "text": "Click Generate plan."
+      }
+    ],
+    "words": [
+      {
+        "word": "Here's",
+        "start": 0.43,
+        "end": 0.693
+      },
+      {
+        "word": "our",
+        "start": 0.693,
+        "end": 0.867
+      },
+      {
+        "word": "order",
+        "start": 0.867,
+        "end": 1.53
+      },
+      {
+        "word": "Butuan",
+        "start": 1.667,
+        "end": 2.205
+      },
+      {
+        "word": "Branch",
+        "start": 2.205,
+        "end": 2.63
+      },
+      {
+        "word": "needs",
+        "start": 2.63,
+        "end": 2.917
+      },
+      {
+        "word": "twenty",
+        "start": 2.917,
+        "end": 3.243
+      },
+      {
+        "word": "tons",
+        "start": 3.243,
+        "end": 3.618
+      },
+      {
+        "word": "of",
+        "start": 3.618,
+        "end": 3.692
+      },
+      {
+        "word": "materials",
+        "start": 3.692,
+        "end": 4.755
+      },
+      {
+        "word": "Under",
+        "start": 6.08,
+        "end": 6.343
+      },
+      {
+        "word": "From",
+        "start": 6.343,
+        "end": 6.73
+      },
+      {
+        "word": "choose",
+        "start": 6.818,
+        "end": 7.18
+      },
+      {
+        "word": "Davao",
+        "start": 7.18,
+        "end": 7.53
+      },
+      {
+        "word": "Main",
+        "start": 7.53,
+        "end": 7.855
+      },
+      {
+        "word": "Supply",
+        "start": 7.855,
+        "end": 8.655
+      },
+      {
+        "word": "Leave",
+        "start": 8.818,
+        "end": 9.117
+      },
+      {
+        "word": "the",
+        "start": 9.117,
+        "end": 9.268
+      },
+      {
+        "word": "optional",
+        "start": 9.268,
+        "end": 9.768
+      },
+      {
+        "word": "depot",
+        "start": 9.768,
+        "end": 10.293
+      },
+      {
+        "word": "empty",
+        "start": 10.293,
+        "end": 10.63
+      },
+      {
+        "word": "for",
+        "start": 10.63,
+        "end": 10.755
+      },
+      {
+        "word": "now",
+        "start": 10.755,
+        "end": 11.43
+      },
+      {
+        "word": "Under",
+        "start": 13.08,
+        "end": 13.393
+      },
+      {
+        "word": "To",
+        "start": 13.393,
+        "end": 13.605
+      },
+      {
+        "word": "select",
+        "start": 13.68,
+        "end": 14.08
+      },
+      {
+        "word": "Branch",
+        "start": 14.08,
+        "end": 14.58
+      },
+      {
+        "word": "then",
+        "start": 14.68,
+        "end": 14.88
+      },
+      {
+        "word": "Butuan",
+        "start": 14.88,
+        "end": 15.405
+      },
+      {
+        "word": "Branch",
+        "start": 15.405,
+        "end": 16.155
+      },
+      {
+        "word": "Set",
+        "start": 16.355,
+        "end": 16.63
+      },
+      {
+        "word": "the",
+        "start": 16.63,
+        "end": 16.755
+      },
+      {
+        "word": "load",
+        "start": 16.755,
+        "end": 17.13
+      },
+      {
+        "word": "to",
+        "start": 17.13,
+        "end": 17.255
+      },
+      {
+        "word": "twenty",
+        "start": 17.255,
+        "end": 17.593
+      },
+      {
+        "word": "tons",
+        "start": 17.593,
+        "end": 18.405
+      },
+      {
+        "word": "Choose",
+        "start": 20.08,
+        "end": 20.38
+      },
+      {
+        "word": "the",
+        "start": 20.38,
+        "end": 20.48
+      },
+      {
+        "word": "ten-wheeler",
+        "start": 20.48,
+        "end": 21.317
+      },
+      {
+        "word": "and",
+        "start": 21.317,
+        "end": 21.467
+      },
+      {
+        "word": "check",
+        "start": 21.467,
+        "end": 21.73
+      },
+      {
+        "word": "the",
+        "start": 21.73,
+        "end": 21.867
+      },
+      {
+        "word": "diesel",
+        "start": 21.867,
+        "end": 22.28
+      },
+      {
+        "word": "price",
+        "start": 22.28,
+        "end": 23.005
+      },
+      {
+        "word": "The",
+        "start": 25.08,
+        "end": 25.192
+      },
+      {
+        "word": "distances",
+        "start": 25.192,
+        "end": 25.855
+      },
+      {
+        "word": "and",
+        "start": 25.855,
+        "end": 25.98
+      },
+      {
+        "word": "rates",
+        "start": 25.98,
+        "end": 26.33
+      },
+      {
+        "word": "here",
+        "start": 26.33,
+        "end": 26.555
+      },
+      {
+        "word": "are",
+        "start": 26.555,
+        "end": 26.73
+      },
+      {
+        "word": "sample",
+        "start": 26.73,
+        "end": 27.192
+      },
+      {
+        "word": "estimates",
+        "start": 27.192,
+        "end": 28.055
+      },
+      {
+        "word": "so",
+        "start": 28.168,
+        "end": 28.455
+      },
+      {
+        "word": "use",
+        "start": 28.455,
+        "end": 28.805
+      },
+      {
+        "word": "the",
+        "start": 28.805,
+        "end": 28.905
+      },
+      {
+        "word": "results",
+        "start": 28.905,
+        "end": 29.38
+      },
+      {
+        "word": "for",
+        "start": 29.38,
+        "end": 29.53
+      },
+      {
+        "word": "planning",
+        "start": 29.53,
+        "end": 30.405
+      },
+      {
+        "word": "Click",
+        "start": 32.08,
+        "end": 32.343
+      },
+      {
+        "word": "Generate",
+        "start": 32.343,
+        "end": 32.805
+      },
+      {
+        "word": "plan",
+        "start": 32.805,
+        "end": 33.53
+      }
+    ],
+    "start": 145
+  },
+  {
+    "id": 7,
+    "title": "Dijkstra and the minimum heap",
+    "duration": 40,
+    "captions": [
+      {
+        "start": 0.43,
+        "end": 2.655,
+        "text": "Watch the route draw across the map."
+      },
+      {
+        "start": 2.655,
+        "end": 4.995,
+        "text": "We can use Replay to see it again."
+      },
+      {
+        "start": 8.08,
+        "end": 10.343,
+        "text": "How did ProVision choose this path?"
+      },
+      {
+        "start": 10.343,
+        "end": 12.855,
+        "text": "Dijkstra's algorithm starts at Davao,"
+      },
+      {
+        "start": 12.855,
+        "end": 14.595,
+        "text": "with a cost of zero."
+      },
+      {
+        "start": 15.08,
+        "end": 17.218,
+        "text": "It checks neighboring hubs."
+      },
+      {
+        "start": 17.218,
+        "end": 19.918,
+        "text": "Whenever it finds a cheaper way to reach one,"
+      },
+      {
+        "start": 19.918,
+        "end": 23.37,
+        "text": "it updates the cost and remembers the previous hub."
+      },
+      {
+        "start": 24.08,
+        "end": 27.717,
+        "text": "A custom minimum heap keeps the lowest cost at the top."
+      },
+      {
+        "start": 27.717,
+        "end": 31.445,
+        "text": "This tells the algorithm which entry to examine next."
+      },
+      {
+        "start": 31.925,
+        "end": 35.212,
+        "text": "Following those previous hubs back gives us our route."
+      },
+      {
+        "start": 35.212,
+        "end": 37.825,
+        "text": "From Davao through Tagum to Butuan,"
+      },
+      {
+        "start": 37.825,
+        "end": 39.69,
+        "text": "300 kilometers."
+      }
+    ],
+    "words": [
+      {
+        "word": "Watch",
+        "start": 0.43,
+        "end": 0.73
+      },
+      {
+        "word": "the",
+        "start": 0.73,
+        "end": 0.868
+      },
+      {
+        "word": "route",
+        "start": 0.868,
+        "end": 1.192
+      },
+      {
+        "word": "draw",
+        "start": 1.192,
+        "end": 1.48
+      },
+      {
+        "word": "across",
+        "start": 1.48,
+        "end": 1.855
+      },
+      {
+        "word": "the",
+        "start": 1.855,
+        "end": 1.955
+      },
+      {
+        "word": "map",
+        "start": 1.955,
+        "end": 2.53
+      },
+      {
+        "word": "We",
+        "start": 2.655,
+        "end": 2.78
+      },
+      {
+        "word": "can",
+        "start": 2.78,
+        "end": 2.905
+      },
+      {
+        "word": "use",
+        "start": 2.905,
+        "end": 3.167
+      },
+      {
+        "word": "Replay",
+        "start": 3.167,
+        "end": 3.618
+      },
+      {
+        "word": "to",
+        "start": 3.618,
+        "end": 3.743
+      },
+      {
+        "word": "see",
+        "start": 3.743,
+        "end": 3.943
+      },
+      {
+        "word": "it",
+        "start": 3.943,
+        "end": 4.03
+      },
+      {
+        "word": "again",
+        "start": 4.03,
+        "end": 4.805
+      },
+      {
+        "word": "How",
+        "start": 8.08,
+        "end": 8.23
+      },
+      {
+        "word": "did",
+        "start": 8.23,
+        "end": 8.38
+      },
+      {
+        "word": "ProVision",
+        "start": 8.38,
+        "end": 8.943
+      },
+      {
+        "word": "choose",
+        "start": 8.943,
+        "end": 9.28
+      },
+      {
+        "word": "this",
+        "start": 9.28,
+        "end": 9.468
+      },
+      {
+        "word": "path",
+        "start": 9.468,
+        "end": 10.18
+      },
+      {
+        "word": "Dijkstra's",
+        "start": 10.343,
+        "end": 10.955
+      },
+      {
+        "word": "algorithm",
+        "start": 10.955,
+        "end": 11.555
+      },
+      {
+        "word": "starts",
+        "start": 11.555,
+        "end": 11.905
+      },
+      {
+        "word": "at",
+        "start": 11.905,
+        "end": 12.005
+      },
+      {
+        "word": "Davao",
+        "start": 12.005,
+        "end": 12.73
+      },
+      {
+        "word": "with",
+        "start": 12.855,
+        "end": 12.992
+      },
+      {
+        "word": "a",
+        "start": 12.992,
+        "end": 13.093
+      },
+      {
+        "word": "cost",
+        "start": 13.093,
+        "end": 13.468
+      },
+      {
+        "word": "of",
+        "start": 13.468,
+        "end": 13.593
+      },
+      {
+        "word": "zero",
+        "start": 13.593,
+        "end": 14.405
+      },
+      {
+        "word": "It",
+        "start": 15.08,
+        "end": 15.268
+      },
+      {
+        "word": "checks",
+        "start": 15.268,
+        "end": 15.68
+      },
+      {
+        "word": "neighboring",
+        "start": 15.68,
+        "end": 16.242
+      },
+      {
+        "word": "hubs",
+        "start": 16.242,
+        "end": 17.08
+      },
+      {
+        "word": "Whenever",
+        "start": 17.218,
+        "end": 17.63
+      },
+      {
+        "word": "it",
+        "start": 17.63,
+        "end": 17.755
+      },
+      {
+        "word": "finds",
+        "start": 17.755,
+        "end": 18.067
+      },
+      {
+        "word": "a",
+        "start": 18.067,
+        "end": 18.18
+      },
+      {
+        "word": "cheaper",
+        "start": 18.18,
+        "end": 18.58
+      },
+      {
+        "word": "way",
+        "start": 18.58,
+        "end": 18.805
+      },
+      {
+        "word": "to",
+        "start": 18.805,
+        "end": 18.93
+      },
+      {
+        "word": "reach",
+        "start": 18.93,
+        "end": 19.267
+      },
+      {
+        "word": "one",
+        "start": 19.267,
+        "end": 19.805
+      },
+      {
+        "word": "it",
+        "start": 19.918,
+        "end": 20.03
+      },
+      {
+        "word": "updates",
+        "start": 20.03,
+        "end": 20.505
+      },
+      {
+        "word": "the",
+        "start": 20.505,
+        "end": 20.642
+      },
+      {
+        "word": "cost",
+        "start": 20.642,
+        "end": 21.155
+      },
+      {
+        "word": "and",
+        "start": 21.155,
+        "end": 21.28
+      },
+      {
+        "word": "remembers",
+        "start": 21.28,
+        "end": 21.88
+      },
+      {
+        "word": "the",
+        "start": 21.88,
+        "end": 21.992
+      },
+      {
+        "word": "previous",
+        "start": 21.992,
+        "end": 22.48
+      },
+      {
+        "word": "hub",
+        "start": 22.48,
+        "end": 23.18
+      },
+      {
+        "word": "A",
+        "start": 24.08,
+        "end": 24.167
+      },
+      {
+        "word": "custom",
+        "start": 24.167,
+        "end": 24.605
+      },
+      {
+        "word": "minimum",
+        "start": 24.605,
+        "end": 24.98
+      },
+      {
+        "word": "heap",
+        "start": 24.98,
+        "end": 25.367
+      },
+      {
+        "word": "keeps",
+        "start": 25.367,
+        "end": 25.68
+      },
+      {
+        "word": "the",
+        "start": 25.68,
+        "end": 25.817
+      },
+      {
+        "word": "lowest",
+        "start": 25.817,
+        "end": 26.267
+      },
+      {
+        "word": "cost",
+        "start": 26.267,
+        "end": 26.642
+      },
+      {
+        "word": "at",
+        "start": 26.642,
+        "end": 26.717
+      },
+      {
+        "word": "the",
+        "start": 26.717,
+        "end": 26.817
+      },
+      {
+        "word": "top",
+        "start": 26.817,
+        "end": 27.58
+      },
+      {
+        "word": "This",
+        "start": 27.717,
+        "end": 27.967
+      },
+      {
+        "word": "tells",
+        "start": 27.967,
+        "end": 28.317
+      },
+      {
+        "word": "the",
+        "start": 28.317,
+        "end": 28.48
+      },
+      {
+        "word": "algorithm",
+        "start": 28.48,
+        "end": 29.13
+      },
+      {
+        "word": "which",
+        "start": 29.13,
+        "end": 29.367
+      },
+      {
+        "word": "entry",
+        "start": 29.367,
+        "end": 29.78
+      },
+      {
+        "word": "to",
+        "start": 29.78,
+        "end": 29.93
+      },
+      {
+        "word": "examine",
+        "start": 29.93,
+        "end": 30.492
+      },
+      {
+        "word": "next",
+        "start": 30.492,
+        "end": 31.255
+      },
+      {
+        "word": "Following",
+        "start": 31.925,
+        "end": 32.375
+      },
+      {
+        "word": "those",
+        "start": 32.375,
+        "end": 32.663
+      },
+      {
+        "word": "previous",
+        "start": 32.663,
+        "end": 33.1
+      },
+      {
+        "word": "hubs",
+        "start": 33.1,
+        "end": 33.462
+      },
+      {
+        "word": "back",
+        "start": 33.462,
+        "end": 33.8
+      },
+      {
+        "word": "gives",
+        "start": 33.8,
+        "end": 34.013
+      },
+      {
+        "word": "us",
+        "start": 34.013,
+        "end": 34.175
+      },
+      {
+        "word": "our",
+        "start": 34.175,
+        "end": 34.388
+      },
+      {
+        "word": "route",
+        "start": 34.388,
+        "end": 35.075
+      },
+      {
+        "word": "From",
+        "start": 35.212,
+        "end": 35.45
+      },
+      {
+        "word": "Davao",
+        "start": 35.45,
+        "end": 35.987
+      },
+      {
+        "word": "through",
+        "start": 35.987,
+        "end": 36.212
+      },
+      {
+        "word": "Tagum",
+        "start": 36.212,
+        "end": 36.7
+      },
+      {
+        "word": "to",
+        "start": 36.7,
+        "end": 36.825
+      },
+      {
+        "word": "Butuan",
+        "start": 36.825,
+        "end": 37.675
+      },
+      {
+        "word": "three",
+        "start": 37.825,
+        "end": 38.1
+      },
+      {
+        "word": "hundred",
+        "start": 38.1,
+        "end": 38.45
+      },
+      {
+        "word": "kilometers",
+        "start": 38.45,
+        "end": 39.5
+      }
+    ],
+    "start": 180
+  },
+  {
+    "id": 8,
+    "title": "Delivery costs",
+    "duration": 35,
+    "captions": [
+      {
+        "start": 0.43,
+        "end": 1.98,
+        "text": "Let's check the results."
+      },
+      {
+        "start": 1.98,
+        "end": 5.12,
+        "text": "Our 10-wheeler carries fifteen tons per trip."
+      },
+      {
+        "start": 6.08,
+        "end": 7.73,
+        "text": "With 20 tons to deliver,"
+      },
+      {
+        "start": 7.73,
+        "end": 11.32,
+        "text": "we need two trips, each taking one driving day."
+      },
+      {
+        "start": 12.08,
+        "end": 13.693,
+        "text": "The estimated total is about"
+      },
+      {
+        "start": 13.693,
+        "end": 17.795,
+        "text": "₱22,886."
+      },
+      {
+        "start": 18.08,
+        "end": 20.593,
+        "text": "The colored bar separates fuel, crew,"
+      },
+      {
+        "start": 20.593,
+        "end": 22.62,
+        "text": "maintenance, and road fees."
+      },
+      {
+        "start": 23.08,
+        "end": 25.417,
+        "text": "Using contracted corridors alone"
+      },
+      {
+        "start": 25.417,
+        "end": 29.745,
+        "text": "raises the route's weight per ton by about 55%."
+      },
+      {
+        "start": 30.08,
+        "end": 33.32,
+        "text": "The table below breaks down the cost of each leg."
+      }
+    ],
+    "words": [
+      {
+        "word": "Let's",
+        "start": 0.43,
+        "end": 0.693
+      },
+      {
+        "word": "check",
+        "start": 0.693,
+        "end": 0.955
+      },
+      {
+        "word": "the",
+        "start": 0.955,
+        "end": 1.055
+      },
+      {
+        "word": "results",
+        "start": 1.055,
+        "end": 1.88
+      },
+      {
+        "word": "Our",
+        "start": 1.98,
+        "end": 2.167
+      },
+      {
+        "word": "ten-wheeler",
+        "start": 2.167,
+        "end": 2.78
+      },
+      {
+        "word": "carries",
+        "start": 2.78,
+        "end": 3.193
+      },
+      {
+        "word": "fifteen",
+        "start": 3.193,
+        "end": 3.705
+      },
+      {
+        "word": "tons",
+        "start": 3.705,
+        "end": 4.08
+      },
+      {
+        "word": "per",
+        "start": 4.08,
+        "end": 4.242
+      },
+      {
+        "word": "trip",
+        "start": 4.242,
+        "end": 4.93
+      },
+      {
+        "word": "With",
+        "start": 6.08,
+        "end": 6.255
+      },
+      {
+        "word": "twenty",
+        "start": 6.255,
+        "end": 6.555
+      },
+      {
+        "word": "tons",
+        "start": 6.555,
+        "end": 6.93
+      },
+      {
+        "word": "to",
+        "start": 6.93,
+        "end": 7.03
+      },
+      {
+        "word": "deliver",
+        "start": 7.03,
+        "end": 7.63
+      },
+      {
+        "word": "we",
+        "start": 7.73,
+        "end": 7.88
+      },
+      {
+        "word": "need",
+        "start": 7.88,
+        "end": 8.117
+      },
+      {
+        "word": "two",
+        "start": 8.117,
+        "end": 8.367
+      },
+      {
+        "word": "trips",
+        "start": 8.367,
+        "end": 9.03
+      },
+      {
+        "word": "each",
+        "start": 9.155,
+        "end": 9.38
+      },
+      {
+        "word": "taking",
+        "start": 9.38,
+        "end": 9.73
+      },
+      {
+        "word": "one",
+        "start": 9.73,
+        "end": 9.955
+      },
+      {
+        "word": "driving",
+        "start": 9.955,
+        "end": 10.455
+      },
+      {
+        "word": "day",
+        "start": 10.455,
+        "end": 11.13
+      },
+      {
+        "word": "The",
+        "start": 12.08,
+        "end": 12.218
+      },
+      {
+        "word": "estimated",
+        "start": 12.218,
+        "end": 12.867
+      },
+      {
+        "word": "total",
+        "start": 12.867,
+        "end": 13.28
+      },
+      {
+        "word": "is",
+        "start": 13.28,
+        "end": 13.393
+      },
+      {
+        "word": "about",
+        "start": 13.393,
+        "end": 13.693
+      },
+      {
+        "word": "twenty-two",
+        "start": 13.693,
+        "end": 14.242
+      },
+      {
+        "word": "thousand",
+        "start": 14.242,
+        "end": 15.055
+      },
+      {
+        "word": "eight",
+        "start": 15.193,
+        "end": 15.455
+      },
+      {
+        "word": "hundred",
+        "start": 15.455,
+        "end": 15.88
+      },
+      {
+        "word": "and",
+        "start": 15.88,
+        "end": 16.005
+      },
+      {
+        "word": "eighty-six",
+        "start": 16.005,
+        "end": 16.655
+      },
+      {
+        "word": "pesos",
+        "start": 16.655,
+        "end": 17.605
+      },
+      {
+        "word": "The",
+        "start": 18.08,
+        "end": 18.155
+      },
+      {
+        "word": "colored",
+        "start": 18.155,
+        "end": 18.505
+      },
+      {
+        "word": "bar",
+        "start": 18.505,
+        "end": 18.793
+      },
+      {
+        "word": "separates",
+        "start": 18.793,
+        "end": 19.293
+      },
+      {
+        "word": "fuel",
+        "start": 19.293,
+        "end": 19.855
+      },
+      {
+        "word": "crew",
+        "start": 19.968,
+        "end": 20.48
+      },
+      {
+        "word": "maintenance",
+        "start": 20.593,
+        "end": 21.13
+      },
+      {
+        "word": "and",
+        "start": 21.168,
+        "end": 21.28
+      },
+      {
+        "word": "road",
+        "start": 21.28,
+        "end": 21.643
+      },
+      {
+        "word": "fees",
+        "start": 21.643,
+        "end": 22.43
+      },
+      {
+        "word": "Using",
+        "start": 23.08,
+        "end": 23.43
+      },
+      {
+        "word": "contracted",
+        "start": 23.43,
+        "end": 24.055
+      },
+      {
+        "word": "corridors",
+        "start": 24.055,
+        "end": 24.58
+      },
+      {
+        "word": "alone",
+        "start": 24.58,
+        "end": 25.417
+      },
+      {
+        "word": "raises",
+        "start": 25.417,
+        "end": 25.905
+      },
+      {
+        "word": "the",
+        "start": 25.905,
+        "end": 26.042
+      },
+      {
+        "word": "route's",
+        "start": 26.042,
+        "end": 26.38
+      },
+      {
+        "word": "weight",
+        "start": 26.38,
+        "end": 26.655
+      },
+      {
+        "word": "per",
+        "start": 26.655,
+        "end": 26.842
+      },
+      {
+        "word": "ton",
+        "start": 26.842,
+        "end": 27.467
+      },
+      {
+        "word": "by",
+        "start": 27.467,
+        "end": 27.655
+      },
+      {
+        "word": "about",
+        "start": 27.655,
+        "end": 27.992
+      },
+      {
+        "word": "fifty-five",
+        "start": 27.992,
+        "end": 28.655
+      },
+      {
+        "word": "percent",
+        "start": 28.655,
+        "end": 29.555
+      },
+      {
+        "word": "The",
+        "start": 30.08,
+        "end": 30.155
+      },
+      {
+        "word": "table",
+        "start": 30.155,
+        "end": 30.53
+      },
+      {
+        "word": "below",
+        "start": 30.53,
+        "end": 30.992
+      },
+      {
+        "word": "breaks",
+        "start": 30.992,
+        "end": 31.33
+      },
+      {
+        "word": "down",
+        "start": 31.33,
+        "end": 31.567
+      },
+      {
+        "word": "the",
+        "start": 31.567,
+        "end": 31.668
+      },
+      {
+        "word": "cost",
+        "start": 31.668,
+        "end": 32.042
+      },
+      {
+        "word": "of",
+        "start": 32.042,
+        "end": 32.167
+      },
+      {
+        "word": "each",
+        "start": 32.167,
+        "end": 32.468
+      },
+      {
+        "word": "leg",
+        "start": 32.468,
+        "end": 33.13
+      }
+    ],
+    "start": 220
+  },
+  {
+    "id": 9,
+    "title": "Compare trucks and suppliers",
+    "duration": 35,
+    "captions": [
+      {
+        "start": 0.43,
+        "end": 2.217,
+        "text": "Could another truck do better?"
+      },
+      {
+        "start": 2.217,
+        "end": 5.82,
+        "text": "Turn on Recommend truck and generate the plan again."
+      },
+      {
+        "start": 8.08,
+        "end": 10.48,
+        "text": "ProVision compares all three trucks"
+      },
+      {
+        "start": 10.48,
+        "end": 13.37,
+        "text": "and ranks them by estimated order cost."
+      },
+      {
+        "start": 15.08,
+        "end": 18.192,
+        "text": "A trailer can carry the full load in one trip,"
+      },
+      {
+        "start": 18.192,
+        "end": 22.745,
+        "text": "bringing the estimate down to ₱15,200."
+      },
+      {
+        "start": 24.08,
+        "end": 27.32,
+        "text": "Select Use this truck to apply the recommendation."
+      },
+      {
+        "start": 29.08,
+        "end": 31.02,
+        "text": "Check the supplier tip, too."
+      },
+      {
+        "start": 31.03,
+        "end": 33.895,
+        "text": "Select Use it to switch to a cheaper source."
+      }
+    ],
+    "words": [
+      {
+        "word": "Could",
+        "start": 0.43,
+        "end": 0.542
+      },
+      {
+        "word": "another",
+        "start": 0.542,
+        "end": 0.917
+      },
+      {
+        "word": "truck",
+        "start": 0.917,
+        "end": 1.205
+      },
+      {
+        "word": "do",
+        "start": 1.205,
+        "end": 1.393
+      },
+      {
+        "word": "better",
+        "start": 1.393,
+        "end": 2.055
+      },
+      {
+        "word": "Turn",
+        "start": 2.217,
+        "end": 2.58
+      },
+      {
+        "word": "on",
+        "start": 2.58,
+        "end": 2.78
+      },
+      {
+        "word": "Recommend",
+        "start": 2.78,
+        "end": 3.342
+      },
+      {
+        "word": "truck",
+        "start": 3.342,
+        "end": 3.768
+      },
+      {
+        "word": "and",
+        "start": 3.768,
+        "end": 3.93
+      },
+      {
+        "word": "generate",
+        "start": 3.93,
+        "end": 4.418
+      },
+      {
+        "word": "the",
+        "start": 4.418,
+        "end": 4.505
+      },
+      {
+        "word": "plan",
+        "start": 4.505,
+        "end": 4.855
+      },
+      {
+        "word": "again",
+        "start": 4.855,
+        "end": 5.63
+      },
+      {
+        "word": "ProVision",
+        "start": 8.08,
+        "end": 8.63
+      },
+      {
+        "word": "compares",
+        "start": 8.63,
+        "end": 9.117
+      },
+      {
+        "word": "all",
+        "start": 9.117,
+        "end": 9.418
+      },
+      {
+        "word": "three",
+        "start": 9.418,
+        "end": 9.668
+      },
+      {
+        "word": "trucks",
+        "start": 9.668,
+        "end": 10.48
+      },
+      {
+        "word": "and",
+        "start": 10.48,
+        "end": 10.63
+      },
+      {
+        "word": "ranks",
+        "start": 10.63,
+        "end": 10.98
+      },
+      {
+        "word": "them",
+        "start": 10.98,
+        "end": 11.18
+      },
+      {
+        "word": "by",
+        "start": 11.18,
+        "end": 11.393
+      },
+      {
+        "word": "estimated",
+        "start": 11.393,
+        "end": 12.043
+      },
+      {
+        "word": "order",
+        "start": 12.043,
+        "end": 12.418
+      },
+      {
+        "word": "cost",
+        "start": 12.418,
+        "end": 13.18
+      },
+      {
+        "word": "A",
+        "start": 15.08,
+        "end": 15.168
+      },
+      {
+        "word": "trailer",
+        "start": 15.168,
+        "end": 15.68
+      },
+      {
+        "word": "can",
+        "start": 15.68,
+        "end": 15.867
+      },
+      {
+        "word": "carry",
+        "start": 15.867,
+        "end": 16.23
+      },
+      {
+        "word": "the",
+        "start": 16.23,
+        "end": 16.38
+      },
+      {
+        "word": "full",
+        "start": 16.38,
+        "end": 16.692
+      },
+      {
+        "word": "load",
+        "start": 16.692,
+        "end": 17.067
+      },
+      {
+        "word": "in",
+        "start": 17.067,
+        "end": 17.205
+      },
+      {
+        "word": "one",
+        "start": 17.205,
+        "end": 17.442
+      },
+      {
+        "word": "trip",
+        "start": 17.442,
+        "end": 18.055
+      },
+      {
+        "word": "bringing",
+        "start": 18.192,
+        "end": 18.543
+      },
+      {
+        "word": "the",
+        "start": 18.543,
+        "end": 18.692
+      },
+      {
+        "word": "estimate",
+        "start": 18.692,
+        "end": 19.18
+      },
+      {
+        "word": "down",
+        "start": 19.18,
+        "end": 19.53
+      },
+      {
+        "word": "to",
+        "start": 19.53,
+        "end": 19.668
+      },
+      {
+        "word": "fifteen",
+        "start": 19.668,
+        "end": 20.218
+      },
+      {
+        "word": "thousand",
+        "start": 20.218,
+        "end": 20.93
+      },
+      {
+        "word": "two",
+        "start": 21.043,
+        "end": 21.255
+      },
+      {
+        "word": "hundred",
+        "start": 21.255,
+        "end": 21.58
+      },
+      {
+        "word": "pesos",
+        "start": 21.58,
+        "end": 22.555
+      },
+      {
+        "word": "Select",
+        "start": 24.08,
+        "end": 24.492
+      },
+      {
+        "word": "Use",
+        "start": 24.492,
+        "end": 24.755
+      },
+      {
+        "word": "this",
+        "start": 24.755,
+        "end": 24.968
+      },
+      {
+        "word": "truck",
+        "start": 24.968,
+        "end": 25.33
+      },
+      {
+        "word": "to",
+        "start": 25.33,
+        "end": 25.48
+      },
+      {
+        "word": "apply",
+        "start": 25.48,
+        "end": 25.867
+      },
+      {
+        "word": "the",
+        "start": 25.867,
+        "end": 25.955
+      },
+      {
+        "word": "recommendation",
+        "start": 25.955,
+        "end": 27.13
+      },
+      {
+        "word": "Check",
+        "start": 29.08,
+        "end": 29.305
+      },
+      {
+        "word": "the",
+        "start": 29.305,
+        "end": 29.405
+      },
+      {
+        "word": "supplier",
+        "start": 29.405,
+        "end": 29.93
+      },
+      {
+        "word": "tip",
+        "start": 29.93,
+        "end": 30.18
+      },
+      {
+        "word": "too",
+        "start": 30.242,
+        "end": 30.83
+      },
+      {
+        "word": "Select",
+        "start": 31.03,
+        "end": 31.492
+      },
+      {
+        "word": "Use",
+        "start": 31.492,
+        "end": 31.767
+      },
+      {
+        "word": "it",
+        "start": 31.767,
+        "end": 31.855
+      },
+      {
+        "word": "to",
+        "start": 31.855,
+        "end": 31.992
+      },
+      {
+        "word": "switch",
+        "start": 31.992,
+        "end": 32.33
+      },
+      {
+        "word": "to",
+        "start": 32.33,
+        "end": 32.43
+      },
+      {
+        "word": "a",
+        "start": 32.43,
+        "end": 32.542
+      },
+      {
+        "word": "cheaper",
+        "start": 32.542,
+        "end": 32.942
+      },
+      {
+        "word": "source",
+        "start": 32.942,
+        "end": 33.705
+      }
+    ],
+    "start": 255
+  },
+  {
+    "id": 10,
+    "title": "Change the rates",
+    "duration": 45,
+    "captions": [
+      {
+        "start": 0.43,
+        "end": 3.295,
+        "text": "Let's return to our original 10-wheeler."
+      },
+      {
+        "start": 4.08,
+        "end": 7.567,
+        "text": "Under Trucks, we can edit capacity and maintenance."
+      },
+      {
+        "start": 7.567,
+        "end": 11.595,
+        "text": "Correct any invalid value to enable Generate plan."
+      },
+      {
+        "start": 12.08,
+        "end": 14.98,
+        "text": "Crew pay covers wages and allowances."
+      },
+      {
+        "start": 14.98,
+        "end": 17.645,
+        "text": "Maintenance compares rates per kilometer."
+      },
+      {
+        "start": 18.08,
+        "end": 20.255,
+        "text": "Now open Tolls and fees."
+      },
+      {
+        "start": 20.255,
+        "end": 23.03,
+        "text": "Filter for Tagum and raise the 10-wheeler fee"
+      },
+      {
+        "start": 23.03,
+        "end": 25.045,
+        "text": "on the corridor to Butuan."
+      },
+      {
+        "start": 26.08,
+        "end": 27.567,
+        "text": "Generate the plan again."
+      },
+      {
+        "start": 27.567,
+        "end": 29.095,
+        "text": "Watch what happens."
+      },
+      {
+        "start": 31.905,
+        "end": 35.955,
+        "text": "The truck now goes through Valencia and Cagayan de Oro."
+      },
+      {
+        "start": 35.955,
+        "end": 38.992,
+        "text": "It travels 465 kilometers"
+      },
+      {
+        "start": 38.992,
+        "end": 41.52,
+        "text": "to avoid that expensive corridor."
+      },
+      {
+        "start": 41.7,
+        "end": 44.69,
+        "text": "Reset tables restores the starting rates."
+      }
+    ],
+    "words": [
+      {
+        "word": "Let's",
+        "start": 0.43,
+        "end": 0.68
+      },
+      {
+        "word": "return",
+        "start": 0.68,
+        "end": 1.255
+      },
+      {
+        "word": "to",
+        "start": 1.255,
+        "end": 1.405
+      },
+      {
+        "word": "our",
+        "start": 1.405,
+        "end": 1.605
+      },
+      {
+        "word": "original",
+        "start": 1.605,
+        "end": 2.118
+      },
+      {
+        "word": "ten-wheeler",
+        "start": 2.118,
+        "end": 3.105
+      },
+      {
+        "word": "Under",
+        "start": 4.08,
+        "end": 4.343
+      },
+      {
+        "word": "Trucks",
+        "start": 4.343,
+        "end": 4.93
+      },
+      {
+        "word": "we",
+        "start": 5.005,
+        "end": 5.155
+      },
+      {
+        "word": "can",
+        "start": 5.155,
+        "end": 5.343
+      },
+      {
+        "word": "edit",
+        "start": 5.343,
+        "end": 5.655
+      },
+      {
+        "word": "capacity",
+        "start": 5.655,
+        "end": 6.355
+      },
+      {
+        "word": "and",
+        "start": 6.355,
+        "end": 6.48
+      },
+      {
+        "word": "maintenance",
+        "start": 6.48,
+        "end": 7.43
+      },
+      {
+        "word": "Correct",
+        "start": 7.567,
+        "end": 7.992
+      },
+      {
+        "word": "any",
+        "start": 7.992,
+        "end": 8.367
+      },
+      {
+        "word": "invalid",
+        "start": 8.367,
+        "end": 8.967
+      },
+      {
+        "word": "value",
+        "start": 8.967,
+        "end": 9.455
+      },
+      {
+        "word": "to",
+        "start": 9.455,
+        "end": 9.605
+      },
+      {
+        "word": "enable",
+        "start": 9.605,
+        "end": 10.092
+      },
+      {
+        "word": "Generate",
+        "start": 10.092,
+        "end": 10.617
+      },
+      {
+        "word": "plan",
+        "start": 10.617,
+        "end": 11.405
+      },
+      {
+        "word": "Crew",
+        "start": 12.08,
+        "end": 12.318
+      },
+      {
+        "word": "pay",
+        "start": 12.318,
+        "end": 12.718
+      },
+      {
+        "word": "covers",
+        "start": 12.718,
+        "end": 13.143
+      },
+      {
+        "word": "wages",
+        "start": 13.143,
+        "end": 13.655
+      },
+      {
+        "word": "and",
+        "start": 13.655,
+        "end": 13.78
+      },
+      {
+        "word": "allowances",
+        "start": 13.78,
+        "end": 14.83
+      },
+      {
+        "word": "Maintenance",
+        "start": 14.98,
+        "end": 15.53
+      },
+      {
+        "word": "compares",
+        "start": 15.53,
+        "end": 16.017
+      },
+      {
+        "word": "rates",
+        "start": 16.017,
+        "end": 16.38
+      },
+      {
+        "word": "per",
+        "start": 16.38,
+        "end": 16.53
+      },
+      {
+        "word": "kilometer",
+        "start": 16.53,
+        "end": 17.455
+      },
+      {
+        "word": "Now",
+        "start": 18.08,
+        "end": 18.342
+      },
+      {
+        "word": "open",
+        "start": 18.342,
+        "end": 18.692
+      },
+      {
+        "word": "Tolls",
+        "start": 18.692,
+        "end": 19.142
+      },
+      {
+        "word": "and",
+        "start": 19.142,
+        "end": 19.28
+      },
+      {
+        "word": "fees",
+        "start": 19.28,
+        "end": 20.105
+      },
+      {
+        "word": "Filter",
+        "start": 20.255,
+        "end": 20.68
+      },
+      {
+        "word": "for",
+        "start": 20.68,
+        "end": 20.842
+      },
+      {
+        "word": "Tagum",
+        "start": 20.842,
+        "end": 21.405
+      },
+      {
+        "word": "and",
+        "start": 21.405,
+        "end": 21.542
+      },
+      {
+        "word": "raise",
+        "start": 21.542,
+        "end": 21.93
+      },
+      {
+        "word": "the",
+        "start": 21.93,
+        "end": 22.067
+      },
+      {
+        "word": "ten-wheeler",
+        "start": 22.067,
+        "end": 22.68
+      },
+      {
+        "word": "fee",
+        "start": 22.68,
+        "end": 23.03
+      },
+      {
+        "word": "on",
+        "start": 23.03,
+        "end": 23.142
+      },
+      {
+        "word": "the",
+        "start": 23.142,
+        "end": 23.242
+      },
+      {
+        "word": "corridor",
+        "start": 23.242,
+        "end": 23.73
+      },
+      {
+        "word": "to",
+        "start": 23.73,
+        "end": 23.855
+      },
+      {
+        "word": "Butuan",
+        "start": 23.855,
+        "end": 24.855
+      },
+      {
+        "word": "Generate",
+        "start": 26.08,
+        "end": 26.492
+      },
+      {
+        "word": "the",
+        "start": 26.492,
+        "end": 26.58
+      },
+      {
+        "word": "plan",
+        "start": 26.58,
+        "end": 26.905
+      },
+      {
+        "word": "again",
+        "start": 26.905,
+        "end": 27.43
+      },
+      {
+        "word": "Watch",
+        "start": 27.567,
+        "end": 27.88
+      },
+      {
+        "word": "what",
+        "start": 27.88,
+        "end": 28.055
+      },
+      {
+        "word": "happens",
+        "start": 28.055,
+        "end": 28.905
+      },
+      {
+        "word": "The",
+        "start": 31.905,
+        "end": 32.017
+      },
+      {
+        "word": "truck",
+        "start": 32.017,
+        "end": 32.305
+      },
+      {
+        "word": "now",
+        "start": 32.305,
+        "end": 32.617
+      },
+      {
+        "word": "goes",
+        "start": 32.617,
+        "end": 32.98
+      },
+      {
+        "word": "through",
+        "start": 32.98,
+        "end": 33.18
+      },
+      {
+        "word": "Valencia",
+        "start": 33.18,
+        "end": 34.117
+      },
+      {
+        "word": "and",
+        "start": 34.117,
+        "end": 34.267
+      },
+      {
+        "word": "Cagayan",
+        "start": 34.267,
+        "end": 34.88
+      },
+      {
+        "word": "de Oro",
+        "start": 34.88,
+        "end": 35.805
+      },
+      {
+        "word": "It",
+        "start": 35.955,
+        "end": 36.105
+      },
+      {
+        "word": "travels",
+        "start": 36.105,
+        "end": 36.605
+      },
+      {
+        "word": "four",
+        "start": 36.605,
+        "end": 36.943
+      },
+      {
+        "word": "hundred",
+        "start": 36.943,
+        "end": 37.38
+      },
+      {
+        "word": "and",
+        "start": 37.38,
+        "end": 37.53
+      },
+      {
+        "word": "sixty-five",
+        "start": 37.53,
+        "end": 38.23
+      },
+      {
+        "word": "kilometers",
+        "start": 38.23,
+        "end": 38.992
+      },
+      {
+        "word": "to",
+        "start": 38.992,
+        "end": 39.155
+      },
+      {
+        "word": "avoid",
+        "start": 39.155,
+        "end": 39.58
+      },
+      {
+        "word": "that",
+        "start": 39.58,
+        "end": 39.805
+      },
+      {
+        "word": "expensive",
+        "start": 39.805,
+        "end": 40.468
+      },
+      {
+        "word": "corridor",
+        "start": 40.468,
+        "end": 41.33
+      },
+      {
+        "word": "Reset",
+        "start": 41.7,
+        "end": 42.088
+      },
+      {
+        "word": "tables",
+        "start": 42.088,
+        "end": 42.725
+      },
+      {
+        "word": "restores",
+        "start": 42.725,
+        "end": 43.263
+      },
+      {
+        "word": "the",
+        "start": 43.263,
+        "end": 43.35
+      },
+      {
+        "word": "starting",
+        "start": 43.35,
+        "end": 43.8
+      },
+      {
+        "word": "rates",
+        "start": 43.8,
+        "end": 44.5
+      }
+    ],
+    "start": 290
+  },
+  {
+    "id": 11,
+    "title": "Project site delivery",
+    "duration": 20,
+    "captions": [
+      {
+        "start": 0.43,
+        "end": 2.992,
+        "text": "Now let's deliver to a construction site."
+      },
+      {
+        "start": 2.992,
+        "end": 7.145,
+        "text": "Keep Davao as the supplier and select Valencia Depot."
+      },
+      {
+        "start": 8.08,
+        "end": 11.055,
+        "text": "Choose Project site, then Surigao Project Site."
+      },
+      {
+        "start": 11.055,
+        "end": 12.67,
+        "text": "Generate the plan."
+      },
+      {
+        "start": 14.08,
+        "end": 16.755,
+        "text": "ProVision routes the truck to the depot first,"
+      },
+      {
+        "start": 16.755,
+        "end": 18.295,
+        "text": "then on to the site."
+      }
+    ],
+    "words": [
+      {
+        "word": "Now",
+        "start": 0.43,
+        "end": 0.655
+      },
+      {
+        "word": "let's",
+        "start": 0.655,
+        "end": 0.93
+      },
+      {
+        "word": "deliver",
+        "start": 0.93,
+        "end": 1.405
+      },
+      {
+        "word": "to",
+        "start": 1.405,
+        "end": 1.518
+      },
+      {
+        "word": "a",
+        "start": 1.518,
+        "end": 1.58
+      },
+      {
+        "word": "construction",
+        "start": 1.58,
+        "end": 2.242
+      },
+      {
+        "word": "site",
+        "start": 2.242,
+        "end": 2.855
+      },
+      {
+        "word": "Keep",
+        "start": 2.992,
+        "end": 3.28
+      },
+      {
+        "word": "Davao",
+        "start": 3.28,
+        "end": 3.942
+      },
+      {
+        "word": "as",
+        "start": 3.942,
+        "end": 4.105
+      },
+      {
+        "word": "the",
+        "start": 4.105,
+        "end": 4.243
+      },
+      {
+        "word": "supplier",
+        "start": 4.243,
+        "end": 4.905
+      },
+      {
+        "word": "and",
+        "start": 4.905,
+        "end": 5.043
+      },
+      {
+        "word": "select",
+        "start": 5.043,
+        "end": 5.48
+      },
+      {
+        "word": "Valencia",
+        "start": 5.48,
+        "end": 6.093
+      },
+      {
+        "word": "Depot",
+        "start": 6.093,
+        "end": 6.955
+      },
+      {
+        "word": "Choose",
+        "start": 8.08,
+        "end": 8.355
+      },
+      {
+        "word": "Project",
+        "start": 8.355,
+        "end": 8.83
+      },
+      {
+        "word": "site",
+        "start": 8.83,
+        "end": 9.13
+      },
+      {
+        "word": "then",
+        "start": 9.205,
+        "end": 9.418
+      },
+      {
+        "word": "Surigao",
+        "start": 9.418,
+        "end": 9.855
+      },
+      {
+        "word": "Project",
+        "start": 9.855,
+        "end": 10.367
+      },
+      {
+        "word": "Site",
+        "start": 10.367,
+        "end": 10.905
+      },
+      {
+        "word": "Generate",
+        "start": 11.055,
+        "end": 11.58
+      },
+      {
+        "word": "the",
+        "start": 11.58,
+        "end": 11.692
+      },
+      {
+        "word": "plan",
+        "start": 11.692,
+        "end": 12.48
+      },
+      {
+        "word": "ProVision",
+        "start": 14.08,
+        "end": 14.643
+      },
+      {
+        "word": "routes",
+        "start": 14.643,
+        "end": 14.955
+      },
+      {
+        "word": "the",
+        "start": 14.955,
+        "end": 15.068
+      },
+      {
+        "word": "truck",
+        "start": 15.068,
+        "end": 15.355
+      },
+      {
+        "word": "to",
+        "start": 15.355,
+        "end": 15.443
+      },
+      {
+        "word": "the",
+        "start": 15.443,
+        "end": 15.53
+      },
+      {
+        "word": "depot",
+        "start": 15.53,
+        "end": 15.955
+      },
+      {
+        "word": "first",
+        "start": 15.955,
+        "end": 16.63
+      },
+      {
+        "word": "then",
+        "start": 16.755,
+        "end": 16.98
+      },
+      {
+        "word": "on",
+        "start": 16.98,
+        "end": 17.23
+      },
+      {
+        "word": "to",
+        "start": 17.23,
+        "end": 17.318
+      },
+      {
+        "word": "the",
+        "start": 17.318,
+        "end": 17.455
+      },
+      {
+        "word": "site",
+        "start": 17.455,
+        "end": 18.105
+      }
+    ],
+    "start": 335
+  },
+  {
+    "id": 12,
+    "title": "Kruskal and union-find",
+    "duration": 45,
+    "captions": [
+      {
+        "start": 0.43,
+        "end": 2.78,
+        "text": "What if we need to connect every facility"
+      },
+      {
+        "start": 2.78,
+        "end": 4.945,
+        "text": "at the lowest combined cost?"
+      },
+      {
+        "start": 6.08,
+        "end": 9.845,
+        "text": "Switch to Contracted network and open Network plan."
+      },
+      {
+        "start": 11.08,
+        "end": 13.543,
+        "text": "Press Play to watch Kruskal's algorithm"
+      },
+      {
+        "start": 13.543,
+        "end": 17.095,
+        "text": "consider the corridors from lowest to highest weight."
+      },
+      {
+        "start": 18.08,
+        "end": 21.517,
+        "text": "A structure called union-find tracks connected groups."
+      },
+      {
+        "start": 21.517,
+        "end": 23.77,
+        "text": "Each hub starts in its own group."
+      },
+      {
+        "start": 25.08,
+        "end": 28.205,
+        "text": "When a corridor links two groups, we merge them."
+      },
+      {
+        "start": 28.205,
+        "end": 31.13,
+        "text": "If both ends already belong to the same group,"
+      },
+      {
+        "start": 31.13,
+        "end": 34.495,
+        "text": "the corridor would form a cycle, so we skip it."
+      },
+      {
+        "start": 35.805,
+        "end": 39.17,
+        "text": "Press Stop and move the slider to review each step."
+      },
+      {
+        "start": 39.35,
+        "end": 41.4,
+        "text": "The final minimum spanning tree"
+      },
+      {
+        "start": 41.4,
+        "end": 44.69,
+        "text": "connects fifteen hubs with fourteen corridors."
+      }
+    ],
+    "words": [
+      {
+        "word": "What",
+        "start": 0.43,
+        "end": 0.58
+      },
+      {
+        "word": "if",
+        "start": 0.58,
+        "end": 0.73
+      },
+      {
+        "word": "we",
+        "start": 0.73,
+        "end": 0.88
+      },
+      {
+        "word": "need",
+        "start": 0.88,
+        "end": 1.08
+      },
+      {
+        "word": "to",
+        "start": 1.08,
+        "end": 1.205
+      },
+      {
+        "word": "connect",
+        "start": 1.205,
+        "end": 1.805
+      },
+      {
+        "word": "every",
+        "start": 1.805,
+        "end": 2.155
+      },
+      {
+        "word": "facility",
+        "start": 2.155,
+        "end": 2.78
+      },
+      {
+        "word": "at",
+        "start": 2.78,
+        "end": 2.88
+      },
+      {
+        "word": "the",
+        "start": 2.88,
+        "end": 3.018
+      },
+      {
+        "word": "lowest",
+        "start": 3.018,
+        "end": 3.455
+      },
+      {
+        "word": "combined",
+        "start": 3.455,
+        "end": 3.993
+      },
+      {
+        "word": "cost",
+        "start": 3.993,
+        "end": 4.755
+      },
+      {
+        "word": "Switch",
+        "start": 6.08,
+        "end": 6.405
+      },
+      {
+        "word": "to",
+        "start": 6.405,
+        "end": 6.53
+      },
+      {
+        "word": "Contracted",
+        "start": 6.53,
+        "end": 7.18
+      },
+      {
+        "word": "network",
+        "start": 7.18,
+        "end": 7.955
+      },
+      {
+        "word": "and",
+        "start": 7.955,
+        "end": 8.143
+      },
+      {
+        "word": "open",
+        "start": 8.143,
+        "end": 8.505
+      },
+      {
+        "word": "Network",
+        "start": 8.505,
+        "end": 8.905
+      },
+      {
+        "word": "plan",
+        "start": 8.905,
+        "end": 9.655
+      },
+      {
+        "word": "Press",
+        "start": 11.08,
+        "end": 11.355
+      },
+      {
+        "word": "Play",
+        "start": 11.355,
+        "end": 11.655
+      },
+      {
+        "word": "to",
+        "start": 11.655,
+        "end": 11.793
+      },
+      {
+        "word": "watch",
+        "start": 11.793,
+        "end": 12.13
+      },
+      {
+        "word": "Kruskal's",
+        "start": 12.13,
+        "end": 12.643
+      },
+      {
+        "word": "algorithm",
+        "start": 12.643,
+        "end": 13.543
+      },
+      {
+        "word": "consider",
+        "start": 13.543,
+        "end": 13.955
+      },
+      {
+        "word": "the",
+        "start": 13.955,
+        "end": 14.093
+      },
+      {
+        "word": "corridors",
+        "start": 14.093,
+        "end": 14.655
+      },
+      {
+        "word": "from",
+        "start": 14.655,
+        "end": 14.867
+      },
+      {
+        "word": "lowest",
+        "start": 14.867,
+        "end": 15.605
+      },
+      {
+        "word": "to",
+        "start": 15.605,
+        "end": 15.768
+      },
+      {
+        "word": "highest",
+        "start": 15.768,
+        "end": 16.218
+      },
+      {
+        "word": "weight",
+        "start": 16.218,
+        "end": 16.905
+      },
+      {
+        "word": "A",
+        "start": 18.08,
+        "end": 18.155
+      },
+      {
+        "word": "structure",
+        "start": 18.155,
+        "end": 18.655
+      },
+      {
+        "word": "called",
+        "start": 18.655,
+        "end": 18.992
+      },
+      {
+        "word": "union-find",
+        "start": 18.992,
+        "end": 19.742
+      },
+      {
+        "word": "tracks",
+        "start": 19.742,
+        "end": 20.155
+      },
+      {
+        "word": "connected",
+        "start": 20.155,
+        "end": 20.655
+      },
+      {
+        "word": "groups",
+        "start": 20.655,
+        "end": 21.38
+      },
+      {
+        "word": "Each",
+        "start": 21.517,
+        "end": 21.805
+      },
+      {
+        "word": "hub",
+        "start": 21.805,
+        "end": 22.08
+      },
+      {
+        "word": "starts",
+        "start": 22.08,
+        "end": 22.442
+      },
+      {
+        "word": "in",
+        "start": 22.442,
+        "end": 22.517
+      },
+      {
+        "word": "its",
+        "start": 22.517,
+        "end": 22.68
+      },
+      {
+        "word": "own",
+        "start": 22.68,
+        "end": 22.93
+      },
+      {
+        "word": "group",
+        "start": 22.93,
+        "end": 23.58
+      },
+      {
+        "word": "When",
+        "start": 25.08,
+        "end": 25.192
+      },
+      {
+        "word": "a",
+        "start": 25.192,
+        "end": 25.293
+      },
+      {
+        "word": "corridor",
+        "start": 25.293,
+        "end": 25.805
+      },
+      {
+        "word": "links",
+        "start": 25.805,
+        "end": 26.143
+      },
+      {
+        "word": "two",
+        "start": 26.143,
+        "end": 26.393
+      },
+      {
+        "word": "groups",
+        "start": 26.393,
+        "end": 26.83
+      },
+      {
+        "word": "we",
+        "start": 26.88,
+        "end": 27.043
+      },
+      {
+        "word": "merge",
+        "start": 27.043,
+        "end": 27.43
+      },
+      {
+        "word": "them",
+        "start": 27.43,
+        "end": 28.08
+      },
+      {
+        "word": "If",
+        "start": 28.205,
+        "end": 28.418
+      },
+      {
+        "word": "both",
+        "start": 28.418,
+        "end": 28.793
+      },
+      {
+        "word": "ends",
+        "start": 28.793,
+        "end": 29.117
+      },
+      {
+        "word": "already",
+        "start": 29.117,
+        "end": 29.505
+      },
+      {
+        "word": "belong",
+        "start": 29.505,
+        "end": 29.955
+      },
+      {
+        "word": "to",
+        "start": 29.955,
+        "end": 30.043
+      },
+      {
+        "word": "the",
+        "start": 30.043,
+        "end": 30.168
+      },
+      {
+        "word": "same",
+        "start": 30.168,
+        "end": 30.505
+      },
+      {
+        "word": "group",
+        "start": 30.505,
+        "end": 31.03
+      },
+      {
+        "word": "the",
+        "start": 31.13,
+        "end": 31.267
+      },
+      {
+        "word": "corridor",
+        "start": 31.267,
+        "end": 31.78
+      },
+      {
+        "word": "would",
+        "start": 31.78,
+        "end": 31.968
+      },
+      {
+        "word": "form",
+        "start": 31.968,
+        "end": 32.242
+      },
+      {
+        "word": "a",
+        "start": 32.242,
+        "end": 32.355
+      },
+      {
+        "word": "cycle",
+        "start": 32.355,
+        "end": 33.005
+      },
+      {
+        "word": "so",
+        "start": 33.117,
+        "end": 33.305
+      },
+      {
+        "word": "we",
+        "start": 33.305,
+        "end": 33.468
+      },
+      {
+        "word": "skip",
+        "start": 33.468,
+        "end": 33.83
+      },
+      {
+        "word": "it",
+        "start": 33.83,
+        "end": 34.305
+      },
+      {
+        "word": "Press",
+        "start": 35.805,
+        "end": 36.03
+      },
+      {
+        "word": "Stop",
+        "start": 36.03,
+        "end": 36.592
+      },
+      {
+        "word": "and",
+        "start": 36.592,
+        "end": 36.73
+      },
+      {
+        "word": "move",
+        "start": 36.73,
+        "end": 36.992
+      },
+      {
+        "word": "the",
+        "start": 36.992,
+        "end": 37.117
+      },
+      {
+        "word": "slider",
+        "start": 37.117,
+        "end": 37.58
+      },
+      {
+        "word": "to",
+        "start": 37.58,
+        "end": 37.705
+      },
+      {
+        "word": "review",
+        "start": 37.705,
+        "end": 38.092
+      },
+      {
+        "word": "each",
+        "start": 38.092,
+        "end": 38.342
+      },
+      {
+        "word": "step",
+        "start": 38.342,
+        "end": 38.98
+      },
+      {
+        "word": "The",
+        "start": 39.35,
+        "end": 39.462
+      },
+      {
+        "word": "final",
+        "start": 39.462,
+        "end": 39.85
+      },
+      {
+        "word": "minimum",
+        "start": 39.85,
+        "end": 40.237
+      },
+      {
+        "word": "spanning",
+        "start": 40.237,
+        "end": 40.712
+      },
+      {
+        "word": "tree",
+        "start": 40.712,
+        "end": 41.4
+      },
+      {
+        "word": "connects",
+        "start": 41.4,
+        "end": 41.862
+      },
+      {
+        "word": "fifteen",
+        "start": 41.862,
+        "end": 42.388
+      },
+      {
+        "word": "hubs",
+        "start": 42.388,
+        "end": 42.812
+      },
+      {
+        "word": "with",
+        "start": 42.812,
+        "end": 42.987
+      },
+      {
+        "word": "fourteen",
+        "start": 42.987,
+        "end": 43.538
+      },
+      {
+        "word": "corridors",
+        "start": 43.538,
+        "end": 44.5
+      }
+    ],
+    "start": 355
+  },
+  {
+    "id": 13,
+    "title": "Hash table",
+    "duration": 35,
+    "captions": [
+      {
+        "start": 0.43,
+        "end": 3.417,
+        "text": "Remember our search for Davao Main Supply?"
+      },
+      {
+        "start": 3.417,
+        "end": 6.845,
+        "text": "Open Under the hood to see the hash table behind it."
+      },
+      {
+        "start": 8.08,
+        "end": 10.293,
+        "text": "A hash function converts each name"
+      },
+      {
+        "start": 10.293,
+        "end": 11.895,
+        "text": "into a bucket number."
+      },
+      {
+        "start": 13.08,
+        "end": 16.367,
+        "text": "Davao Main Supply and General Santos Supply Yard"
+      },
+      {
+        "start": 16.367,
+        "end": 18.267,
+        "text": "both land in bucket 8."
+      },
+      {
+        "start": 18.267,
+        "end": 19.745,
+        "text": "That's a collision."
+      },
+      {
+        "start": 21.08,
+        "end": 23.992,
+        "text": "ProVision handles it through separate chaining."
+      },
+      {
+        "start": 23.992,
+        "end": 26.867,
+        "text": "A linked list connects the entries in that bucket,"
+      },
+      {
+        "start": 26.867,
+        "end": 30.27,
+        "text": "so we can check each name until we find a match."
+      },
+      {
+        "start": 31.08,
+        "end": 34.095,
+        "text": "The chart shows how many keys each bucket holds."
+      }
+    ],
+    "words": [
+      {
+        "word": "Remember",
+        "start": 0.43,
+        "end": 0.843
+      },
+      {
+        "word": "our",
+        "start": 0.843,
+        "end": 1.005
+      },
+      {
+        "word": "search",
+        "start": 1.005,
+        "end": 1.355
+      },
+      {
+        "word": "for",
+        "start": 1.355,
+        "end": 1.567
+      },
+      {
+        "word": "Davao",
+        "start": 1.567,
+        "end": 2.093
+      },
+      {
+        "word": "Main",
+        "start": 2.093,
+        "end": 2.43
+      },
+      {
+        "word": "Supply",
+        "start": 2.43,
+        "end": 3.23
+      },
+      {
+        "word": "Open",
+        "start": 3.417,
+        "end": 3.805
+      },
+      {
+        "word": "Under",
+        "start": 3.805,
+        "end": 4.018
+      },
+      {
+        "word": "the",
+        "start": 4.018,
+        "end": 4.117
+      },
+      {
+        "word": "hood",
+        "start": 4.117,
+        "end": 4.455
+      },
+      {
+        "word": "to",
+        "start": 4.455,
+        "end": 4.58
+      },
+      {
+        "word": "see",
+        "start": 4.58,
+        "end": 4.78
+      },
+      {
+        "word": "the",
+        "start": 4.78,
+        "end": 4.893
+      },
+      {
+        "word": "hash",
+        "start": 4.893,
+        "end": 5.292
+      },
+      {
+        "word": "table",
+        "start": 5.292,
+        "end": 5.705
+      },
+      {
+        "word": "behind",
+        "start": 5.705,
+        "end": 6.18
+      },
+      {
+        "word": "it",
+        "start": 6.18,
+        "end": 6.655
+      },
+      {
+        "word": "A",
+        "start": 8.08,
+        "end": 8.155
+      },
+      {
+        "word": "hash",
+        "start": 8.155,
+        "end": 8.505
+      },
+      {
+        "word": "function",
+        "start": 8.505,
+        "end": 9.018
+      },
+      {
+        "word": "converts",
+        "start": 9.018,
+        "end": 9.617
+      },
+      {
+        "word": "each",
+        "start": 9.617,
+        "end": 9.905
+      },
+      {
+        "word": "name",
+        "start": 9.905,
+        "end": 10.293
+      },
+      {
+        "word": "into",
+        "start": 10.293,
+        "end": 10.53
+      },
+      {
+        "word": "a",
+        "start": 10.53,
+        "end": 10.63
+      },
+      {
+        "word": "bucket",
+        "start": 10.63,
+        "end": 11.005
+      },
+      {
+        "word": "number",
+        "start": 11.005,
+        "end": 11.705
+      },
+      {
+        "word": "Davao",
+        "start": 13.08,
+        "end": 13.492
+      },
+      {
+        "word": "Main",
+        "start": 13.492,
+        "end": 13.83
+      },
+      {
+        "word": "Supply",
+        "start": 13.83,
+        "end": 14.405
+      },
+      {
+        "word": "and",
+        "start": 14.405,
+        "end": 14.53
+      },
+      {
+        "word": "General Santos",
+        "start": 14.53,
+        "end": 15.405
+      },
+      {
+        "word": "Supply",
+        "start": 15.405,
+        "end": 16.03
+      },
+      {
+        "word": "Yard",
+        "start": 16.03,
+        "end": 16.367
+      },
+      {
+        "word": "both",
+        "start": 16.367,
+        "end": 16.718
+      },
+      {
+        "word": "land",
+        "start": 16.718,
+        "end": 17.067
+      },
+      {
+        "word": "in",
+        "start": 17.067,
+        "end": 17.205
+      },
+      {
+        "word": "bucket",
+        "start": 17.205,
+        "end": 17.53
+      },
+      {
+        "word": "eight",
+        "start": 17.53,
+        "end": 18.13
+      },
+      {
+        "word": "That's",
+        "start": 18.267,
+        "end": 18.567
+      },
+      {
+        "word": "a",
+        "start": 18.567,
+        "end": 18.655
+      },
+      {
+        "word": "collision",
+        "start": 18.655,
+        "end": 19.555
+      },
+      {
+        "word": "ProVision",
+        "start": 21.08,
+        "end": 21.642
+      },
+      {
+        "word": "handles",
+        "start": 21.642,
+        "end": 22.13
+      },
+      {
+        "word": "it",
+        "start": 22.13,
+        "end": 22.293
+      },
+      {
+        "word": "through",
+        "start": 22.293,
+        "end": 22.555
+      },
+      {
+        "word": "separate",
+        "start": 22.555,
+        "end": 23.017
+      },
+      {
+        "word": "chaining",
+        "start": 23.017,
+        "end": 23.855
+      },
+      {
+        "word": "A",
+        "start": 23.992,
+        "end": 24.105
+      },
+      {
+        "word": "linked",
+        "start": 24.105,
+        "end": 24.405
+      },
+      {
+        "word": "list",
+        "start": 24.405,
+        "end": 24.68
+      },
+      {
+        "word": "connects",
+        "start": 24.68,
+        "end": 25.08
+      },
+      {
+        "word": "the",
+        "start": 25.08,
+        "end": 25.242
+      },
+      {
+        "word": "entries",
+        "start": 25.242,
+        "end": 25.78
+      },
+      {
+        "word": "in",
+        "start": 25.78,
+        "end": 25.88
+      },
+      {
+        "word": "that",
+        "start": 25.88,
+        "end": 26.13
+      },
+      {
+        "word": "bucket",
+        "start": 26.13,
+        "end": 26.755
+      },
+      {
+        "word": "so",
+        "start": 26.867,
+        "end": 27.055
+      },
+      {
+        "word": "we",
+        "start": 27.055,
+        "end": 27.205
+      },
+      {
+        "word": "can",
+        "start": 27.205,
+        "end": 27.43
+      },
+      {
+        "word": "check",
+        "start": 27.43,
+        "end": 27.792
+      },
+      {
+        "word": "each",
+        "start": 27.792,
+        "end": 28.117
+      },
+      {
+        "word": "name",
+        "start": 28.117,
+        "end": 28.517
+      },
+      {
+        "word": "until",
+        "start": 28.517,
+        "end": 28.805
+      },
+      {
+        "word": "we",
+        "start": 28.805,
+        "end": 28.968
+      },
+      {
+        "word": "find",
+        "start": 28.968,
+        "end": 29.267
+      },
+      {
+        "word": "a",
+        "start": 29.267,
+        "end": 29.355
+      },
+      {
+        "word": "match",
+        "start": 29.355,
+        "end": 30.08
+      },
+      {
+        "word": "The",
+        "start": 31.08,
+        "end": 31.155
+      },
+      {
+        "word": "chart",
+        "start": 31.155,
+        "end": 31.455
+      },
+      {
+        "word": "shows",
+        "start": 31.455,
+        "end": 31.73
+      },
+      {
+        "word": "how",
+        "start": 31.73,
+        "end": 31.905
+      },
+      {
+        "word": "many",
+        "start": 31.905,
+        "end": 32.142
+      },
+      {
+        "word": "keys",
+        "start": 32.142,
+        "end": 32.542
+      },
+      {
+        "word": "each",
+        "start": 32.542,
+        "end": 32.805
+      },
+      {
+        "word": "bucket",
+        "start": 32.805,
+        "end": 33.155
+      },
+      {
+        "word": "holds",
+        "start": 33.155,
+        "end": 33.905
+      }
+    ],
+    "start": 400
+  },
+  {
+    "id": 14,
+    "title": "Data and exports",
+    "duration": 26,
+    "captions": [
+      {
+        "start": 0.34,
+        "end": 3.203,
+        "text": "Under Data files, inspect the facilities,"
+      },
+      {
+        "start": 3.203,
+        "end": 6.28,
+        "text": "corridors, and rates behind the calculations."
+      },
+      {
+        "start": 6.46,
+        "end": 9.26,
+        "text": "Python and Streamlit power the dashboard."
+      },
+      {
+        "start": 9.26,
+        "end": 11.635,
+        "text": "Folium draws the 2D map."
+      },
+      {
+        "start": 11.635,
+        "end": 15.325,
+        "text": "MapLibre and deck.gl render the 3D view."
+      },
+      {
+        "start": 15.505,
+        "end": 18.405,
+        "text": "Download the delivery plan, contracted network,"
+      },
+      {
+        "start": 18.405,
+        "end": 21.295,
+        "text": "and rate tables as CSV files."
+      },
+      {
+        "start": 21.475,
+        "end": 24.99,
+        "text": "Clear route removes the result and keeps our inputs."
+      }
+    ],
+    "words": [
+      {
+        "word": "Under",
+        "start": 0.34,
+        "end": 0.59
+      },
+      {
+        "word": "Data",
+        "start": 0.59,
+        "end": 0.927
+      },
+      {
+        "word": "files",
+        "start": 0.927,
+        "end": 1.69
+      },
+      {
+        "word": "inspect",
+        "start": 1.79,
+        "end": 2.29
+      },
+      {
+        "word": "the",
+        "start": 2.29,
+        "end": 2.39
+      },
+      {
+        "word": "facilities",
+        "start": 2.39,
+        "end": 3.115
+      },
+      {
+        "word": "corridors",
+        "start": 3.203,
+        "end": 3.815
+      },
+      {
+        "word": "and",
+        "start": 3.853,
+        "end": 3.978
+      },
+      {
+        "word": "rates",
+        "start": 3.978,
+        "end": 4.365
+      },
+      {
+        "word": "behind",
+        "start": 4.365,
+        "end": 4.753
+      },
+      {
+        "word": "the",
+        "start": 4.753,
+        "end": 4.84
+      },
+      {
+        "word": "calculations",
+        "start": 4.84,
+        "end": 6.09
+      },
+      {
+        "word": "Python",
+        "start": 6.46,
+        "end": 7.01
+      },
+      {
+        "word": "and",
+        "start": 7.01,
+        "end": 7.147
+      },
+      {
+        "word": "Streamlit",
+        "start": 7.147,
+        "end": 7.723
+      },
+      {
+        "word": "power",
+        "start": 7.723,
+        "end": 8.072
+      },
+      {
+        "word": "the",
+        "start": 8.072,
+        "end": 8.16
+      },
+      {
+        "word": "dashboard",
+        "start": 8.16,
+        "end": 9.11
+      },
+      {
+        "word": "Folium",
+        "start": 9.26,
+        "end": 9.785
+      },
+      {
+        "word": "draws",
+        "start": 9.785,
+        "end": 10.16
+      },
+      {
+        "word": "the",
+        "start": 10.16,
+        "end": 10.297
+      },
+      {
+        "word": "two",
+        "start": 10.297,
+        "end": 10.572
+      },
+      {
+        "word": "D",
+        "start": 10.572,
+        "end": 10.81
+      },
+      {
+        "word": "map",
+        "start": 10.81,
+        "end": 11.46
+      },
+      {
+        "word": "MapLibre",
+        "start": 11.635,
+        "end": 12.41
+      },
+      {
+        "word": "and",
+        "start": 12.41,
+        "end": 12.547
+      },
+      {
+        "word": "deck",
+        "start": 12.547,
+        "end": 12.797
+      },
+      {
+        "word": "G",
+        "start": 12.797,
+        "end": 13.11
+      },
+      {
+        "word": "L",
+        "start": 13.11,
+        "end": 13.473
+      },
+      {
+        "word": "render",
+        "start": 13.473,
+        "end": 13.76
+      },
+      {
+        "word": "the",
+        "start": 13.76,
+        "end": 13.91
+      },
+      {
+        "word": "three",
+        "start": 13.91,
+        "end": 14.21
+      },
+      {
+        "word": "D",
+        "start": 14.21,
+        "end": 14.447
+      },
+      {
+        "word": "view",
+        "start": 14.447,
+        "end": 15.135
+      },
+      {
+        "word": "Download",
+        "start": 15.505,
+        "end": 15.992
+      },
+      {
+        "word": "the",
+        "start": 15.992,
+        "end": 16.08
+      },
+      {
+        "word": "delivery",
+        "start": 16.08,
+        "end": 16.48
+      },
+      {
+        "word": "plan",
+        "start": 16.48,
+        "end": 17.03
+      },
+      {
+        "word": "contracted",
+        "start": 17.13,
+        "end": 17.755
+      },
+      {
+        "word": "network",
+        "start": 17.755,
+        "end": 18.355
+      },
+      {
+        "word": "and",
+        "start": 18.405,
+        "end": 18.53
+      },
+      {
+        "word": "rate",
+        "start": 18.53,
+        "end": 18.817
+      },
+      {
+        "word": "tables",
+        "start": 18.817,
+        "end": 19.367
+      },
+      {
+        "word": "as",
+        "start": 19.367,
+        "end": 19.53
+      },
+      {
+        "word": "C",
+        "start": 19.53,
+        "end": 19.818
+      },
+      {
+        "word": "S",
+        "start": 19.818,
+        "end": 20.055
+      },
+      {
+        "word": "V",
+        "start": 20.055,
+        "end": 20.242
+      },
+      {
+        "word": "files",
+        "start": 20.242,
+        "end": 21.105
+      },
+      {
+        "word": "Clear",
+        "start": 21.475,
+        "end": 21.812
+      },
+      {
+        "word": "route",
+        "start": 21.812,
+        "end": 22.15
+      },
+      {
+        "word": "removes",
+        "start": 22.15,
+        "end": 22.625
+      },
+      {
+        "word": "the",
+        "start": 22.625,
+        "end": 22.725
+      },
+      {
+        "word": "result",
+        "start": 22.725,
+        "end": 23.337
+      },
+      {
+        "word": "and",
+        "start": 23.337,
+        "end": 23.475
+      },
+      {
+        "word": "keeps",
+        "start": 23.475,
+        "end": 23.738
+      },
+      {
+        "word": "our",
+        "start": 23.738,
+        "end": 23.9
+      },
+      {
+        "word": "inputs",
+        "start": 23.9,
+        "end": 24.8
+      }
+    ],
+    "start": 435
+  },
+  {
+    "id": 15,
+    "title": "Closing",
+    "duration": 22,
+    "captions": [
+      {
+        "start": 0.43,
+        "end": 3.13,
+        "text": "From one delivery to an entire network,"
+      },
+      {
+        "start": 3.13,
+        "end": 5.895,
+        "text": "ProVision puts data structures to work."
+      },
+      {
+        "start": 6.08,
+        "end": 8.268,
+        "text": "ProVision 2.0."
+      },
+      {
+        "start": 8.268,
+        "end": 11.795,
+        "text": "Mindanao Construction Supply Network Mapping System."
+      }
+    ],
+    "words": [
+      {
+        "word": "From",
+        "start": 0.43,
+        "end": 0.642
+      },
+      {
+        "word": "one",
+        "start": 0.642,
+        "end": 0.88
+      },
+      {
+        "word": "delivery",
+        "start": 0.88,
+        "end": 1.443
+      },
+      {
+        "word": "to",
+        "start": 1.443,
+        "end": 1.58
+      },
+      {
+        "word": "an",
+        "start": 1.58,
+        "end": 1.68
+      },
+      {
+        "word": "entire",
+        "start": 1.68,
+        "end": 2.255
+      },
+      {
+        "word": "network",
+        "start": 2.255,
+        "end": 3.005
+      },
+      {
+        "word": "ProVision",
+        "start": 3.13,
+        "end": 3.705
+      },
+      {
+        "word": "puts",
+        "start": 3.705,
+        "end": 3.993
+      },
+      {
+        "word": "data",
+        "start": 3.993,
+        "end": 4.33
+      },
+      {
+        "word": "structures",
+        "start": 4.33,
+        "end": 4.905
+      },
+      {
+        "word": "to",
+        "start": 4.905,
+        "end": 5.043
+      },
+      {
+        "word": "work",
+        "start": 5.043,
+        "end": 5.705
+      },
+      {
+        "word": "ProVision",
+        "start": 6.08,
+        "end": 6.655
+      },
+      {
+        "word": "two",
+        "start": 6.655,
+        "end": 7.018
+      },
+      {
+        "word": "point",
+        "start": 7.018,
+        "end": 7.317
+      },
+      {
+        "word": "zero",
+        "start": 7.317,
+        "end": 8.08
+      },
+      {
+        "word": "Mindanao",
+        "start": 8.268,
+        "end": 8.805
+      },
+      {
+        "word": "Construction",
+        "start": 8.805,
+        "end": 9.505
+      },
+      {
+        "word": "Supply",
+        "start": 9.505,
+        "end": 9.992
+      },
+      {
+        "word": "Network",
+        "start": 9.992,
+        "end": 10.405
+      },
+      {
+        "word": "Mapping",
+        "start": 10.405,
+        "end": 10.817
+      },
+      {
+        "word": "System",
+        "start": 10.817,
+        "end": 11.605
+      }
+    ],
+    "start": 461
+  }
+]

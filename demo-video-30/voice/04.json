@@ -1,0 +1,501 @@
+{
+  "id": 4,
+  "title": "Explore the map",
+  "anchors": [
+    [
+      0.0,
+      0.18
+    ],
+    [
+      8.0,
+      4.3149999999999995
+    ],
+    [
+      14.0,
+      6.8
+    ],
+    [
+      20.0,
+      11.335
+    ],
+    [
+      33.0,
+      22.07
+    ]
+  ],
+  "duration": 28.233333333333334,
+  "captions": [
+    {
+      "start": 0.26,
+      "end": 1.735,
+      "text": "Let's start with Find a hub."
+    },
+    {
+      "start": 1.735,
+      "end": 4.225,
+      "text": "We can search by facility name or city."
+    },
+    {
+      "start": 4.395,
+      "end": 6.71,
+      "text": "Select a result to locate it on the map."
+    },
+    {
+      "start": 6.88,
+      "end": 8.88,
+      "text": "Click a hub to inspect its location,"
+    },
+    {
+      "start": 8.88,
+      "end": 11.245,
+      "text": "materials, and stock capacity."
+    },
+    {
+      "start": 11.415,
+      "end": 14.577,
+      "text": "The planner uses the hub's role to fill in the form."
+    },
+    {
+      "start": 14.577,
+      "end": 16.852,
+      "text": "A supplier becomes our starting point,"
+    },
+    {
+      "start": 16.852,
+      "end": 18.615,
+      "text": "a depot becomes a stop,"
+    },
+    {
+      "start": 18.615,
+      "end": 21.98,
+      "text": "and a branch or project site becomes our destination."
+    },
+    {
+      "start": 22.15,
+      "end": 24.8,
+      "text": "The layers let us switch between all corridors,"
+    },
+    {
+      "start": 24.8,
+      "end": 28.065,
+      "text": "the contracted network, and our route once we plan it."
+    }
+  ],
+  "words": [
+    {
+      "word": "Let's",
+      "start": 0.26,
+      "end": 0.448
+    },
+    {
+      "word": "start",
+      "start": 0.448,
+      "end": 0.647
+    },
+    {
+      "word": "with",
+      "start": 0.647,
+      "end": 0.785
+    },
+    {
+      "word": "Find",
+      "start": 0.785,
+      "end": 1.023
+    },
+    {
+      "word": "a",
+      "start": 1.023,
+      "end": 1.085
+    },
+    {
+      "word": "hub",
+      "start": 1.085,
+      "end": 1.61
+    },
+    {
+      "word": "We",
+      "start": 1.735,
+      "end": 1.848
+    },
+    {
+      "word": "can",
+      "start": 1.848,
+      "end": 1.985
+    },
+    {
+      "word": "search",
+      "start": 1.985,
+      "end": 2.26
+    },
+    {
+      "word": "by",
+      "start": 2.26,
+      "end": 2.435
+    },
+    {
+      "word": "facility",
+      "start": 2.435,
+      "end": 2.935
+    },
+    {
+      "word": "name",
+      "start": 2.935,
+      "end": 3.26
+    },
+    {
+      "word": "or",
+      "start": 3.26,
+      "end": 3.422
+    },
+    {
+      "word": "city",
+      "start": 3.422,
+      "end": 4.035
+    },
+    {
+      "word": "Select",
+      "start": 4.395,
+      "end": 4.732
+    },
+    {
+      "word": "a",
+      "start": 4.732,
+      "end": 4.795
+    },
+    {
+      "word": "result",
+      "start": 4.795,
+      "end": 5.295
+    },
+    {
+      "word": "to",
+      "start": 5.295,
+      "end": 5.42
+    },
+    {
+      "word": "locate",
+      "start": 5.42,
+      "end": 5.758
+    },
+    {
+      "word": "it",
+      "start": 5.758,
+      "end": 5.832
+    },
+    {
+      "word": "on",
+      "start": 5.832,
+      "end": 5.933
+    },
+    {
+      "word": "the",
+      "start": 5.933,
+      "end": 6.008
+    },
+    {
+      "word": "map",
+      "start": 6.008,
+      "end": 6.52
+    },
+    {
+      "word": "Click",
+      "start": 6.88,
+      "end": 7.067
+    },
+    {
+      "word": "a",
+      "start": 7.067,
+      "end": 7.13
+    },
+    {
+      "word": "hub",
+      "start": 7.13,
+      "end": 7.405
+    },
+    {
+      "word": "to",
+      "start": 7.405,
+      "end": 7.518
+    },
+    {
+      "word": "inspect",
+      "start": 7.518,
+      "end": 7.918
+    },
+    {
+      "word": "its",
+      "start": 7.918,
+      "end": 8.03
+    },
+    {
+      "word": "location",
+      "start": 8.03,
+      "end": 8.78
+    },
+    {
+      "word": "materials",
+      "start": 8.88,
+      "end": 9.655
+    },
+    {
+      "word": "and",
+      "start": 9.73,
+      "end": 9.855
+    },
+    {
+      "word": "stock",
+      "start": 9.855,
+      "end": 10.18
+    },
+    {
+      "word": "capacity",
+      "start": 10.18,
+      "end": 11.055
+    },
+    {
+      "word": "The",
+      "start": 11.415,
+      "end": 11.49
+    },
+    {
+      "word": "planner",
+      "start": 11.49,
+      "end": 11.902
+    },
+    {
+      "word": "uses",
+      "start": 11.902,
+      "end": 12.315
+    },
+    {
+      "word": "the",
+      "start": 12.315,
+      "end": 12.415
+    },
+    {
+      "word": "hub's",
+      "start": 12.415,
+      "end": 12.74
+    },
+    {
+      "word": "role",
+      "start": 12.74,
+      "end": 13.065
+    },
+    {
+      "word": "to",
+      "start": 13.065,
+      "end": 13.202
+    },
+    {
+      "word": "fill",
+      "start": 13.202,
+      "end": 13.452
+    },
+    {
+      "word": "in",
+      "start": 13.452,
+      "end": 13.552
+    },
+    {
+      "word": "the",
+      "start": 13.552,
+      "end": 13.652
+    },
+    {
+      "word": "form",
+      "start": 13.652,
+      "end": 14.44
+    },
+    {
+      "word": "A",
+      "start": 14.577,
+      "end": 14.69
+    },
+    {
+      "word": "supplier",
+      "start": 14.69,
+      "end": 15.24
+    },
+    {
+      "word": "becomes",
+      "start": 15.24,
+      "end": 15.627
+    },
+    {
+      "word": "our",
+      "start": 15.627,
+      "end": 15.765
+    },
+    {
+      "word": "starting",
+      "start": 15.765,
+      "end": 16.19
+    },
+    {
+      "word": "point",
+      "start": 16.19,
+      "end": 16.74
+    },
+    {
+      "word": "a",
+      "start": 16.852,
+      "end": 16.977
+    },
+    {
+      "word": "depot",
+      "start": 16.977,
+      "end": 17.44
+    },
+    {
+      "word": "becomes",
+      "start": 17.44,
+      "end": 17.802
+    },
+    {
+      "word": "a",
+      "start": 17.802,
+      "end": 17.877
+    },
+    {
+      "word": "stop",
+      "start": 17.877,
+      "end": 18.515
+    },
+    {
+      "word": "and",
+      "start": 18.615,
+      "end": 18.727
+    },
+    {
+      "word": "a",
+      "start": 18.727,
+      "end": 18.802
+    },
+    {
+      "word": "branch",
+      "start": 18.802,
+      "end": 19.265
+    },
+    {
+      "word": "or",
+      "start": 19.265,
+      "end": 19.415
+    },
+    {
+      "word": "project",
+      "start": 19.415,
+      "end": 19.89
+    },
+    {
+      "word": "site",
+      "start": 19.89,
+      "end": 20.215
+    },
+    {
+      "word": "becomes",
+      "start": 20.215,
+      "end": 20.64
+    },
+    {
+      "word": "our",
+      "start": 20.64,
+      "end": 20.79
+    },
+    {
+      "word": "destination",
+      "start": 20.79,
+      "end": 21.79
+    },
+    {
+      "word": "The",
+      "start": 22.15,
+      "end": 22.25
+    },
+    {
+      "word": "layers",
+      "start": 22.25,
+      "end": 22.7
+    },
+    {
+      "word": "let",
+      "start": 22.7,
+      "end": 22.837
+    },
+    {
+      "word": "us",
+      "start": 22.837,
+      "end": 22.962
+    },
+    {
+      "word": "switch",
+      "start": 22.962,
+      "end": 23.3
+    },
+    {
+      "word": "between",
+      "start": 23.3,
+      "end": 23.65
+    },
+    {
+      "word": "all",
+      "start": 23.65,
+      "end": 23.9
+    },
+    {
+      "word": "corridors",
+      "start": 23.9,
+      "end": 24.7
+    },
+    {
+      "word": "the",
+      "start": 24.8,
+      "end": 24.9
+    },
+    {
+      "word": "contracted",
+      "start": 24.9,
+      "end": 25.5
+    },
+    {
+      "word": "network",
+      "start": 25.5,
+      "end": 26.125
+    },
+    {
+      "word": "and",
+      "start": 26.225,
+      "end": 26.337
+    },
+    {
+      "word": "our",
+      "start": 26.337,
+      "end": 26.487
+    },
+    {
+      "word": "route",
+      "start": 26.487,
+      "end": 26.8
+    },
+    {
+      "word": "once",
+      "start": 26.8,
+      "end": 27.075
+    },
+    {
+      "word": "we",
+      "start": 27.075,
+      "end": 27.2
+    },
+    {
+      "word": "plan",
+      "start": 27.2,
+      "end": 27.475
+    },
+    {
+      "word": "it",
+      "start": 27.475,
+      "end": 27.875
+    }
+  ]
+}

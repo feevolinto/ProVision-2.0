@@ -1,0 +1,100 @@
+# 01 20 Opening
+0 Fifteen hubs. Twenty-two corridors. One question.
+5 What's the most cost-effective way | to move construction materials across Mindanao?
+11 Introducing ProVision two point zero, | a construction supply network mapping system.
+
+# 02 25 The problem
+0 Imagine you're dispatching a truck | to restock a branch in Butuan.
+6 The nearest supplier might seem like the obvious choice.
+11 But what happens when the truck needs two trips, | or a road fee suddenly goes up?
+18 Let's use ProVision to choose a route, | compare trucks, and see what changes the cost.
+
+# 03 30 The network
+0 Our network covers mainland Mindanao. | It connects three suppliers, five branches, | three depots, and four project sites.
+10 These fifteen facilities form the vertices | of a weighted, undirected graph.
+15 Each road corridor is an edge. | We can travel in either direction, | and its weight represents the estimated cost per ton.
+24 An adjacency list stores each hub's direct connections, | so we can quickly find its neighbors.
+
+# 04 40 Explore the map
+0 Let's start with Find a hub. | We can search by facility name or city.
+8 Select a result to locate it on the map.
+14 Click a hub to inspect its location, | materials, and stock capacity.
+20 The planner uses the hub's role to fill in the form. | A supplier becomes our starting point, | a depot becomes a stop, | and a branch or project site becomes our destination.
+33 The layers let us switch between all corridors, | the contracted network, and our route once we plan it.
+
+# 05 30 The 3D map
+0 Switch on three D view.
+4 The map now shows a distinct building model | for each type of facility.
+10 Drag to explore the network. | Zoom in for a closer look at a hub.
+17 To inspect a location without the camera drifting, | select Pause motion.
+24 Reset view brings the network back into frame.
+
+# 06 35 Plan a delivery
+0 Here's our order. | Butuan Branch needs twenty tons of materials.
+6 Under From, choose Davao Main Supply. | Leave the optional depot empty for now.
+13 Under To, select Branch, then Butuan Branch. | Set the load to twenty tons.
+20 Choose the ten-wheeler and check the diesel price.
+25 The distances and rates here are sample estimates, | so use the results for planning.
+32 Click Generate plan.
+
+# 07 40 Dijkstra and the minimum heap
+0 Watch the route draw across the map. | We can use Replay to see it again.
+8 How did ProVision choose this path? | Dijkstra's algorithm starts at Davao, | with a cost of zero.
+15 It checks neighboring hubs. | Whenever it finds a cheaper way to reach one, | it updates the cost and remembers the previous hub.
+24 A custom minimum heap keeps the lowest cost at the top. | This tells the algorithm which entry to examine next.
+32 Following those previous hubs back gives us our route. | From Davao through Tagum to Butuan, | three hundred kilometers.
+
+# 08 35 Delivery costs
+0 Let's check the results. | Our ten-wheeler carries fifteen tons per trip.
+6 With twenty tons to deliver, | we need two trips, each taking one driving day.
+12 The estimated total is about | twenty-two thousand, eight hundred and eighty-six pesos.
+18 The colored bar separates fuel, crew, | maintenance, and road fees.
+23 Using contracted corridors alone | raises the route's weight per ton by about fifty-five percent.
+30 The table below breaks down the cost of each leg.
+
+# 09 35 Compare trucks and suppliers
+0 Could another truck do better? | Turn on Recommend truck and generate the plan again.
+8 ProVision compares all three trucks | and ranks them by estimated order cost.
+15 A trailer can carry the full load in one trip, | bringing the estimate down to fifteen thousand, two hundred pesos.
+24 Select Use this truck to apply the recommendation.
+29 Check the supplier tip, too. | Select Use it to switch to a cheaper source.
+
+# 10 45 Change the rates
+0 Let's return to our original ten-wheeler.
+4 Under Trucks, we can edit capacity and maintenance. | Correct any invalid value to enable Generate plan.
+12 Crew pay covers wages and allowances. | Maintenance compares rates per kilometer.
+18 Now open Tolls and fees. | Filter for Tagum and raise the ten-wheeler fee | on the corridor to Butuan.
+26 Generate the plan again. | Watch what happens.
+33 The truck now goes through Valencia and Cagayan de Oro. | It travels four hundred and sixty-five kilometers | to avoid that expensive corridor.
+42 Reset tables restores the starting rates.
+
+# 11 20 Project site delivery
+0 Now let's deliver to a construction site. | Keep Davao as the supplier and select Valencia Depot.
+8 Choose Project site, then Surigao Project Site. | Generate the plan.
+14 ProVision routes the truck to the depot first, | then on to the site.
+
+# 12 45 Kruskal and union-find
+0 What if we need to connect every facility | at the lowest combined cost?
+6 Switch to Contracted network and open Network plan.
+11 Press Play to watch Kruskal's algorithm | consider the corridors from lowest to highest weight.
+18 A structure called union-find tracks connected groups. | Each hub starts in its own group.
+25 When a corridor links two groups, we merge them. | If both ends already belong to the same group, | the corridor would form a cycle, so we skip it.
+36 Press Stop and move the slider to review each step.
+40 The final minimum spanning tree | connects fifteen hubs with fourteen corridors.
+
+# 13 35 Hash table
+0 Remember our search for Davao Main Supply? | Open Under the hood to see the hash table behind it.
+8 A hash function converts each name | into a bucket number.
+13 Davao Main Supply and General Santos Supply Yard | both land in bucket eight. | That's a collision.
+21 ProVision handles it through separate chaining. | A linked list connects the entries in that bucket, | so we can check each name until we find a match.
+31 The chart shows how many keys each bucket holds.
+
+# 14 25 Data and exports
+0 Under Data files, inspect the facilities, | corridors, and rates behind the calculations.
+6 Python and Streamlit power the dashboard. | Folium draws the two D map. | MapLibre and deck G L render the three D view.
+15 Download the delivery plan, contracted network, | and rate tables as C S V files.
+21 Clear route removes the result and keeps our inputs.
+
+# 15 22 Closing
+0 From one delivery to an entire network, | ProVision puts data structures to work.
+6 ProVision two point zero. | Mindanao Construction Supply Network Mapping System.

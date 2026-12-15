@@ -1,0 +1,304 @@
+{
+  "id": 5,
+  "title": "The 3D map",
+  "duration": 30,
+  "captions": [
+    {
+      "start": 0.43,
+      "end": 2.22,
+      "text": "Switch on 3D view."
+    },
+    {
+      "start": 4.08,
+      "end": 6.555,
+      "text": "The map now shows a distinct building model"
+    },
+    {
+      "start": 6.555,
+      "end": 8.47,
+      "text": "for each type of facility."
+    },
+    {
+      "start": 10.08,
+      "end": 12.03,
+      "text": "Drag to explore the network."
+    },
+    {
+      "start": 12.03,
+      "end": 14.545,
+      "text": "Zoom in for a closer look at a hub."
+    },
+    {
+      "start": 17.08,
+      "end": 20.092,
+      "text": "To inspect a location without the camera drifting,"
+    },
+    {
+      "start": 20.092,
+      "end": 21.97,
+      "text": "select Pause motion."
+    },
+    {
+      "start": 24.08,
+      "end": 27.47,
+      "text": "Reset view brings the network back into frame."
+    }
+  ],
+  "words": [
+    {
+      "word": "Switch",
+      "start": 0.43,
+      "end": 0.705
+    },
+    {
+      "word": "on",
+      "start": 0.705,
+      "end": 0.93
+    },
+    {
+      "word": "three",
+      "start": 0.93,
+      "end": 1.255
+    },
+    {
+      "word": "D",
+      "start": 1.255,
+      "end": 1.455
+    },
+    {
+      "word": "view",
+      "start": 1.455,
+      "end": 2.03
+    },
+    {
+      "word": "The",
+      "start": 4.08,
+      "end": 4.155
+    },
+    {
+      "word": "map",
+      "start": 4.155,
+      "end": 4.43
+    },
+    {
+      "word": "now",
+      "start": 4.43,
+      "end": 4.768
+    },
+    {
+      "word": "shows",
+      "start": 4.768,
+      "end": 5.18
+    },
+    {
+      "word": "a",
+      "start": 5.18,
+      "end": 5.255
+    },
+    {
+      "word": "distinct",
+      "start": 5.255,
+      "end": 5.793
+    },
+    {
+      "word": "building",
+      "start": 5.793,
+      "end": 6.18
+    },
+    {
+      "word": "model",
+      "start": 6.18,
+      "end": 6.555
+    },
+    {
+      "word": "for",
+      "start": 6.555,
+      "end": 6.717
+    },
+    {
+      "word": "each",
+      "start": 6.717,
+      "end": 6.98
+    },
+    {
+      "word": "type",
+      "start": 6.98,
+      "end": 7.242
+    },
+    {
+      "word": "of",
+      "start": 7.242,
+      "end": 7.33
+    },
+    {
+      "word": "facility",
+      "start": 7.33,
+      "end": 8.28
+    },
+    {
+      "word": "Drag",
+      "start": 10.08,
+      "end": 10.43
+    },
+    {
+      "word": "to",
+      "start": 10.43,
+      "end": 10.58
+    },
+    {
+      "word": "explore",
+      "start": 10.58,
+      "end": 11.043
+    },
+    {
+      "word": "the",
+      "start": 11.043,
+      "end": 11.13
+    },
+    {
+      "word": "network",
+      "start": 11.13,
+      "end": 11.88
+    },
+    {
+      "word": "Zoom",
+      "start": 12.03,
+      "end": 12.355
+    },
+    {
+      "word": "in",
+      "start": 12.355,
+      "end": 12.555
+    },
+    {
+      "word": "for",
+      "start": 12.555,
+      "end": 12.668
+    },
+    {
+      "word": "a",
+      "start": 12.668,
+      "end": 12.768
+    },
+    {
+      "word": "closer",
+      "start": 12.768,
+      "end": 13.28
+    },
+    {
+      "word": "look",
+      "start": 13.28,
+      "end": 13.505
+    },
+    {
+      "word": "at",
+      "start": 13.505,
+      "end": 13.593
+    },
+    {
+      "word": "a",
+      "start": 13.593,
+      "end": 13.692
+    },
+    {
+      "word": "hub",
+      "start": 13.692,
+      "end": 14.355
+    },
+    {
+      "word": "To",
+      "start": 17.08,
+      "end": 17.205
+    },
+    {
+      "word": "inspect",
+      "start": 17.205,
+      "end": 17.668
+    },
+    {
+      "word": "a",
+      "start": 17.668,
+      "end": 17.73
+    },
+    {
+      "word": "location",
+      "start": 17.73,
+      "end": 18.38
+    },
+    {
+      "word": "without",
+      "start": 18.38,
+      "end": 18.692
+    },
+    {
+      "word": "the",
+      "start": 18.692,
+      "end": 18.793
+    },
+    {
+      "word": "camera",
+      "start": 18.793,
+      "end": 19.255
+    },
+    {
+      "word": "drifting",
+      "start": 19.255,
+      "end": 19.955
+    },
+    {
+      "word": "select",
+      "start": 20.092,
+      "end": 20.543
+    },
+    {
+      "word": "Pause",
+      "start": 20.543,
+      "end": 20.955
+    },
+    {
+      "word": "motion",
+      "start": 20.955,
+      "end": 21.78
+    },
+    {
+      "word": "Reset",
+      "start": 24.08,
+      "end": 24.492
+    },
+    {
+      "word": "view",
+      "start": 24.492,
+      "end": 25.042
+    },
+    {
+      "word": "brings",
+      "start": 25.042,
+      "end": 25.417
+    },
+    {
+      "word": "the",
+      "start": 25.417,
+      "end": 25.505
+    },
+    {
+      "word": "network",
+      "start": 25.505,
+      "end": 25.905
+    },
+    {
+      "word": "back",
+      "start": 25.905,
+      "end": 26.192
+    },
+    {
+      "word": "into",
+      "start": 26.192,
+      "end": 26.455
+    },
+    {
+      "word": "frame",
+      "start": 26.455,
+      "end": 27.28
+    }
+  ]
+}

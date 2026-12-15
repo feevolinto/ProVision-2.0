@@ -1,0 +1,317 @@
+{
+  "id": 2,
+  "title": "The problem",
+  "anchors": [
+    [
+      0.0,
+      0.18
+    ],
+    [
+      6.0,
+      4.215
+    ],
+    [
+      11.0,
+      7.35
+    ],
+    [
+      18.0,
+      11.934999999999999
+    ]
+  ],
+  "duration": 17.133333333333333,
+  "captions": [
+    {
+      "start": 0.26,
+      "end": 2.022,
+      "text": "Imagine you're dispatching a truck"
+    },
+    {
+      "start": 2.022,
+      "end": 4.125,
+      "text": "to restock a branch in Butuan."
+    },
+    {
+      "start": 4.295,
+      "end": 7.26,
+      "text": "The nearest supplier might seem like the obvious choice."
+    },
+    {
+      "start": 7.43,
+      "end": 9.78,
+      "text": "But what happens when the truck needs two trips,"
+    },
+    {
+      "start": 9.78,
+      "end": 11.845,
+      "text": "or a road fee suddenly goes up?"
+    },
+    {
+      "start": 12.015,
+      "end": 14.09,
+      "text": "Let's use ProVision to choose a route,"
+    },
+    {
+      "start": 14.09,
+      "end": 16.98,
+      "text": "compare trucks, and see what changes the cost."
+    }
+  ],
+  "words": [
+    {
+      "word": "Imagine",
+      "start": 0.26,
+      "end": 0.735
+    },
+    {
+      "word": "you're",
+      "start": 0.735,
+      "end": 0.86
+    },
+    {
+      "word": "dispatching",
+      "start": 0.86,
+      "end": 1.423
+    },
+    {
+      "word": "a",
+      "start": 1.423,
+      "end": 1.485
+    },
+    {
+      "word": "truck",
+      "start": 1.485,
+      "end": 2.022
+    },
+    {
+      "word": "to",
+      "start": 2.022,
+      "end": 2.135
+    },
+    {
+      "word": "restock",
+      "start": 2.135,
+      "end": 2.547
+    },
+    {
+      "word": "a",
+      "start": 2.547,
+      "end": 2.61
+    },
+    {
+      "word": "branch",
+      "start": 2.61,
+      "end": 3.01
+    },
+    {
+      "word": "in",
+      "start": 3.01,
+      "end": 3.135
+    },
+    {
+      "word": "Butuan",
+      "start": 3.135,
+      "end": 3.935
+    },
+    {
+      "word": "The",
+      "start": 4.295,
+      "end": 4.395
+    },
+    {
+      "word": "nearest",
+      "start": 4.395,
+      "end": 4.72
+    },
+    {
+      "word": "supplier",
+      "start": 4.72,
+      "end": 5.295
+    },
+    {
+      "word": "might",
+      "start": 5.295,
+      "end": 5.495
+    },
+    {
+      "word": "seem",
+      "start": 5.495,
+      "end": 5.707
+    },
+    {
+      "word": "like",
+      "start": 5.707,
+      "end": 5.883
+    },
+    {
+      "word": "the",
+      "start": 5.883,
+      "end": 6.008
+    },
+    {
+      "word": "obvious",
+      "start": 6.008,
+      "end": 6.47
+    },
+    {
+      "word": "choice",
+      "start": 6.47,
+      "end": 7.07
+    },
+    {
+      "word": "But",
+      "start": 7.43,
+      "end": 7.555
+    },
+    {
+      "word": "what",
+      "start": 7.555,
+      "end": 7.705
+    },
+    {
+      "word": "happens",
+      "start": 7.705,
+      "end": 8.117
+    },
+    {
+      "word": "when",
+      "start": 8.117,
+      "end": 8.242
+    },
+    {
+      "word": "the",
+      "start": 8.242,
+      "end": 8.33
+    },
+    {
+      "word": "truck",
+      "start": 8.33,
+      "end": 8.605
+    },
+    {
+      "word": "needs",
+      "start": 8.605,
+      "end": 8.88
+    },
+    {
+      "word": "two",
+      "start": 8.88,
+      "end": 9.08
+    },
+    {
+      "word": "trips",
+      "start": 9.08,
+      "end": 9.68
+    },
+    {
+      "word": "or",
+      "start": 9.78,
+      "end": 9.905
+    },
+    {
+      "word": "a",
+      "start": 9.905,
+      "end": 10.005
+    },
+    {
+      "word": "road",
+      "start": 10.005,
+      "end": 10.33
+    },
+    {
+      "word": "fee",
+      "start": 10.33,
+      "end": 10.567
+    },
+    {
+      "word": "suddenly",
+      "start": 10.567,
+      "end": 10.93
+    },
+    {
+      "word": "goes",
+      "start": 10.93,
+      "end": 11.205
+    },
+    {
+      "word": "up",
+      "start": 11.205,
+      "end": 11.655
+    },
+    {
+      "word": "Let's",
+      "start": 12.015,
+      "end": 12.24
+    },
+    {
+      "word": "use",
+      "start": 12.24,
+      "end": 12.465
+    },
+    {
+      "word": "ProVision",
+      "start": 12.465,
+      "end": 13.015
+    },
+    {
+      "word": "to",
+      "start": 13.015,
+      "end": 13.152
+    },
+    {
+      "word": "choose",
+      "start": 13.152,
+      "end": 13.44
+    },
+    {
+      "word": "a",
+      "start": 13.44,
+      "end": 13.553
+    },
+    {
+      "word": "route",
+      "start": 13.553,
+      "end": 13.99
+    },
+    {
+      "word": "compare",
+      "start": 14.09,
+      "end": 14.465
+    },
+    {
+      "word": "trucks",
+      "start": 14.465,
+      "end": 15.065
+    },
+    {
+      "word": "and",
+      "start": 15.14,
+      "end": 15.277
+    },
+    {
+      "word": "see",
+      "start": 15.277,
+      "end": 15.49
+    },
+    {
+      "word": "what",
+      "start": 15.49,
+      "end": 15.652
+    },
+    {
+      "word": "changes",
+      "start": 15.652,
+      "end": 16.078
+    },
+    {
+      "word": "the",
+      "start": 16.078,
+      "end": 16.165
+    },
+    {
+      "word": "cost",
+      "start": 16.165,
+      "end": 16.79
+    }
+  ]
+}

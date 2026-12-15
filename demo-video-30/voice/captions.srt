@@ -1,0 +1,559 @@
+1
+00:00:00,260 --> 00:00:03,500
+Fifteen hubs. Twenty-two corridors. One question.
+
+2
+00:00:03,670 --> 00:00:05,620
+What's the most cost-effective way
+
+3
+00:00:05,620 --> 00:00:08,360
+to move construction materials across Mindanao?
+
+4
+00:00:08,530 --> 00:00:11,030
+Introducing ProVision 2.0,
+
+5
+00:00:11,030 --> 00:00:13,720
+a construction supply network mapping system.
+
+6
+00:00:14,160 --> 00:00:15,922
+Imagine you're dispatching a truck
+
+7
+00:00:15,922 --> 00:00:18,025
+to restock a branch in Butuan.
+
+8
+00:00:18,195 --> 00:00:21,160
+The nearest supplier might seem like the obvious choice.
+
+9
+00:00:21,330 --> 00:00:23,680
+But what happens when the truck needs two trips,
+
+10
+00:00:23,680 --> 00:00:25,745
+or a road fee suddenly goes up?
+
+11
+00:00:25,915 --> 00:00:27,990
+Let's use ProVision to choose a route,
+
+12
+00:00:27,990 --> 00:00:30,880
+compare trucks, and see what changes the cost.
+
+13
+00:00:31,293 --> 00:00:33,593
+Our network covers mainland Mindanao.
+
+14
+00:00:33,593 --> 00:00:36,330
+It connects three suppliers, five branches,
+
+15
+00:00:36,330 --> 00:00:38,783
+three depots, and four project sites.
+
+16
+00:00:38,953 --> 00:00:41,503
+These fifteen facilities form the vertices
+
+17
+00:00:41,503 --> 00:00:43,718
+of a weighted, undirected graph.
+
+18
+00:00:43,888 --> 00:00:46,038
+Each road corridor is an edge.
+
+19
+00:00:46,038 --> 00:00:47,888
+We can travel in either direction,
+
+20
+00:00:47,888 --> 00:00:51,103
+and its weight represents the estimated cost per ton.
+
+21
+00:00:51,273 --> 00:00:54,898
+An adjacency list stores each hub's direct connections,
+
+22
+00:00:54,898 --> 00:00:57,063
+so we can quickly find its neighbors.
+
+23
+00:00:57,493 --> 00:00:58,968
+Let's start with Find a hub.
+
+24
+00:00:58,968 --> 00:01:01,458
+We can search by facility name or city.
+
+25
+00:01:01,628 --> 00:01:03,943
+Select a result to locate it on the map.
+
+26
+00:01:04,113 --> 00:01:06,113
+Click a hub to inspect its location,
+
+27
+00:01:06,113 --> 00:01:08,478
+materials, and stock capacity.
+
+28
+00:01:08,648 --> 00:01:11,810
+The planner uses the hub's role to fill in the form.
+
+29
+00:01:11,810 --> 00:01:14,085
+A supplier becomes our starting point,
+
+30
+00:01:14,085 --> 00:01:15,848
+a depot becomes a stop,
+
+31
+00:01:15,848 --> 00:01:19,213
+and a branch or project site becomes our destination.
+
+32
+00:01:19,383 --> 00:01:22,033
+The layers let us switch between all corridors,
+
+33
+00:01:22,033 --> 00:01:25,298
+the contracted network, and our route once we plan it.
+
+34
+00:01:25,727 --> 00:01:27,242
+Switch on 3D view.
+
+35
+00:01:27,412 --> 00:01:29,725
+The map now shows a distinct building model
+
+36
+00:01:29,725 --> 00:01:31,477
+for each type of facility.
+
+37
+00:01:31,647 --> 00:01:33,397
+Drag to explore the network.
+
+38
+00:01:33,397 --> 00:01:35,512
+Zoom in for a closer look at a hub.
+
+39
+00:01:36,142 --> 00:01:38,855
+To inspect a location without the camera drifting,
+
+40
+00:01:38,855 --> 00:01:40,457
+select Pause motion.
+
+41
+00:01:40,627 --> 00:01:43,642
+Reset view brings the network back into frame.
+
+42
+00:01:44,060 --> 00:01:45,110
+Here's our order.
+
+43
+00:01:45,110 --> 00:01:47,975
+Butuan Branch needs 20 tons of materials.
+
+44
+00:01:48,145 --> 00:01:50,732
+Under From, choose Davao Main Supply.
+
+45
+00:01:50,732 --> 00:01:53,135
+Leave the optional depot empty for now.
+
+46
+00:01:53,305 --> 00:01:56,330
+Under To, select Branch, then Butuan Branch.
+
+47
+00:01:56,330 --> 00:01:58,195
+Set the load to 20 tons.
+
+48
+00:01:58,365 --> 00:02:01,180
+Choose the 10-wheeler and check the diesel price.
+
+49
+00:02:01,350 --> 00:02:04,200
+The distances and rates here are sample estimates,
+
+50
+00:02:04,200 --> 00:02:06,240
+so use the results for planning.
+
+51
+00:02:06,410 --> 00:02:07,900
+Click Generate plan.
+
+52
+00:02:08,327 --> 00:02:10,352
+Watch the route draw across the map.
+
+53
+00:02:10,352 --> 00:02:12,317
+We can use Replay to see it again.
+
+54
+00:02:12,947 --> 00:02:15,034
+How did ProVision choose this path?
+
+55
+00:02:15,034 --> 00:02:17,322
+Dijkstra's algorithm starts at Davao,
+
+56
+00:02:17,322 --> 00:02:18,762
+with a cost of zero.
+
+57
+00:02:18,932 --> 00:02:20,807
+It checks neighboring hubs.
+
+58
+00:02:20,807 --> 00:02:23,282
+Whenever it finds a cheaper way to reach one,
+
+59
+00:02:23,282 --> 00:02:26,272
+it updates the cost and remembers the previous hub.
+
+60
+00:02:26,442 --> 00:02:30,005
+A custom minimum heap keeps the lowest cost at the top.
+
+61
+00:02:30,005 --> 00:02:33,257
+This tells the algorithm which entry to examine next.
+
+62
+00:02:33,427 --> 00:02:36,427
+Following those previous hubs back gives us our route.
+
+63
+00:02:36,427 --> 00:02:38,565
+From Davao through Tagum to Butuan,
+
+64
+00:02:38,565 --> 00:02:40,217
+300 kilometers.
+
+65
+00:02:40,660 --> 00:02:42,085
+Let's check the results.
+
+66
+00:02:42,085 --> 00:02:44,750
+Our 10-wheeler carries fifteen tons per trip.
+
+67
+00:02:44,920 --> 00:02:46,420
+With 20 tons to deliver,
+
+68
+00:02:46,420 --> 00:02:49,635
+we need two trips, each taking one driving day.
+
+69
+00:02:49,805 --> 00:02:51,380
+The estimated total is about
+
+70
+00:02:51,380 --> 00:02:54,970
+₱22,886.
+
+71
+00:02:55,140 --> 00:02:57,340
+The colored bar separates fuel, crew,
+
+72
+00:02:57,340 --> 00:02:59,030
+maintenance, and road fees.
+
+73
+00:02:59,200 --> 00:03:01,338
+Using contracted corridors alone
+
+74
+00:03:01,338 --> 00:03:05,140
+raises the route's weight per ton by about 55%.
+
+75
+00:03:05,310 --> 00:03:08,175
+The table below breaks down the cost of each leg.
+
+76
+00:03:08,593 --> 00:03:10,256
+Could another truck do better?
+
+77
+00:03:10,256 --> 00:03:13,333
+Turn on Recommend truck and generate the plan again.
+
+78
+00:03:13,503 --> 00:03:15,728
+ProVision compares all three trucks
+
+79
+00:03:15,728 --> 00:03:18,318
+and ranks them by estimated order cost.
+
+80
+00:03:18,488 --> 00:03:21,188
+A trailer can carry the full load in one trip,
+
+81
+00:03:21,188 --> 00:03:25,203
+bringing the estimate down to ₱15,200.
+
+82
+00:03:25,373 --> 00:03:28,388
+Select Use this truck to apply the recommendation.
+
+83
+00:03:28,558 --> 00:03:30,395
+Check the supplier tip, too.
+
+84
+00:03:30,395 --> 00:03:32,873
+Select Use it to switch to a cheaper source.
+
+85
+00:03:33,293 --> 00:03:35,883
+Let's return to our original 10-wheeler.
+
+86
+00:03:36,053 --> 00:03:39,291
+Under Trucks, we can edit capacity and maintenance.
+
+87
+00:03:39,291 --> 00:03:42,918
+Correct any invalid value to enable Generate plan.
+
+88
+00:03:43,088 --> 00:03:45,750
+Crew pay covers wages and allowances.
+
+89
+00:03:45,750 --> 00:03:48,203
+Maintenance compares rates per kilometer.
+
+90
+00:03:48,373 --> 00:03:50,385
+Now open Tolls and fees.
+
+91
+00:03:50,385 --> 00:03:52,898
+Filter for Tagum and raise the 10-wheeler fee
+
+92
+00:03:52,898 --> 00:03:54,638
+on the corridor to Butuan.
+
+93
+00:03:54,808 --> 00:03:56,171
+Generate the plan again.
+
+94
+00:03:56,171 --> 00:03:57,498
+Watch what happens.
+
+95
+00:03:58,128 --> 00:04:01,853
+The truck now goes through Valencia and Cagayan de Oro.
+
+96
+00:04:01,853 --> 00:04:04,815
+It travels 465 kilometers
+
+97
+00:04:04,815 --> 00:04:07,168
+to avoid that expensive corridor.
+
+98
+00:04:07,338 --> 00:04:10,003
+Reset tables restores the starting rates.
+
+99
+00:04:10,427 --> 00:04:12,739
+Now let's deliver to a construction site.
+
+100
+00:04:12,739 --> 00:04:16,467
+Keep Davao as the supplier and select Valencia Depot.
+
+101
+00:04:16,637 --> 00:04:19,487
+Choose Project site, then Surigao Project Site.
+
+102
+00:04:19,487 --> 00:04:20,902
+Generate the plan.
+
+103
+00:04:21,072 --> 00:04:23,572
+ProVision routes the truck to the depot first,
+
+104
+00:04:23,572 --> 00:04:24,912
+then on to the site.
+
+105
+00:04:25,327 --> 00:04:27,427
+What if we need to connect every facility
+
+106
+00:04:27,427 --> 00:04:29,367
+at the lowest combined cost?
+
+107
+00:04:29,537 --> 00:04:32,902
+Switch to Contracted network and open Network plan.
+
+108
+00:04:33,072 --> 00:04:35,422
+Press Play to watch Kruskal's algorithm
+
+109
+00:04:35,422 --> 00:04:38,562
+consider the corridors from lowest to highest weight.
+
+110
+00:04:38,732 --> 00:04:41,994
+A structure called union-find tracks connected groups.
+
+111
+00:04:41,994 --> 00:04:43,997
+Each hub starts in its own group.
+
+112
+00:04:44,167 --> 00:04:47,017
+When a corridor links two groups, we merge them.
+
+113
+00:04:47,017 --> 00:04:49,492
+If both ends already belong to the same group,
+
+114
+00:04:49,492 --> 00:04:52,357
+the corridor would form a cycle, so we skip it.
+
+115
+00:04:52,527 --> 00:04:55,467
+Press Stop and move the slider to review each step.
+
+116
+00:04:55,637 --> 00:04:57,462
+The final minimum spanning tree
+
+117
+00:04:57,462 --> 00:05:00,402
+connects fifteen hubs with fourteen corridors.
+
+118
+00:05:00,827 --> 00:05:03,439
+Remember our search for Davao Main Supply?
+
+119
+00:05:03,439 --> 00:05:06,367
+Open Under the hood to see the hash table behind it.
+
+120
+00:05:06,537 --> 00:05:08,687
+A hash function converts each name
+
+121
+00:05:08,687 --> 00:05:10,052
+into a bucket number.
+
+122
+00:05:10,222 --> 00:05:13,372
+Davao Main Supply and General Santos Supply Yard
+
+123
+00:05:13,372 --> 00:05:15,135
+both land in bucket 8.
+
+124
+00:05:15,135 --> 00:05:16,387
+That's a collision.
+
+125
+00:05:16,557 --> 00:05:19,370
+ProVision handles it through separate chaining.
+
+126
+00:05:19,370 --> 00:05:22,007
+A linked list connects the entries in that bucket,
+
+127
+00:05:22,007 --> 00:05:25,047
+so we can check each name until we find a match.
+
+128
+00:05:25,217 --> 00:05:27,907
+The chart shows how many keys each bucket holds.
+
+129
+00:05:28,327 --> 00:05:30,939
+Under Data files, inspect the facilities,
+
+130
+00:05:30,939 --> 00:05:33,767
+corridors, and rates behind the calculations.
+
+131
+00:05:33,937 --> 00:05:36,399
+Python and Streamlit power the dashboard.
+
+132
+00:05:36,399 --> 00:05:38,474
+Folium draws the 2D map.
+
+133
+00:05:38,474 --> 00:05:41,577
+MapLibre and deck.gl render the 3D view.
+
+134
+00:05:41,747 --> 00:05:44,422
+Download the delivery plan, contracted network,
+
+135
+00:05:44,422 --> 00:05:46,937
+and rate tables as CSV files.
+
+136
+00:05:47,107 --> 00:05:50,372
+Clear route removes the result and keeps our inputs.
+
+137
+00:05:50,793 --> 00:05:53,143
+From one delivery to an entire network,
+
+138
+00:05:53,143 --> 00:05:55,733
+ProVision puts data structures to work.
+
+139
+00:05:55,903 --> 00:05:57,965
+ProVision 2.0.
+
+140
+00:05:57,965 --> 00:06:01,093
+Mindanao Construction Supply Network Mapping System.

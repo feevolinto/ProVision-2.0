@@ -1,0 +1,53 @@
+{
+  "skills": {
+    "mapbox-cartography": {
+      "commit": "e0cc1e11dcfa503235cb3b543993e06c98870fa1",
+      "computedHash": "e794bfe7287b1a8a01661d3ef6d9857e4c4b47590476c6ca73ca549d518e6411",
+      "installMode": "copy",
+      "skillPath": "skills/mapbox-cartography/SKILL.md",
+      "source": "mapbox/mapbox-agent-skills",
+      "sourceType": "github"
+    },
+    "mapbox-data-visualization-patterns": {
+      "commit": "e0cc1e11dcfa503235cb3b543993e06c98870fa1",
+      "computedHash": "79fe5aea38cd725b17bb4581ef237f399552838159c2221956b24e7321e633ce",
+      "installMode": "copy",
+      "skillPath": "skills/mapbox-data-visualization-patterns/SKILL.md",
+      "source": "mapbox/mapbox-agent-skills",
+      "sourceType": "github"
+    },
+    "mapbox-style-patterns": {
+      "commit": "e0cc1e11dcfa503235cb3b543993e06c98870fa1",
+      "computedHash": "6373aeb39b4b87b4f31e3b1a81ab261ec061b8f90b52e2fbe4aab50895f0cb02",
+      "installMode": "copy",
+      "skillPath": "skills/mapbox-style-patterns/SKILL.md",
+      "source": "mapbox/mapbox-agent-skills",
+      "sourceType": "github"
+    },
+    "mapbox-token-security": {
+      "commit": "e0cc1e11dcfa503235cb3b543993e06c98870fa1",
+      "computedHash": "bde192f0a44c6cd5b0c194dd33a5f1fb145a7b2fd22ae8436c9ec995922b2992",
+      "installMode": "copy",
+      "skillPath": "skills/mapbox-token-security/SKILL.md",
+      "source": "mapbox/mapbox-agent-skills",
+      "sourceType": "github"
+    },
+    "mapbox-web-integration-patterns": {
+      "commit": "e0cc1e11dcfa503235cb3b543993e06c98870fa1",
+      "computedHash": "83def89b176cc63f35c7b94b5b73d99320da3578bed3a37ae0f29588608e301e",
+      "installMode": "copy",
+      "skillPath": "skills/mapbox-web-integration-patterns/SKILL.md",
+      "source": "mapbox/mapbox-agent-skills",
+      "sourceType": "github"
+    },
+    "mapbox-web-performance-patterns": {
+      "commit": "e0cc1e11dcfa503235cb3b543993e06c98870fa1",
+      "computedHash": "9c29472b82d862886aaeb6523a896bb8c13fa19188c91ee12303c7cecfbf57d7",
+      "installMode": "copy",
+      "skillPath": "skills/mapbox-web-performance-patterns/SKILL.md",
+      "source": "mapbox/mapbox-agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

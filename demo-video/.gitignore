@@ -1,0 +1,10 @@
+.env
+node_modules/
+out/
+*.wav
+*.mp3
+*.mp4
+*.webm
+*.zip
+__pycache__/
+src/assets.json

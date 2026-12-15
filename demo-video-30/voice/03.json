@@ -1,0 +1,397 @@
+{
+  "id": 3,
+  "title": "The network",
+  "anchors": [
+    [
+      0.0,
+      0.18
+    ],
+    [
+      10.0,
+      7.84
+    ],
+    [
+      15.0,
+      12.774999999999999
+    ],
+    [
+      24.0,
+      20.159999999999997
+    ]
+  ],
+  "duration": 26.2,
+  "captions": [
+    {
+      "start": 0.26,
+      "end": 2.56,
+      "text": "Our network covers mainland Mindanao."
+    },
+    {
+      "start": 2.56,
+      "end": 5.297,
+      "text": "It connects three suppliers, five branches,"
+    },
+    {
+      "start": 5.297,
+      "end": 7.75,
+      "text": "three depots, and four project sites."
+    },
+    {
+      "start": 7.92,
+      "end": 10.47,
+      "text": "These fifteen facilities form the vertices"
+    },
+    {
+      "start": 10.47,
+      "end": 12.685,
+      "text": "of a weighted, undirected graph."
+    },
+    {
+      "start": 12.855,
+      "end": 15.005,
+      "text": "Each road corridor is an edge."
+    },
+    {
+      "start": 15.005,
+      "end": 16.855,
+      "text": "We can travel in either direction,"
+    },
+    {
+      "start": 16.855,
+      "end": 20.07,
+      "text": "and its weight represents the estimated cost per ton."
+    },
+    {
+      "start": 20.24,
+      "end": 23.865,
+      "text": "An adjacency list stores each hub's direct connections,"
+    },
+    {
+      "start": 23.865,
+      "end": 26.03,
+      "text": "so we can quickly find its neighbors."
+    }
+  ],
+  "words": [
+    {
+      "word": "Our",
+      "start": 0.26,
+      "end": 0.385
+    },
+    {
+      "word": "network",
+      "start": 0.385,
+      "end": 0.785
+    },
+    {
+      "word": "covers",
+      "start": 0.785,
+      "end": 1.16
+    },
+    {
+      "word": "mainland",
+      "start": 1.16,
+      "end": 1.647
+    },
+    {
+      "word": "Mindanao",
+      "start": 1.647,
+      "end": 2.435
+    },
+    {
+      "word": "It",
+      "start": 2.56,
+      "end": 2.71
+    },
+    {
+      "word": "connects",
+      "start": 2.71,
+      "end": 3.11
+    },
+    {
+      "word": "three",
+      "start": 3.11,
+      "end": 3.335
+    },
+    {
+      "word": "suppliers",
+      "start": 3.335,
+      "end": 4.11
+    },
+    {
+      "word": "five",
+      "start": 4.223,
+      "end": 4.56
+    },
+    {
+      "word": "branches",
+      "start": 4.56,
+      "end": 5.185
+    },
+    {
+      "word": "three",
+      "start": 5.297,
+      "end": 5.535
+    },
+    {
+      "word": "depots",
+      "start": 5.535,
+      "end": 6.085
+    },
+    {
+      "word": "and",
+      "start": 6.135,
+      "end": 6.272
+    },
+    {
+      "word": "four",
+      "start": 6.272,
+      "end": 6.51
+    },
+    {
+      "word": "project",
+      "start": 6.51,
+      "end": 6.935
+    },
+    {
+      "word": "sites",
+      "start": 6.935,
+      "end": 7.56
+    },
+    {
+      "word": "These",
+      "start": 7.92,
+      "end": 8.22
+    },
+    {
+      "word": "fifteen",
+      "start": 8.22,
+      "end": 8.67
+    },
+    {
+      "word": "facilities",
+      "start": 8.67,
+      "end": 9.52
+    },
+    {
+      "word": "form",
+      "start": 9.52,
+      "end": 9.782
+    },
+    {
+      "word": "the",
+      "start": 9.782,
+      "end": 9.87
+    },
+    {
+      "word": "vertices",
+      "start": 9.87,
+      "end": 10.47
+    },
+    {
+      "word": "of",
+      "start": 10.47,
+      "end": 10.557
+    },
+    {
+      "word": "a",
+      "start": 10.557,
+      "end": 10.67
+    },
+    {
+      "word": "weighted",
+      "start": 10.67,
+      "end": 11.17
+    },
+    {
+      "word": "undirected",
+      "start": 11.27,
+      "end": 11.87
+    },
+    {
+      "word": "graph",
+      "start": 11.87,
+      "end": 12.495
+    },
+    {
+      "word": "Each",
+      "start": 12.855,
+      "end": 13.143
+    },
+    {
+      "word": "road",
+      "start": 13.143,
+      "end": 13.455
+    },
+    {
+      "word": "corridor",
+      "start": 13.455,
+      "end": 13.943
+    },
+    {
+      "word": "is",
+      "start": 13.943,
+      "end": 14.068
+    },
+    {
+      "word": "an",
+      "start": 14.068,
+      "end": 14.168
+    },
+    {
+      "word": "edge",
+      "start": 14.168,
+      "end": 14.83
+    },
+    {
+      "word": "We",
+      "start": 15.005,
+      "end": 15.13
+    },
+    {
+      "word": "can",
+      "start": 15.13,
+      "end": 15.255
+    },
+    {
+      "word": "travel",
+      "start": 15.255,
+      "end": 15.655
+    },
+    {
+      "word": "in",
+      "start": 15.655,
+      "end": 15.755
+    },
+    {
+      "word": "either",
+      "start": 15.755,
+      "end": 16.005
+    },
+    {
+      "word": "direction",
+      "start": 16.005,
+      "end": 16.755
+    },
+    {
+      "word": "and",
+      "start": 16.855,
+      "end": 16.968
+    },
+    {
+      "word": "its",
+      "start": 16.968,
+      "end": 17.142
+    },
+    {
+      "word": "weight",
+      "start": 17.142,
+      "end": 17.455
+    },
+    {
+      "word": "represents",
+      "start": 17.455,
+      "end": 17.942
+    },
+    {
+      "word": "the",
+      "start": 17.942,
+      "end": 18.067
+    },
+    {
+      "word": "estimated",
+      "start": 18.067,
+      "end": 18.718
+    },
+    {
+      "word": "cost",
+      "start": 18.718,
+      "end": 19.105
+    },
+    {
+      "word": "per",
+      "start": 19.105,
+      "end": 19.267
+    },
+    {
+      "word": "ton",
+      "start": 19.267,
+      "end": 19.88
+    },
+    {
+      "word": "An",
+      "start": 20.24,
+      "end": 20.34
+    },
+    {
+      "word": "adjacency",
+      "start": 20.34,
+      "end": 21.015
+    },
+    {
+      "word": "list",
+      "start": 21.015,
+      "end": 21.465
+    },
+    {
+      "word": "stores",
+      "start": 21.465,
+      "end": 21.902
+    },
+    {
+      "word": "each",
+      "start": 21.902,
+      "end": 22.14
+    },
+    {
+      "word": "hub's",
+      "start": 22.14,
+      "end": 22.49
+    },
+    {
+      "word": "direct",
+      "start": 22.49,
+      "end": 22.89
+    },
+    {
+      "word": "connections",
+      "start": 22.89,
+      "end": 23.765
+    },
+    {
+      "word": "so",
+      "start": 23.865,
+      "end": 24.04
+    },
+    {
+      "word": "we",
+      "start": 24.04,
+      "end": 24.19
+    },
+    {
+      "word": "can",
+      "start": 24.19,
+      "end": 24.34
+    },
+    {
+      "word": "quickly",
+      "start": 24.34,
+      "end": 24.69
+    },
+    {
+      "word": "find",
+      "start": 24.69,
+      "end": 24.977
+    },
+    {
+      "word": "its",
+      "start": 24.977,
+      "end": 25.14
+    },
+    {
+      "word": "neighbors",
+      "start": 25.14,
+      "end": 25.84
+    }
+  ]
+}

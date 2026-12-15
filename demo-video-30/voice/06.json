@@ -1,0 +1,390 @@
+{
+  "id": 6,
+  "title": "Plan a delivery",
+  "anchors": [
+    [
+      0.0,
+      0.18
+    ],
+    [
+      6.0,
+      4.265
+    ],
+    [
+      13.0,
+      9.425
+    ],
+    [
+      20.0,
+      14.485
+    ],
+    [
+      25.0,
+      17.47
+    ],
+    [
+      32.0,
+      22.529999999999998
+    ]
+  ],
+  "duration": 24.266666666666666,
+  "captions": [
+    {
+      "start": 0.26,
+      "end": 1.31,
+      "text": "Here's our order."
+    },
+    {
+      "start": 1.31,
+      "end": 4.175,
+      "text": "Butuan Branch needs 20 tons of materials."
+    },
+    {
+      "start": 4.345,
+      "end": 6.932,
+      "text": "Under From, choose Davao Main Supply."
+    },
+    {
+      "start": 6.932,
+      "end": 9.335,
+      "text": "Leave the optional depot empty for now."
+    },
+    {
+      "start": 9.505,
+      "end": 12.53,
+      "text": "Under To, select Branch, then Butuan Branch."
+    },
+    {
+      "start": 12.53,
+      "end": 14.395,
+      "text": "Set the load to 20 tons."
+    },
+    {
+      "start": 14.565,
+      "end": 17.38,
+      "text": "Choose the 10-wheeler and check the diesel price."
+    },
+    {
+      "start": 17.55,
+      "end": 20.4,
+      "text": "The distances and rates here are sample estimates,"
+    },
+    {
+      "start": 20.4,
+      "end": 22.44,
+      "text": "so use the results for planning."
+    },
+    {
+      "start": 22.61,
+      "end": 24.1,
+      "text": "Click Generate plan."
+    }
+  ],
+  "words": [
+    {
+      "word": "Here's",
+      "start": 0.26,
+      "end": 0.473
+    },
+    {
+      "word": "our",
+      "start": 0.473,
+      "end": 0.61
+    },
+    {
+      "word": "order",
+      "start": 0.61,
+      "end": 1.185
+    },
+    {
+      "word": "Butuan",
+      "start": 1.31,
+      "end": 1.76
+    },
+    {
+      "word": "Branch",
+      "start": 1.76,
+      "end": 2.185
+    },
+    {
+      "word": "needs",
+      "start": 2.185,
+      "end": 2.46
+    },
+    {
+      "word": "twenty",
+      "start": 2.46,
+      "end": 2.76
+    },
+    {
+      "word": "tons",
+      "start": 2.76,
+      "end": 3.047
+    },
+    {
+      "word": "of",
+      "start": 3.047,
+      "end": 3.122
+    },
+    {
+      "word": "materials",
+      "start": 3.122,
+      "end": 3.985
+    },
+    {
+      "word": "Under",
+      "start": 4.345,
+      "end": 4.595
+    },
+    {
+      "word": "From",
+      "start": 4.595,
+      "end": 4.97
+    },
+    {
+      "word": "choose",
+      "start": 5.082,
+      "end": 5.42
+    },
+    {
+      "word": "Davao",
+      "start": 5.42,
+      "end": 5.77
+    },
+    {
+      "word": "Main",
+      "start": 5.77,
+      "end": 6.045
+    },
+    {
+      "word": "Supply",
+      "start": 6.045,
+      "end": 6.745
+    },
+    {
+      "word": "Leave",
+      "start": 6.932,
+      "end": 7.207
+    },
+    {
+      "word": "the",
+      "start": 7.207,
+      "end": 7.332
+    },
+    {
+      "word": "optional",
+      "start": 7.332,
+      "end": 7.82
+    },
+    {
+      "word": "depot",
+      "start": 7.82,
+      "end": 8.22
+    },
+    {
+      "word": "empty",
+      "start": 8.22,
+      "end": 8.52
+    },
+    {
+      "word": "for",
+      "start": 8.52,
+      "end": 8.633
+    },
+    {
+      "word": "now",
+      "start": 8.633,
+      "end": 9.145
+    },
+    {
+      "word": "Under",
+      "start": 9.505,
+      "end": 9.793
+    },
+    {
+      "word": "To",
+      "start": 9.793,
+      "end": 10.055
+    },
+    {
+      "word": "select",
+      "start": 10.155,
+      "end": 10.555
+    },
+    {
+      "word": "Branch",
+      "start": 10.555,
+      "end": 10.98
+    },
+    {
+      "word": "then",
+      "start": 11.055,
+      "end": 11.205
+    },
+    {
+      "word": "Butuan",
+      "start": 11.205,
+      "end": 11.68
+    },
+    {
+      "word": "Branch",
+      "start": 11.68,
+      "end": 12.355
+    },
+    {
+      "word": "Set",
+      "start": 12.53,
+      "end": 12.768
+    },
+    {
+      "word": "the",
+      "start": 12.768,
+      "end": 12.855
+    },
+    {
+      "word": "load",
+      "start": 12.855,
+      "end": 13.155
+    },
+    {
+      "word": "to",
+      "start": 13.155,
+      "end": 13.255
+    },
+    {
+      "word": "twenty",
+      "start": 13.255,
+      "end": 13.555
+    },
+    {
+      "word": "tons",
+      "start": 13.555,
+      "end": 14.205
+    },
+    {
+      "word": "Choose",
+      "start": 14.565,
+      "end": 14.827
+    },
+    {
+      "word": "the",
+      "start": 14.827,
+      "end": 14.915
+    },
+    {
+      "word": "ten-wheeler",
+      "start": 14.915,
+      "end": 15.715
+    },
+    {
+      "word": "and",
+      "start": 15.715,
+      "end": 15.877
+    },
+    {
+      "word": "check",
+      "start": 15.877,
+      "end": 16.127
+    },
+    {
+      "word": "the",
+      "start": 16.127,
+      "end": 16.215
+    },
+    {
+      "word": "diesel",
+      "start": 16.215,
+      "end": 16.565
+    },
+    {
+      "word": "price",
+      "start": 16.565,
+      "end": 17.19
+    },
+    {
+      "word": "The",
+      "start": 17.55,
+      "end": 17.65
+    },
+    {
+      "word": "distances",
+      "start": 17.65,
+      "end": 18.275
+    },
+    {
+      "word": "and",
+      "start": 18.275,
+      "end": 18.4
+    },
+    {
+      "word": "rates",
+      "start": 18.4,
+      "end": 18.7
+    },
+    {
+      "word": "here",
+      "start": 18.7,
+      "end": 18.925
+    },
+    {
+      "word": "are",
+      "start": 18.925,
+      "end": 19.088
+    },
+    {
+      "word": "sample",
+      "start": 19.088,
+      "end": 19.5
+    },
+    {
+      "word": "estimates",
+      "start": 19.5,
+      "end": 20.3
+    },
+    {
+      "word": "so",
+      "start": 20.4,
+      "end": 20.588
+    },
+    {
+      "word": "use",
+      "start": 20.588,
+      "end": 20.863
+    },
+    {
+      "word": "the",
+      "start": 20.863,
+      "end": 20.95
+    },
+    {
+      "word": "results",
+      "start": 20.95,
+      "end": 21.425
+    },
+    {
+      "word": "for",
+      "start": 21.425,
+      "end": 21.55
+    },
+    {
+      "word": "planning",
+      "start": 21.55,
+      "end": 22.25
+    },
+    {
+      "word": "Click",
+      "start": 22.61,
+      "end": 22.835
+    },
+    {
+      "word": "Generate",
+      "start": 22.835,
+      "end": 23.285
+    },
+    {
+      "word": "plan",
+      "start": 23.285,
+      "end": 23.91
+    }
+  ]
+}

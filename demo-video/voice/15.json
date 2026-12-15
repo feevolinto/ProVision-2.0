@@ -1,0 +1,144 @@
+{
+  "id": 15,
+  "title": "Closing",
+  "duration": 22,
+  "captions": [
+    {
+      "start": 0.43,
+      "end": 3.13,
+      "text": "From one delivery to an entire network,"
+    },
+    {
+      "start": 3.13,
+      "end": 5.895,
+      "text": "ProVision puts data structures to work."
+    },
+    {
+      "start": 6.08,
+      "end": 8.268,
+      "text": "ProVision 2.0."
+    },
+    {
+      "start": 8.268,
+      "end": 11.795,
+      "text": "Mindanao Construction Supply Network Mapping System."
+    }
+  ],
+  "words": [
+    {
+      "word": "From",
+      "start": 0.43,
+      "end": 0.642
+    },
+    {
+      "word": "one",
+      "start": 0.642,
+      "end": 0.88
+    },
+    {
+      "word": "delivery",
+      "start": 0.88,
+      "end": 1.443
+    },
+    {
+      "word": "to",
+      "start": 1.443,
+      "end": 1.58
+    },
+    {
+      "word": "an",
+      "start": 1.58,
+      "end": 1.68
+    },
+    {
+      "word": "entire",
+      "start": 1.68,
+      "end": 2.255
+    },
+    {
+      "word": "network",
+      "start": 2.255,
+      "end": 3.005
+    },
+    {
+      "word": "ProVision",
+      "start": 3.13,
+      "end": 3.705
+    },
+    {
+      "word": "puts",
+      "start": 3.705,
+      "end": 3.993
+    },
+    {
+      "word": "data",
+      "start": 3.993,
+      "end": 4.33
+    },
+    {
+      "word": "structures",
+      "start": 4.33,
+      "end": 4.905
+    },
+    {
+      "word": "to",
+      "start": 4.905,
+      "end": 5.043
+    },
+    {
+      "word": "work",
+      "start": 5.043,
+      "end": 5.705
+    },
+    {
+      "word": "ProVision",
+      "start": 6.08,
+      "end": 6.655
+    },
+    {
+      "word": "two",
+      "start": 6.655,
+      "end": 7.018
+    },
+    {
+      "word": "point",
+      "start": 7.018,
+      "end": 7.317
+    },
+    {
+      "word": "zero",
+      "start": 7.317,
+      "end": 8.08
+    },
+    {
+      "word": "Mindanao",
+      "start": 8.268,
+      "end": 8.805
+    },
+    {
+      "word": "Construction",
+      "start": 8.805,
+      "end": 9.505
+    },
+    {
+      "word": "Supply",
+      "start": 9.505,
+      "end": 9.992
+    },
+    {
+      "word": "Network",
+      "start": 9.992,
+      "end": 10.405
+    },
+    {
+      "word": "Mapping",
+      "start": 10.405,
+      "end": 10.817
+    },
+    {
+      "word": "System",
+      "start": 10.817,
+      "end": 11.605
+    }
+  ]
+}

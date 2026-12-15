@@ -1,0 +1,445 @@
+{
+  "id": 8,
+  "title": "Delivery costs",
+  "anchors": [
+    [
+      0.0,
+      0.18
+    ],
+    [
+      6.0,
+      4.4399999999999995
+    ],
+    [
+      12.0,
+      9.325
+    ],
+    [
+      18.0,
+      14.66
+    ],
+    [
+      23.0,
+      18.72
+    ],
+    [
+      30.0,
+      24.83
+    ]
+  ],
+  "duration": 27.933333333333334,
+  "captions": [
+    {
+      "start": 0.26,
+      "end": 1.685,
+      "text": "Let's check the results."
+    },
+    {
+      "start": 1.685,
+      "end": 4.35,
+      "text": "Our 10-wheeler carries fifteen tons per trip."
+    },
+    {
+      "start": 4.52,
+      "end": 6.02,
+      "text": "With 20 tons to deliver,"
+    },
+    {
+      "start": 6.02,
+      "end": 9.235,
+      "text": "we need two trips, each taking one driving day."
+    },
+    {
+      "start": 9.405,
+      "end": 10.98,
+      "text": "The estimated total is about"
+    },
+    {
+      "start": 10.98,
+      "end": 14.57,
+      "text": "₱22,886."
+    },
+    {
+      "start": 14.74,
+      "end": 16.94,
+      "text": "The colored bar separates fuel, crew,"
+    },
+    {
+      "start": 16.94,
+      "end": 18.63,
+      "text": "maintenance, and road fees."
+    },
+    {
+      "start": 18.8,
+      "end": 20.938,
+      "text": "Using contracted corridors alone"
+    },
+    {
+      "start": 20.938,
+      "end": 24.74,
+      "text": "raises the route's weight per ton by about 55%."
+    },
+    {
+      "start": 24.91,
+      "end": 27.775,
+      "text": "The table below breaks down the cost of each leg."
+    }
+  ],
+  "words": [
+    {
+      "word": "Let's",
+      "start": 0.26,
+      "end": 0.51
+    },
+    {
+      "word": "check",
+      "start": 0.51,
+      "end": 0.747
+    },
+    {
+      "word": "the",
+      "start": 0.747,
+      "end": 0.835
+    },
+    {
+      "word": "results",
+      "start": 0.835,
+      "end": 1.585
+    },
+    {
+      "word": "Our",
+      "start": 1.685,
+      "end": 1.835
+    },
+    {
+      "word": "ten-wheeler",
+      "start": 1.835,
+      "end": 2.385
+    },
+    {
+      "word": "carries",
+      "start": 2.385,
+      "end": 2.772
+    },
+    {
+      "word": "fifteen",
+      "start": 2.772,
+      "end": 3.21
+    },
+    {
+      "word": "tons",
+      "start": 3.21,
+      "end": 3.51
+    },
+    {
+      "word": "per",
+      "start": 3.51,
+      "end": 3.635
+    },
+    {
+      "word": "trip",
+      "start": 3.635,
+      "end": 4.16
+    },
+    {
+      "word": "With",
+      "start": 4.52,
+      "end": 4.695
+    },
+    {
+      "word": "twenty",
+      "start": 4.695,
+      "end": 4.995
+    },
+    {
+      "word": "tons",
+      "start": 4.995,
+      "end": 5.32
+    },
+    {
+      "word": "to",
+      "start": 5.32,
+      "end": 5.407
+    },
+    {
+      "word": "deliver",
+      "start": 5.407,
+      "end": 5.92
+    },
+    {
+      "word": "we",
+      "start": 6.02,
+      "end": 6.145
+    },
+    {
+      "word": "need",
+      "start": 6.145,
+      "end": 6.383
+    },
+    {
+      "word": "two",
+      "start": 6.383,
+      "end": 6.595
+    },
+    {
+      "word": "trips",
+      "start": 6.595,
+      "end": 7.195
+    },
+    {
+      "word": "each",
+      "start": 7.295,
+      "end": 7.52
+    },
+    {
+      "word": "taking",
+      "start": 7.52,
+      "end": 7.845
+    },
+    {
+      "word": "one",
+      "start": 7.845,
+      "end": 8.07
+    },
+    {
+      "word": "driving",
+      "start": 8.07,
+      "end": 8.495
+    },
+    {
+      "word": "day",
+      "start": 8.495,
+      "end": 9.045
+    },
+    {
+      "word": "The",
+      "start": 9.405,
+      "end": 9.542
+    },
+    {
+      "word": "estimated",
+      "start": 9.542,
+      "end": 10.13
+    },
+    {
+      "word": "total",
+      "start": 10.13,
+      "end": 10.592
+    },
+    {
+      "word": "is",
+      "start": 10.592,
+      "end": 10.717
+    },
+    {
+      "word": "about",
+      "start": 10.717,
+      "end": 10.98
+    },
+    {
+      "word": "twenty-two",
+      "start": 10.98,
+      "end": 11.467
+    },
+    {
+      "word": "thousand",
+      "start": 11.467,
+      "end": 12.18
+    },
+    {
+      "word": "eight",
+      "start": 12.317,
+      "end": 12.53
+    },
+    {
+      "word": "hundred",
+      "start": 12.53,
+      "end": 12.905
+    },
+    {
+      "word": "and",
+      "start": 12.905,
+      "end": 13.03
+    },
+    {
+      "word": "eighty-six",
+      "start": 13.03,
+      "end": 13.58
+    },
+    {
+      "word": "pesos",
+      "start": 13.58,
+      "end": 14.38
+    },
+    {
+      "word": "The",
+      "start": 14.74,
+      "end": 14.815
+    },
+    {
+      "word": "colored",
+      "start": 14.815,
+      "end": 15.14
+    },
+    {
+      "word": "bar",
+      "start": 15.14,
+      "end": 15.39
+    },
+    {
+      "word": "separates",
+      "start": 15.39,
+      "end": 15.853
+    },
+    {
+      "word": "fuel",
+      "start": 15.853,
+      "end": 16.365
+    },
+    {
+      "word": "crew",
+      "start": 16.477,
+      "end": 16.865
+    },
+    {
+      "word": "maintenance",
+      "start": 16.94,
+      "end": 17.39
+    },
+    {
+      "word": "and",
+      "start": 17.428,
+      "end": 17.54
+    },
+    {
+      "word": "road",
+      "start": 17.54,
+      "end": 17.815
+    },
+    {
+      "word": "fees",
+      "start": 17.815,
+      "end": 18.44
+    },
+    {
+      "word": "Using",
+      "start": 18.8,
+      "end": 19.15
+    },
+    {
+      "word": "contracted",
+      "start": 19.15,
+      "end": 19.75
+    },
+    {
+      "word": "corridors",
+      "start": 19.75,
+      "end": 20.25
+    },
+    {
+      "word": "alone",
+      "start": 20.25,
+      "end": 20.938
+    },
+    {
+      "word": "raises",
+      "start": 20.938,
+      "end": 21.425
+    },
+    {
+      "word": "the",
+      "start": 21.425,
+      "end": 21.525
+    },
+    {
+      "word": "route's",
+      "start": 21.525,
+      "end": 21.8
+    },
+    {
+      "word": "weight",
+      "start": 21.8,
+      "end": 22.0
+    },
+    {
+      "word": "per",
+      "start": 22.0,
+      "end": 22.162
+    },
+    {
+      "word": "ton",
+      "start": 22.162,
+      "end": 22.762
+    },
+    {
+      "word": "by",
+      "start": 22.762,
+      "end": 22.95
+    },
+    {
+      "word": "about",
+      "start": 22.95,
+      "end": 23.287
+    },
+    {
+      "word": "fifty-five",
+      "start": 23.287,
+      "end": 23.85
+    },
+    {
+      "word": "percent",
+      "start": 23.85,
+      "end": 24.55
+    },
+    {
+      "word": "The",
+      "start": 24.91,
+      "end": 24.985
+    },
+    {
+      "word": "table",
+      "start": 24.985,
+      "end": 25.335
+    },
+    {
+      "word": "below",
+      "start": 25.335,
+      "end": 25.848
+    },
+    {
+      "word": "breaks",
+      "start": 25.848,
+      "end": 26.185
+    },
+    {
+      "word": "down",
+      "start": 26.185,
+      "end": 26.348
+    },
+    {
+      "word": "the",
+      "start": 26.348,
+      "end": 26.435
+    },
+    {
+      "word": "cost",
+      "start": 26.435,
+      "end": 26.747
+    },
+    {
+      "word": "of",
+      "start": 26.747,
+      "end": 26.835
+    },
+    {
+      "word": "each",
+      "start": 26.835,
+      "end": 27.06
+    },
+    {
+      "word": "leg",
+      "start": 27.06,
+      "end": 27.585
+    }
+  ]
+}
